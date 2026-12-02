@@ -1,6 +1,7 @@
 # Contributing to OfficeAgent.NET
 
 Thank you for considering a contribution. Bug reports, design discussion, and pull requests are welcome.
+Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Finding something to work on
 
@@ -33,21 +34,16 @@ is always fine.
 - Expect a first review within two working days.
 - Documentation changes are checked with `python scripts/validate_docs.py` (Python 3), which
   checks links and code fences.
-
-## Hacktoberfest
-
-The repository takes part in [Hacktoberfest](https://hacktoberfest.com) each October. A pull
-request counts once it is merged or approved in review. The rules above still apply, and matter
-more during the event:
-
-- Start from an issue and claim it before you write code, so two people don't do the same work.
-  Unclaimed fixes for something no issue describes may be closed.
-- One issue per pull request.
+- One issue per pull request. Start from an issue you have claimed, so two people don't do the
+  same work; a fix for something no issue describes may be closed with a request to open one.
 - Run the build and tests (below) before you push.
-- Pull requests that only reformat, rename, or add filler text are labelled `spam` and don't
-  count. Small documentation fixes that correct something are welcome.
 
 ## Local development
+
+The quickest start is a GitHub Codespace (**Code → Codespaces → Create codespace on main**), or
+**Reopen in Container** in VS Code: the [dev container](.devcontainer/devcontainer.json) has the
+.NET 10 SDK and Python, and restores the solution when it is created. To work on your own
+machine instead:
 
 ```bash
 # Prerequisites: a stable .NET 10 SDK. global.json selects the latest installed 10.0

@@ -1,0 +1,14 @@
+{
+  "name": "OfficeAgent.NET",
+  "image": "mcr.microsoft.com/devcontainers/dotnet:10.0",
+  "features": {
+    "ghcr.io/devcontainers/features/python:1": { "version": "3.12" }
+  },
+  "hostRequirements": { "cpus": 4, "memory": "8gb" },
+  "postCreateCommand": "dotnet restore OfficeAgent.NET.sln && python -m pip install --require-hashes -r scripts/requirements-ci.txt",
+  "customizations": {
+    "vscode": {
+      "extensions": ["ms-dotnettools.csdevkit", "ms-python.python"]
+    }
+  }
+}
