@@ -201,16 +201,32 @@ internal sealed class OpenXmlPackageService
         if (ex is ArgumentNullException or ObjectDisposedException) return false;
         if (ex is not (ArgumentException or FormatException or InvalidOperationException)) return false;
 
-        var coreLibrary = typeof(object).Assembly;
         foreach (var frame in new System.Diagnostics.StackTrace(ex, fNeedFileInfo: false).GetFrames())
         {
             var assembly = frame.GetMethod()?.DeclaringType?.Assembly;
-            if (assembly is null || assembly == coreLibrary) continue;
+            if (assembly is null || Array.IndexOf(ValueParsers, assembly) >= 0) continue;
             return Array.IndexOf(PackageReaders, assembly) >= 0;
         }
 
         return false;
     }
+
+    /// <summary>
+    /// The assemblies whose frames say nothing about who read the value: the core library and
+    /// <c>System.Xml</c>, whose <c>XmlConvert</c> the SDK's value types parse attributes with.
+    /// The frame that decides is the first one past them.
+    /// </summary>
+    /// <remarks>
+    /// Which of their frames appear depends on how the runtime has compiled them: in a warm
+    /// process <c>XmlConvert.ToUInt32</c> can be the top frame of a <c>sheetId</c> of <c>"A"</c>.
+    /// Stopping there classed the fault as an engine defect, so the raw exception reached
+    /// the caller once a long-running host had warmed up.
+    /// </remarks>
+    private static readonly System.Reflection.Assembly[] ValueParsers =
+    {
+        typeof(object).Assembly,
+        typeof(System.Xml.XmlConvert).Assembly
+    };
 
     /// <summary>
     /// Runs work that touches package parts, translating a damaged-package fault into the

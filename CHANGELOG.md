@@ -3,6 +3,17 @@
 Notable changes per release. The body of each version section is also the text used for the
 corresponding GitHub release.
 
+## 1.3.3 — Unreleased
+
+### Fixed
+
+- **A damaged attribute value is refused the same way in a long-running host.** A workbook or
+  deck whose `sheetId`, slide id or shape id is not a number is refused as an unreadable
+  package. Once a process had been running for a while, the runtime's optimized code made the
+  check that recognises this damage stop at a `System.Xml` frame, and the raw
+  `FormatException` reached the caller instead of `OpenXmlPackageRejectedException`. The check
+  now looks past `System.Xml` as it already did past the core library.
+
 ## 1.3.2 — 2026-11-26
 
 ### Fixed
