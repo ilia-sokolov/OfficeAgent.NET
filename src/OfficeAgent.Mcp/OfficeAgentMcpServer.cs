@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
+using ModelContextProtocol.AspNetCore;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -303,6 +304,8 @@ public static class OfficeAgentMcpServer
     private static bool RegistrationEnabled(OfficeAgentMcpOptions options) =>
         options.AllowRegistration && HasStorage(options);
 
+    private static string SessionPartitionName(string sessionId) => "session:" + sessionId;
+
     /// <summary>
     /// The session connection's partition for the current call: the MCP session id over HTTP,
     /// or <see langword="null"/> (one shared partition) on a host with no HTTP request, such as
@@ -313,7 +316,35 @@ public static class OfficeAgentMcpServer
     {
         if (context is null) return null;
         var session = context.Request.Headers["Mcp-Session-Id"].ToString();
-        return string.IsNullOrWhiteSpace(session) ? "request:" + context.TraceIdentifier : "session:" + session;
+        return string.IsNullOrWhiteSpace(session) ? "request:" + context.TraceIdentifier : SessionPartitionName(session);
+    }
+
+    /// <summary>
+    /// Frees a session's documents when its MCP session ends, whether the client deletes the
+    /// session or the transport expires it after its idle timeout. Uses the transport's
+    /// <c>RunSessionHandler</c>, which runs the session and returns once it is over. Stateless
+    /// mode has no session id and calls the handler on every request, so it is left alone.
+    /// </summary>
+    /// <param name="transport">The HTTP transport options being configured.</param>
+    /// <param name="sessionStore">The session connection from <see cref="BuildToolsetWithSessionStore"/>, or <see langword="null"/> when there is none.</param>
+    internal static void FreeDocumentsWhenSessionEnds(HttpServerTransportOptions transport, MemoryDocumentProvider? sessionStore)
+    {
+        if (sessionStore is null) return;
+#pragma warning disable MCPEXP002 // RunSessionHandler is the SDK's only hook for the end of a session.
+        transport.RunSessionHandler = async (context, server, cancellationToken) =>
+        {
+            var sessionId = server.SessionId;
+            try
+            {
+                await server.RunAsync(cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                if (!string.IsNullOrWhiteSpace(sessionId) && !transport.Stateless)
+                    sessionStore.RemovePartition(SessionPartitionName(sessionId));
+            }
+        };
+#pragma warning restore MCPEXP002
     }
 
     private static bool HasEphemeral(OfficeAgentMcpOptions options) =>
@@ -570,6 +601,18 @@ public static class OfficeAgentMcpServer
         OfficeAgentMcpOptions options,
         IConnectionAccessPolicy? connectionAccess = null,
         ITrustedPrincipalAccessor? principalAccessor = null,
+        IAuditActorProvider? auditActorProvider = null) =>
+        BuildToolsetWithSessionStore(options, connectionAccess, principalAccessor, auditActorProvider).Tools;
+
+    /// <summary>
+    /// <see cref="BuildToolset"/>, also returning the in-memory session connection the tools
+    /// use (or <see langword="null"/> when none is configured), so an HTTP host can free a
+    /// session's documents when the session ends.
+    /// </summary>
+    internal static (IList<McpServerTool> Tools, MemoryDocumentProvider? SessionStore) BuildToolsetWithSessionStore(
+        OfficeAgentMcpOptions options,
+        IConnectionAccessPolicy? connectionAccess = null,
+        ITrustedPrincipalAccessor? principalAccessor = null,
         IAuditActorProvider? auditActorProvider = null)
     {
         var services = new ServiceCollection();
@@ -579,7 +622,11 @@ public static class OfficeAgentMcpServer
         if (auditActorProvider is not null) services.AddSingleton(auditActorProvider);
         services.AddOfficeAgentMcp(options);
         var provider = services.BuildServiceProvider();
-        return CreateTools(provider.GetRequiredService<OfficeAgentTools>(), options);
+        var sessionStore = HasEphemeral(options)
+            ? provider.GetServices<MemoryDocumentProvider>()
+                .FirstOrDefault(p => string.Equals(p.ConnectionId, EphemeralId(options), StringComparison.Ordinal))
+            : null;
+        return (CreateTools(provider.GetRequiredService<OfficeAgentTools>(), options), sessionStore);
     }
 
     private static SharePointDocumentProvider CreateSharePointProvider(

@@ -275,6 +275,29 @@ public sealed class MemoryDocumentProvider : IDocumentProvider, IDocumentCreatin
         }
     }
 
+    /// <summary>
+    /// Removes every document held in one partition and returns how many bytes that freed.
+    /// A host calls this when the caller that owned the partition is gone, so documents no one
+    /// can reach any more stop counting toward <see cref="MemoryDocumentProviderOptions.MaximumTotalBytes"/>.
+    /// Other partitions are untouched, and a partition that holds nothing frees nothing.
+    /// </summary>
+    /// <param name="partition">The partition name, as <see cref="MemoryDocumentProviderOptions.Partition"/> returns it.</param>
+    public long RemovePartition(string partition)
+    {
+        if (partition is null) throw new ArgumentNullException(nameof(partition));
+        long freed = 0;
+        lock (_mutationGate)
+        {
+            foreach (var pair in _documents)
+            {
+                if (string.Equals(pair.Value.Partition, partition, StringComparison.Ordinal) &&
+                    _documents.TryRemove(pair.Key, out var removed))
+                    freed += removed.Bytes.LongLength;
+            }
+        }
+        return freed;
+    }
+
     /// <inheritdoc />
     /// <remarks>
     /// Unlike a provider over external storage, removing here really does discard the

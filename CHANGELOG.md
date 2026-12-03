@@ -7,6 +7,12 @@ corresponding GitHub release.
 
 ### Fixed
 
+- **An MCP session's documents are freed when the session ends.** On an HTTP server the session
+  connection keeps each session's documents apart, but those of a finished session stayed in
+  memory and counted toward `EphemeralMaximumTotalBytes` until the server restarted. They are now
+  removed when the client deletes the session or the transport expires it. Over stdio nothing
+  changes. `MemoryDocumentProvider.RemovePartition` is the new public member that drops one
+  partition.
 - **A damaged attribute value is refused the same way in a long-running host.** A workbook or
   deck whose `sheetId`, slide id or shape id is not a number is refused as an unreadable
   package. Once a process had been running for a while, the runtime's optimized code made the

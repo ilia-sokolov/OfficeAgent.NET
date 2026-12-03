@@ -65,14 +65,15 @@ else
     // The session connection keeps each MCP session's documents apart, keyed by the session id
     // on the request, so the tools need the current request.
     builder.Services.AddHttpContextAccessor();
+    var (tools, sessionStore) = OfficeAgentMcpServer.BuildToolsetWithSessionStore(options);
     builder.Services
         .AddMcpServer(o =>
         {
             o.ServerInfo = new() { Name = OfficeAgentMcpServer.ServerName, Version = version };
             o.ServerInstructions = OfficeAgentMcpServer.InstructionsFor(options);
         })
-        .WithHttpTransport()
-        .WithTools(OfficeAgentMcpServer.BuildToolset(options));
+        .WithHttpTransport(t => OfficeAgentMcpServer.FreeDocumentsWhenSessionEnds(t, sessionStore))
+        .WithTools(tools);
 
     var app = builder.Build();
 
