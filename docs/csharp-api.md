@@ -3024,6 +3024,7 @@ public Task<DocumentReference> CreateAsync(string name, Stream content, Cancella
 public Task<DocumentReference> RegisterAsync(string source, CancellationToken cancellationToken = default);
 public Task<DocumentReference> SaveAsync(DocumentReference source, Stream content, SaveDocumentOptions options, CancellationToken cancellationToken = default);
 public byte[] Read(string itemId);
+public long RemovePartition(string partition);
 ```
 
 ### `OfficeAgent.Core.DocumentProviders.MemoryDocumentProviderOptions`

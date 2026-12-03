@@ -65,6 +65,48 @@ public sealed class SessionPartitionTests
         Assert.True(Committed(await CallAsync(bob, "create_document", created)));
     }
 
+    [Fact]
+    public async Task Ending_an_mcp_session_frees_its_documents_and_leaves_other_sessions_alone()
+    {
+        var options = new OfficeAgentMcpOptions { EphemeralConnectionId = "session", AllowCreation = true };
+        var builder = WebApplication.CreateBuilder(new[] { "--urls", "http://127.0.0.1:0" });
+        builder.Services.AddHttpContextAccessor();
+        var (tools, provider) = OfficeAgentMcpServer.BuildToolsetWithSessionStore(options);
+        Assert.NotNull(provider);
+        builder.Services.AddMcpServer()
+            .WithHttpTransport(t => OfficeAgentMcpServer.FreeDocumentsWhenSessionEnds(t, provider))
+            .WithTools(tools);
+        await using var app = builder.Build();
+        app.MapMcp();
+        await app.StartAsync();
+        var address = new Uri(app.Services.GetRequiredService<IServer>()
+            .Features.Get<IServerAddressesFeature>()!.Addresses.Single());
+        var import = new Dictionary<string, object?>
+        {
+            ["connectionId"] = "session",
+            ["name"] = "doc.docx",
+            ["contentBase64"] = Convert.ToBase64String(DocxFactory.Contract())
+        };
+
+        await using var bob = await ClientAsync(address);
+        var bobId = Property(await CallAsync(bob, "import_document_content", import), "documentId");
+        var bobBytes = provider.TotalBytes;
+        Assert.True(bobBytes > 0);
+
+        var alice = await ClientAsync(address);
+        await CallAsync(alice, "import_document_content", import);
+        Assert.Equal(2, provider.Count);
+
+        await alice.DisposeAsync(); // the client deletes its session
+
+        await WaitUntilAsync(() => provider.Count == 1);
+        Assert.Equal(bobBytes, provider.TotalBytes);
+        Assert.Contains("contentBase64", await CallAsync(bob, "export_document_content", new Dictionary<string, object?>
+        {
+            ["connectionId"] = "session", ["documentId"] = bobId
+        }));
+    }
+
     private static bool Committed(string json)
     {
         using var document = JsonDocument.Parse(json);
@@ -119,6 +161,13 @@ public sealed class SessionPartitionTests
         var text = Assert.Single(result.Content.OfType<TextContentBlock>()).Text;
         using var document = JsonDocument.Parse(text);
         return document.RootElement.ValueKind == JsonValueKind.String ? document.RootElement.GetString()! : text;
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (!condition() && DateTime.UtcNow < deadline) await Task.Delay(25);
+        Assert.True(condition());
     }
 
     private static string Property(string json, string name)
