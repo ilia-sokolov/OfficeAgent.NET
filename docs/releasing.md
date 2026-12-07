@@ -437,6 +437,15 @@ When the hold ends, and once PyPI serves the new `officeagent-mcp`, move the plu
 exactly the version and wheel hashes in the lock rather than a bare `uvx` package. Then submit
 that commit to the directory.
 
+`plugins/officeagent-skills` is the directory variant that the hold does not block: Markdown,
+JSON and the icon, no MCP server and nothing that runs. Its `officeagent-setup` skill tells
+Claude how to add the server with `uvx officeagent-mcp==<version>`, and
+`python scripts/sync_claude_plugin.py --check` requires that pin, the same pin in its
+`README.md` and the `version` in its `plugin.json` to equal the release version. When preparing
+a release, update the three, run `python scripts/sync_claude_plugin.py` to regenerate its skill
+copies, and commit them with the release. Submit that folder to the directory only once PyPI
+serves the new `officeagent-mcp`.
+
 ## 3. Publish the MCP Registry entry
 
 Publish only after NuGet exposes the matching `OfficeAgent.Mcp` version, because the registry
