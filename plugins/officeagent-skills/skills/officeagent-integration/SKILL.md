@@ -45,6 +45,6 @@ Read [interface configuration](references/interfaces.md) for minimal package and
 
 For Microsoft Agent Framework, follow the versioned [agent integration guide](https://github.com/ilia-sokolov/OfficeAgent.NET/blob/v1.3.2/docs/agent-integration.md). Expose registration or creation tools only when the host explicitly grants those capabilities.
 
-For MCP, install and configure `OfficeAgent.Mcp` separately using the versioned [MCP guide](https://github.com/ilia-sokolov/OfficeAgent.NET/blob/v1.3.2/docs/mcp-server.md). Confirm the server appears in the client's tool list before relying on it. The skill archive alone cannot prove that runtime connection.
+For MCP, use the OfficeAgent MCP server, which comes with the OfficeAgent plugin (`officeagent`), not with this one. Confirm the server appears in the client's tool list before relying on it. The skill archive alone cannot prove that runtime connection.
 
 For supported installation and removal of this skill, use the versioned [skill installation guide](https://github.com/ilia-sokolov/OfficeAgent.NET/blob/v1.3.2/docs/skill-installation.md).

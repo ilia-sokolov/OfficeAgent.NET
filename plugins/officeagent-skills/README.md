@@ -7,44 +7,40 @@ finds the text it wants to change, previews a typed edit plan, and OfficeAgent a
 nothing. Word edits can be written as real tracked changes, so you accept or reject them in Word,
 and everything the edit did not touch stays as it was.
 
-This plugin contains skills only. It does not run anything on your computer by itself.
+This plugin contains skills only. It does not include the OfficeAgent server and runs nothing on
+your computer.
 
 ## What's included
 
-- **`officeagent-setup`** walks Claude through connecting the OfficeAgent MCP server, with your
-  agreement: which folder it may use, which file types, and the exact command to add it.
 - **`word-document-review`** teaches Claude to review a Word document the way a person does:
   read the open comments first, redline with tracked changes, and resolve review state on
   request.
 - **`officeagent-integration`**, for developers who want to use OfficeAgent.NET from their own
   .NET code or agent framework, with verified recipes.
-
-## Use it
-
-Ask Claude about a document, for example:
-
-- "Set up OfficeAgent for the documents in this project."
-- "Replace Acme Corp with Globex Inc. in contract.docx as tracked changes."
-- "Read the open comments in the proposal and address each one."
-
-If the OfficeAgent server is not connected yet, Claude offers to set it up first.
+- **`officeagent-requirements`** tells Claude what to do when the OfficeAgent tools are not
+  available: say what is missing, and help with wording and planning without claiming to edit
+  the file.
 
 ## Requirements
 
-The server is the `officeagent-mcp` package from PyPI, run with
-[uv](https://docs.astral.sh/uv/). It is a self-contained executable: neither .NET nor Microsoft
-Office is needed. It runs on Windows (x64, Arm64), macOS 15 or later, and Linux with glibc 2.27
-or later. In claude.ai chat the skills load, but the server needs Claude Code or another client
-that runs local MCP servers.
+Document editing needs the OfficeAgent MCP server, which comes with the **OfficeAgent** plugin
+(`officeagent`) from the same project. Without it, the skills still load and Claude can help
+with wording and planning, but it cannot edit your files.
 
-## What the server runs and what data it sends
+## Use it
 
-- `uvx officeagent-mcp==1.3.2` downloads that exact version from PyPI once and runs it on your
-  computer.
-- It reads and writes documents only inside the folder you give it, and keeps a small index at
-  `.officeagent/index.json` there.
-- It sends nothing anywhere. It has no telemetry, analytics or update checks.
-- The document text and change previews it returns go to Claude, as part of your conversation.
+With the OfficeAgent tools available, ask Claude about a document, for example:
+
+- "Replace Acme Corp with Globex Inc. in contract.docx as tracked changes."
+- "Read the open comments in the proposal and address each one."
+- "Show me how to fill a Word template from my .NET service."
+
+## What it runs and what data it sends
+
+- This plugin runs no commands, starts no servers and contacts no service. It contains
+  instructions for Claude only.
+- When the OfficeAgent server is available, the document text and change previews it returns
+  go to Claude as part of your conversation, as with any tool.
 
 ## Privacy Policy
 

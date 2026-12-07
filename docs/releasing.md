@@ -438,13 +438,14 @@ exactly the version and wheel hashes in the lock rather than a bare `uvx` packag
 that commit to the directory.
 
 `plugins/officeagent-skills` is the directory variant that the hold does not block: Markdown,
-JSON and the icon, no MCP server and nothing that runs. Its `officeagent-setup` skill tells
-Claude how to add the server with `uvx officeagent-mcp==<version>`, and
-`python scripts/sync_claude_plugin.py --check` requires that pin, the same pin in its
-`README.md` and the `version` in its `plugin.json` to equal the release version. When preparing
-a release, update the three, run `python scripts/sync_claude_plugin.py` to regenerate its skill
-copies, and commit them with the release. Submit that folder to the directory only once PyPI
-serves the new `officeagent-mcp`.
+JSON and the icon, no MCP server and nothing that runs. The directory also refuses plugin text
+that tells Claude or the user to add a server the plugin does not declare, so the variant names
+the `officeagent` plugin as where the server comes from and gives no install command, launcher
+or client configuration. `python scripts/sync_claude_plugin.py --check` refuses such text and
+requires the `version` in its `plugin.json` to equal the release version. When preparing a
+release, set that version, run `python scripts/sync_claude_plugin.py` to regenerate its skill
+copies, and commit them with the release. If a skill's text that the script rewrites changes,
+the script stops and names the passage; update `REWRITES` or `MCP_SECTION` in it.
 
 ## 3. Publish the MCP Registry entry
 

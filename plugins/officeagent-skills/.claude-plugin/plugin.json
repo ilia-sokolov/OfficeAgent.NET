@@ -2,7 +2,7 @@
   "name": "officeagent-skills",
   "displayName": "OfficeAgent Skills",
   "version": "1.3.2",
-  "description": "Skills for editing existing Word, PowerPoint and Excel files with the OfficeAgent MCP server: connect the server, review Word documents with real tracked changes and comments, and build OfficeAgent.NET into your own .NET code.",
+  "description": "Skills for editing existing Word, PowerPoint and Excel files with the OfficeAgent MCP server: review Word documents with real tracked changes and comments, and build OfficeAgent.NET into your own .NET code. The server comes with the OfficeAgent plugin.",
   "author": {
     "name": "Ilia Sokolov",
     "url": "https://github.com/ilia-sokolov"

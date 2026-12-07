@@ -41,32 +41,6 @@ Registration and creation tools are off by default. Enable them only when the ho
 
 ## MCP
 
-Install the server separately from the skill:
+The OfficeAgent MCP server is not part of this plugin. It comes with the OfficeAgent plugin (`officeagent`) from the same project. Its connections, such as filesystem roots or SharePoint, iManage, Google Drive, Box, Azure Blob Storage or Amazon S3, are configured in the server, not in model-supplied plan JSON. Skill discovery and MCP connection discovery are separate checks: confirm that the OfficeAgent tools are listed before relying on them.
 
-```bash
-dotnet tool install --global OfficeAgent.Mcp --version 1.3.2
-officeagent-mcp --stdio
-```
-
-With no .NET installed, the PyPI package carries the same self-contained server; [uv](https://docs.astral.sh/uv/) runs it without a separate install step:
-
-```bash
-uvx officeagent-mcp --stdio
-```
-
-A client configured that way uses `"command": "uvx"` with `"args": ["officeagent-mcp", "--stdio"]`. A local MCP client configuration uses the executable as a stdio child process:
-
-```json
-{
-  "mcpServers": {
-    "officeagent": {
-      "command": "officeagent-mcp",
-      "args": ["--stdio"]
-    }
-  }
-}
-```
-
-Configure allowed filesystem roots or SharePoint, iManage, Google Drive, Box, Azure Blob Storage or Amazon S3 connections in the server, not in model-supplied plan JSON. Restart the client and confirm that OfficeAgent tools are listed. Skill discovery and MCP connection discovery are separate checks.
-
-Use the versioned [agent integration guide](https://github.com/ilia-sokolov/OfficeAgent.NET/blob/v1.3.2/docs/agent-integration.md) and [MCP server reference](https://github.com/ilia-sokolov/OfficeAgent.NET/blob/v1.3.2/docs/mcp-server.md) for the complete option and tool contracts.
+Use the versioned [agent integration guide](https://github.com/ilia-sokolov/OfficeAgent.NET/blob/v1.3.2/docs/agent-integration.md) for the complete option and tool contracts.

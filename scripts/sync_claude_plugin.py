@@ -57,21 +57,51 @@ def locked_version() -> str | None:
 
 
 # plugins/officeagent-skills is the skills-only variant for Anthropic's directory, which accepts
-# local MCP servers and code files only from Verified organizations. It carries Markdown, JSON
-# and the icon, and nothing that runs: the officeagent-setup skill and the README are written by
-# hand there, and everything else is generated from the same sources as the plugin above.
+# local MCP servers and code files only from Verified organizations, and refuses plugin text that
+# tells Claude or the user to add a server the plugin does not declare. It carries Markdown, JSON
+# and the icon, and nothing that runs. The README, the manifest and the officeagent-requirements
+# skill are written by hand there; everything else is generated from the same sources as the
+# plugin above, with the passages below rewritten to name the OfficeAgent plugin as where the
+# server comes from instead of saying how to install it.
 SKILLS_PLUGIN = ROOT / "plugins" / "officeagent-skills"
 SKILLS_PLUGIN_HANDWRITTEN = {
     SKILLS_PLUGIN / ".claude-plugin" / "plugin.json",
     SKILLS_PLUGIN / "README.md",
-    SKILLS_PLUGIN / "skills" / "officeagent-setup" / "SKILL.md",
+    SKILLS_PLUGIN / "skills" / "officeagent-requirements" / "SKILL.md",
 }
 ALLOWED_SUFFIXES = {".md", ".json", ".png"}
 INTEGRATION = ROOT / "skills" / "officeagent-integration"
-RECIPE_LINK = ("Copy [IntegrationRecipes.csproj](../assets/IntegrationRecipes.csproj) and "
-               "[Program.cs](../assets/Program.cs) into an empty directory, then run:")
-RECIPE_LINK_MARKDOWN = ("Copy `IntegrationRecipes.csproj` and `Program.cs` from "
-                        "[recipe-project](recipe-project.md) into an empty directory, then run:")
+SERVER_SOURCE = ("The OfficeAgent MCP server is not part of this plugin. It comes with the OfficeAgent "
+                 "plugin (`officeagent`) from the same project.")
+# (source file, text to replace, replacement); the text must occur exactly once in the source.
+REWRITES = [
+    (INTEGRATION / "references" / "recipes.md",
+     "Copy [IntegrationRecipes.csproj](../assets/IntegrationRecipes.csproj) and "
+     "[Program.cs](../assets/Program.cs) into an empty directory, then run:",
+     "Copy `IntegrationRecipes.csproj` and `Program.cs` from "
+     "[recipe-project](recipe-project.md) into an empty directory, then run:"),
+    (INTEGRATION / "SKILL.md",
+     "For MCP, install and configure `OfficeAgent.Mcp` separately using the versioned "
+     "[MCP guide](https://github.com/ilia-sokolov/OfficeAgent.NET/blob/v{version}/docs/mcp-server.md).",
+     "For MCP, use the OfficeAgent MCP server, which comes with the OfficeAgent plugin "
+     "(`officeagent`), not with this one."),
+]
+# interfaces.md: everything from this heading to the end of the file is replaced.
+MCP_HEADING = "## MCP"
+MCP_SECTION = [
+    "## MCP",
+    "",
+    SERVER_SOURCE + " Its connections, such as filesystem roots or SharePoint, iManage, Google "
+    "Drive, Box, Azure Blob Storage or Amazon S3, are configured in the server, not in model-supplied "
+    "plan JSON. Skill discovery and MCP connection discovery are separate checks: confirm that the "
+    "OfficeAgent tools are listed before relying on them.",
+    "",
+    "Use the versioned [agent integration guide](https://github.com/ilia-sokolov/OfficeAgent.NET/blob/"
+    "v{version}/docs/agent-integration.md) for the complete option and tool contracts.",
+]
+# Text that would tell Claude or the user how to start or add a server.
+INSTALL_TEXT = re.compile(r"mcp add|\buvx\b|\bnpx\b|dotnet tool install|pip install|mcpServers|--stdio|"
+                          r"officeagent-mcp")
 
 
 def release_version() -> str:
@@ -93,6 +123,30 @@ def recipe_project() -> str:
             f"## Program.cs\n\n```csharp\n{program}\n```\n")
 
 
+def rewrite(source: Path, content: bytes) -> bytes:
+    """Apply the skills plugin's rewrites to one source file, keeping its line endings."""
+    rules = [rule for rule in REWRITES if rule[0] == source]
+    if not rules and source != INTEGRATION / "references" / "interfaces.md":
+        return content
+    text = content.decode("utf-8")
+    newline = "\r\n" if "\r\n" in text else "\n"
+    version = release_version()
+    for _, old, new in rules:
+        old = old.format(version=version)
+        if text.count(old) != 1:
+            raise SystemExit(f"{source.relative_to(ROOT)} no longer contains, exactly once: {old}\n"
+                             "update REWRITES in this script")
+        text = text.replace(old, new.format(version=version))
+    if source == INTEGRATION / "references" / "interfaces.md":
+        marker = newline + MCP_HEADING + newline
+        if text.count(marker) != 1:
+            raise SystemExit(f"{source.relative_to(ROOT)} has no single '{MCP_HEADING}' section; "
+                             "update MCP_HEADING in this script")
+        text = text[:text.index(marker) + len(newline)] + newline.join(
+            line.format(version=version) for line in MCP_SECTION) + newline
+    return text.encode("utf-8")
+
+
 def skills_plugin_generated() -> dict[Path, bytes]:
     """Every generated file of the skills-only plugin, with its expected content."""
     files = {
@@ -103,13 +157,7 @@ def skills_plugin_generated() -> dict[Path, bytes]:
         relative = source.relative_to(ROOT / "skills")
         if not source.is_file() or relative.parts[1] in ("assets", "agents"):
             continue
-        content = source.read_bytes()
-        if source == INTEGRATION / "references" / "recipes.md":
-            text = content.decode("utf-8")
-            if RECIPE_LINK not in text:
-                raise SystemExit("skills/officeagent-integration/references/recipes.md changed its link "
-                                 "to the recipe assets; update RECIPE_LINK in this script")
-            content = text.replace(RECIPE_LINK, RECIPE_LINK_MARKDOWN).encode("utf-8")
+        content = rewrite(source, source.read_bytes())
         files[SKILLS_PLUGIN / "skills" / relative] = content
     files[SKILLS_PLUGIN / "skills" / "officeagent-integration" / "references" / "recipe-project.md"] = \
         recipe_project().encode("utf-8")
@@ -139,10 +187,13 @@ def skills_plugin_problems() -> list[str]:
         found.append(f"officeagent-skills plugin.json version {manifest['version']} != release {version}")
     if "mcpServers" in manifest or "hooks" in manifest:
         found.append("officeagent-skills plugin.json must declare no MCP servers or hooks")
-    for hand in (SKILLS_PLUGIN / "README.md", SKILLS_PLUGIN / "skills" / "officeagent-setup" / "SKILL.md"):
-        pins = set(re.findall(r"officeagent-mcp==([0-9][^\s`\"']*)", hand.read_text(encoding="utf-8")))
-        if pins != {version}:
-            found.append(f"{hand.relative_to(ROOT)} pins officeagent-mcp {sorted(pins)}, not {version}")
+    for path in sorted(SKILLS_PLUGIN.rglob("*")):
+        if path.is_file() and path.suffix.lower() in (".md", ".json"):
+            for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                match = INSTALL_TEXT.search(line)
+                if match:
+                    found.append(f"{path.relative_to(ROOT)}:{number} mentions '{match.group(0)}': the "
+                                 "directory refuses text that adds a server the plugin does not declare")
     return found
 
 
