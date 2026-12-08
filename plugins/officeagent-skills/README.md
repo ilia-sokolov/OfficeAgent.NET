@@ -1,4 +1,4 @@
-# OfficeAgent Skills
+# OfficeAgent Skills by Ilia Sokolov
 
 Skills for editing existing Word, PowerPoint and Excel files with
 [OfficeAgent](https://github.com/ilia-sokolov/OfficeAgent.NET), an open-source MCP server that
