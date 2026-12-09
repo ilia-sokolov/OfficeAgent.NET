@@ -74,6 +74,9 @@ param revisionAuthorFromActor bool = false
 @allowed([ 'Copilot', 'Full' ])
 param toolProfile string = 'Copilot'
 
+@description('With toolProfile Copilot: revise_document and update_workbook save nothing themselves; Microsoft 365 Copilot shows the changes with Apply and Discard, and only Apply saves. Leave off for Copilot Studio, which does not show them.')
+param reviewBeforeSave bool = false
+
 @description('SharePoint folder for new copies and new documents, as a folder URL or a driveId/itemId pair. Empty: new copies are saved beside the source and nothing new is created.')
 param outputFolder string = ''
 
@@ -174,8 +177,11 @@ var templatesConnection = empty(templatesFolder) ? [] : concat([
 var serverSettings = [
   // Copilot Studio asks the user for every required input the model leaves out.
   { name: 'OfficeAgent__StrictToolSchemas', value: 'false' }
-  // A retried call must not apply the same plan twice.
-  { name: 'OfficeAgent__RequirePlanSnapshot', value: 'true' }
+  // A retried call must not apply the same plan twice. The Copilot profile's tools build their
+  // plan inside each call, so a snapshot cannot stop a retry there; under this setting they would
+  // refuse every direct save. ReviewBeforeSave protects them instead: Apply carries the snapshot.
+  { name: 'OfficeAgent__RequirePlanSnapshot', value: toolProfile == 'Full' ? 'true' : 'false' }
+  { name: 'OfficeAgent__ReviewBeforeSave', value: string(reviewBeforeSave && toolProfile == 'Copilot') }
   { name: 'OfficeAgent__RevisionAuthorFromActor', value: string(revisionAuthorFromActor) }
   { name: 'OfficeAgent__ToolProfile', value: toolProfile }
   { name: 'OfficeAgent__RequireSensitivityLabel', value: string(requireSensitivityLabel) }
@@ -196,7 +202,12 @@ var accessSettings = flatten(map(range(0, length(accessRules)), i => concat(
     value: accessRules[i].writeGroups[j]
   }))))
 // Several instances share nothing in memory: no MCP sessions, and no session connection.
-var scaleSettings = maxReplicas > 1 ? [ { name: 'OfficeAgent__StatelessHttp', value: 'true' } ] : []
+// A retry may reach another instance, so the instances share their record of recent saves.
+var scaleSettings = maxReplicas > 1 ? [
+  { name: 'OfficeAgent__StatelessHttp', value: 'true' }
+  { name: 'OfficeAgent__RecentSaves__StoreUri', value: '${blobEndpoint}registrations' }
+  { name: 'OfficeAgent__RecentSaves__ManagedIdentityClientId', value: identity.properties.clientId }
+] : []
 var receiptSettings = keepReceipts ? [
   { name: 'OfficeAgent__Receipts__StoreUri', value: '${blobEndpoint}receipts' }
   { name: 'OfficeAgent__Receipts__ManagedIdentityClientId', value: identity.properties.clientId }
@@ -247,6 +258,27 @@ resource blobs 'Microsoft.Storage/storageAccounts/blobServices@2023-05-01' = if 
 resource registrations 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-05-01' = if (maxReplicas > 1) {
   parent: blobs
   name: 'registrations'
+}
+
+// Records of recent saves matter for 15 minutes; storage deletes them after a day.
+resource recentSaveCleanup 'Microsoft.Storage/storageAccounts/managementPolicies@2023-05-01' = if (maxReplicas > 1) {
+  parent: storage
+  name: 'default'
+  properties: {
+    policy: {
+      rules: [
+        {
+          name: 'delete-recent-saves'
+          enabled: true
+          type: 'Lifecycle'
+          definition: {
+            filters: { blobTypes: [ 'blockBlob' ], prefixMatch: [ 'registrations/recent-saves/' ] }
+            actions: { baseBlob: { delete: { daysAfterModificationGreaterThan: 1 } } }
+          }
+        }
+      ]
+    }
+  }
 }
 
 resource receipts 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-05-01' = if (keepReceipts) {

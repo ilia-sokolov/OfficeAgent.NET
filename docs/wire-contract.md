@@ -6345,9 +6345,11 @@ OfficeAgent:IManageConnections[]:TokenPath: String = "/auth/oauth2/token"
 OfficeAgent:IManageConnections[]:Username: String = ""
 OfficeAgent:OfficeTemplates: OfficeTemplateOptions = {"Enabled":false}
 OfficeAgent:Receipts: ReceiptStoreOptions = {"StoreUri":"","ManagedIdentityClientId":""}
+OfficeAgent:RecentSaves: RecentSaveStoreOptions = {"StoreUri":"","ManagedIdentityClientId":""}
 OfficeAgent:RequirePlanSnapshot: Boolean = false
 OfficeAgent:RequireSensitivityLabel: Boolean = false
 OfficeAgent:ReviewApp: Boolean = true
+OfficeAgent:ReviewBeforeSave: Boolean = false
 OfficeAgent:RevisionAuthorFromActor: Boolean = false
 OfficeAgent:SharePointConnections[]:AllowedExtensions: IList<String> = [".docx"]
 OfficeAgent:SharePointConnections[]:AppOnlyScope: String = "https://graph.microsoft.com/.default"
@@ -7341,6 +7343,12 @@ Value = ""
 AllowConnectionAddressing = true
 Profile = Full
 StrictToolSchemas = true
+```
+
+### `OfficeAgent.AgentFramework.RecentSave`
+
+```text
+Name = ""
 ```
 
 ### `OfficeAgent.AgentFramework.RevisionRequest`

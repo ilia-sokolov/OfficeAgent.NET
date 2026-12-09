@@ -146,6 +146,16 @@ public sealed class OfficeAgentMcpOptions
     public bool ReviewApp { get; set; } = true;
 
     /// <summary>
+    /// Gets or sets whether the Copilot tool profile's <c>revise_document</c> and
+    /// <c>update_workbook</c> preview instead of saving: their result is shown in the review
+    /// view, and only the person's Apply saves, through <c>apply_reviewed_plan</c>, if the
+    /// document is unchanged since the preview. For Microsoft 365 Copilot, which shows the view.
+    /// Needs <see cref="ReviewApp"/> and <c>ToolProfile=Copilot</c>; off by default, because a
+    /// host that does not show MCP Apps would then never save an edit.
+    /// </summary>
+    public bool ReviewBeforeSave { get; set; }
+
+    /// <summary>
     /// Gets or sets whether tracked changes and comments carry the signed-in user's display
     /// name on a SharePoint connection using On-Behalf-Of. The plan's author stays on the
     /// receipt. Off by default, because <c>OfficeAgent</c> is the documented default author
@@ -179,6 +189,15 @@ public sealed class OfficeAgentMcpOptions
     /// that keeps a record of every write outside the chat. Off when empty.
     /// </summary>
     public ReceiptStoreOptions Receipts { get; set; } = new();
+
+    /// <summary>
+    /// Gets or sets where the Copilot profile's <c>revise_document</c> and <c>update_workbook</c>
+    /// remember their saves for 15 minutes, so a retried call is answered with the first result
+    /// instead of being applied again. Empty keeps them in this process, which is enough for one
+    /// instance; several instances behind a load balancer need a shared container, because a
+    /// retry may reach another instance.
+    /// </summary>
+    public RecentSaveStoreOptions RecentSaves { get; set; } = new();
 
     /// <summary>
     /// Gets or sets which Entra groups or app roles may read and write each connection. Empty
@@ -807,6 +826,25 @@ public sealed class ReceiptStoreOptions
     /// <summary>
     /// Gets or sets the client id of the user-assigned managed identity that writes the blobs,
     /// or <c>system</c> for the system-assigned identity. Empty uses
+    /// <c>DefaultAzureCredential</c>.
+    /// </summary>
+    public string ManagedIdentityClientId { get; set; } = string.Empty;
+}
+
+/// <summary>Where recent saves are remembered, for answering a retried call.</summary>
+public sealed class RecentSaveStoreOptions
+{
+    /// <summary>
+    /// Gets or sets the https:// URL of an Azure Blob Storage container. Each save becomes one
+    /// small blob under <c>recent-saves/</c>, holding versions, hashes, the document's name, link
+    /// and ids, and a change count, never content. Give the container a lifecycle rule that
+    /// deletes them after a day. Empty keeps them in process memory.
+    /// </summary>
+    public string StoreUri { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets the client id of the user-assigned managed identity that reads and writes the
+    /// blobs, or <c>system</c> for the system-assigned identity. Empty uses
     /// <c>DefaultAzureCredential</c>.
     /// </summary>
     public string ManagedIdentityClientId { get; set; } = string.Empty;

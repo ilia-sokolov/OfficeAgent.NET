@@ -296,10 +296,12 @@ A connection whose value cannot be read - a `MaximumBytes` that is not a number,
 | `ToolProfile` | `Full` | Which tools the server publishes. `Full` is every tool below. `Copilot` is ten job-shaped tools with flat arguments and short instructions, for Microsoft Copilot Studio and Microsoft 365 Copilot; see [the Copilot profile](#the-copilot-profile). Any other value stops the server at startup. |
 | `StrictToolSchemas` | `true` | List every tool parameter as required, including those with a default, as OpenAI strict function calling requires. Set `false` for Microsoft Copilot Studio, which asks the user for every required input the model leaves out and cannot send an empty string: under strict schemas it asks for a `newName` before every in-place save. With `false`, parameters that have a default are optional; nothing else in the schemas changes. |
 | `RevisionAuthorFromActor` | `false` | Author tracked changes and comments with the signed-in user's display name on an `onBehalfOf` SharePoint connection. The plan's author stays on the receipt. Without a signed-in user nothing changes. See [identity](deployment.md#authentication--identity). |
-| `RequirePlanSnapshot` | `false` | Refuse a `preview_plan`, `apply_plan` or `edit_document` plan without a non-empty `snapshot.eTag`, with `snapshot-required`, before the document is read. `edit_documents` is refused outright, because one plan cannot carry a snapshot for several documents. A plan bound to its snapshot is refused as `stale-snapshot` once the document changes, so a retried call cannot apply the same plan twice - for example, append a table row a second time. Turn it on so that holds even when the model forgets to copy the snapshot. |
+| `RequirePlanSnapshot` | `false` | Refuse a `preview_plan`, `apply_plan` or `edit_document` plan without a non-empty `snapshot.eTag`, with `snapshot-required`, before the document is read. `edit_documents` is refused outright, because one plan cannot carry a snapshot for several documents. A plan bound to its snapshot is refused as `stale-snapshot` once the document changes, so a retried call cannot apply the same plan twice - for example, append a table row a second time. Turn it on so that holds even when the model forgets to copy the snapshot. The Copilot profile's `revise_document` and `update_workbook` build their plan inside each call, so a retry would build a new one; under this setting they refuse with `snapshot-required` and save nothing, unless `ReviewBeforeSave` is on, where Apply carries the snapshot of the preview. |
 | `RequireSensitivityLabel` | `false` | Make documents only from templates that carry a Microsoft Purview sensitivity label. A label is kept on every save, so the new document carries the template's label; a template without one is refused with `sensitivity-label-required` and nothing is written. Results of `create_document` from a template and `fill_template` name the label the new document carries as `sensitivityLabel` (`{id, name}`, or null). |
 | `ReviewApp` | `true` | Offer the review view to hosts that support MCP Apps: `preview_plan`'s result is shown as a page with Apply and Discard, and Apply saves through `apply_reviewed_plan` only if the document is unchanged since the preview. Full profile only. See [review before it is saved](#review-before-it-is-saved). |
+| `ReviewBeforeSave` | `false` | With `ToolProfile=Copilot`, make `revise_document` and `update_workbook` preview instead of saving: the host shows their result in the review view, and only the person's Apply saves, through `apply_reviewed_plan`, if the document is unchanged since the preview. For Microsoft 365 Copilot, which shows MCP Apps. Needs `ReviewApp`; on with any other profile, the server stops at startup. Leave it off for a host that does not show MCP Apps, where nothing would ever be saved. See [review before it is saved](#review-before-it-is-saved). |
 | `StatelessHttp` | `false` | Serve HTTP with no MCP session, every request on its own, so several instances can run behind a load balancer. Use it with `RegistrationStoreUri` on SharePoint connections. A session connection (`EphemeralConnectionId`) cannot be used with it. See [running for an organization](#running-for-an-organization). |
+| `RecentSaves:StoreUri` / `RecentSaves:ManagedIdentityClientId` | empty / empty | An https Azure Blob Storage container URL where the Copilot profile's `revise_document` and `update_workbook` remember their saves for 15 minutes, so a retry that reaches another instance is still recognised (see [the Copilot profile](#the-copilot-profile)). One small blob per save under `recent-saves/`: versions, hashes, the document's name, link and ids, and a change count, never content. Delete them after a day with a lifecycle rule. Empty keeps them in process memory, which is enough for one instance. |
 | `Receipts:StoreUri` / `Receipts:ManagedIdentityClientId` | empty / empty | An https Azure Blob Storage container URL that every committed receipt is copied to, one blob each, written once. The identity is a user-assigned client id, `system`, or empty for `DefaultAzureCredential`. |
 | `AccessRules[n]:ConnectionId` / `ReadGroups` / `WriteGroups` | empty | Which Entra groups or app roles may read, and which may also write, each connection. Needs `TrustEasyAuthPrincipal`. See [running for an organization](#running-for-an-organization). |
 | `TrustEasyAuthPrincipal` | `false` | Read the signed-in user from the `X-MS-CLIENT-PRINCIPAL` header Container Apps or App Service authentication sets. Only behind authentication that refuses unauthenticated requests, which removes the header from incoming requests. |
@@ -484,8 +486,9 @@ settings behind it.
   The server then gets a token for its managed identity and presents it in place of
   `ClientSecret` in the On-Behalf-Of exchange.
 - **More than one instance.** Turn on `StatelessHttp` and give each SharePoint connection the same
-  `RegistrationStoreUri`, so a document id one instance hands out resolves on every other. The
-  identity needs Storage Blob Data Contributor on the container.
+  `RegistrationStoreUri`, so a document id one instance hands out resolves on every other. With
+  the Copilot profile, also set `RecentSaves:StoreUri`, so a retried save is recognised on any
+  instance. The identity needs Storage Blob Data Contributor on the containers.
 - **A record of every write.** `Receipts:StoreUri` copies each committed receipt (the plan, input
   and output hashes, the signed-in user, the output reference; never document content) to a blob
   that is written once. Put a time-based retention policy on the container and the record cannot
@@ -614,6 +617,19 @@ support MCP Apps keep it from the model; elsewhere it is one more tool that appl
 that check. The view is a single self-contained page: it loads nothing from elsewhere and shows
 document text as text. Turn it off with `ReviewApp: false`.
 
+In the [Copilot profile](#the-copilot-profile), `ReviewBeforeSave: true` makes `revise_document`
+and `update_workbook` preview instead of saving, and links both to the view. Their result has
+`saved: false` and a `review` block: the connection, the document id, the plan as previewed
+(every `find` bound to the paragraph it matched, the document's snapshot added) and the
+preview's `inputSha256`. Apply sends that block to `apply_reviewed_plan`, which saves with the
+same check; `saveAsCopy=true` makes Apply save a new copy. The two tools are then published as
+non-destructive, because they save nothing, so Microsoft 365 Copilot shows the changes without
+first asking to confirm the call. Microsoft 365 Copilot shows the view; leave the setting off
+for Copilot Studio and any other host that does not, where Apply would never be offered.
+`fill_template`, `build_deck` and `save_attachment` make new files and still save directly.
+With `RequirePlanSnapshot` on, `ReviewBeforeSave` is the only way these two tools save: Apply
+carries the preview's snapshot, so a repeated Apply is refused as `stale-snapshot`.
+
 ### The Copilot profile
 
 Copilot Studio and Microsoft 365 Copilot pick among a few tools by their descriptions and do not
@@ -642,6 +658,19 @@ whether anything was saved, and `errors` with the same codes the full profile re
 `AllowRegistration` gates the tools that open a file and `AllowCreation` those that make one;
 access policy, read-only connections and the other settings apply as in the full profile.
 Array arguments sent as JSON text are read as the array.
+
+A host may retry a call that timed out although the first attempt saved. `revise_document` and
+`update_workbook` recognise such a retry: the same request from the same user on the same source,
+within 15 minutes of a save, while the document still has the version or the exact bytes that save
+left. They answer it with the first save's document, `alreadySaved: true` and a summary saying
+nothing was applied again, so a comment is not added twice and a repeated replacement is not
+reported as text not found. With `saveAsCopy=true` the unchanged source is compared, and a retry
+returns the copy already made. If the document changed in between, the request is applied again.
+The record is kept in process memory, or in `RecentSaves:StoreUri` when several instances run.
+
+Set `StrictToolSchemas=false` with this profile for Microsoft 365 Copilot too: with strict schemas,
+Copilot reported tool calls as failed without sending them to the server. To have people approve edits in Copilot before anything is saved, add
+`ReviewBeforeSave=true`; see [review before it is saved](#review-before-it-is-saved).
 
 ## Documents with no storage
 

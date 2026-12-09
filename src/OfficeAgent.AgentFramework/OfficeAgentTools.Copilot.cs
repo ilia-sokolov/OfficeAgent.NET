@@ -115,6 +115,15 @@ public sealed partial class OfficeAgentTools
         - Every result has summary and link. Show the summary and give the user the link. If done is false, tell the user what errors says; nothing was saved.
         """;
 
+    /// <summary>
+    /// The line a Copilot-profile host adds to <see cref="CopilotPromptGuidance"/> when
+    /// <see cref="OfficeAgentToolsOptions.ReviewBeforeSave"/> is on.
+    /// </summary>
+    public const string CopilotReviewPromptGuidance = """
+
+        - revise_document and update_workbook save nothing: their result (saved false) shows the user the changes with Apply and Discard, and only Apply saves. Tell the user to review them; do not call the tool again to save.
+        """;
+
     private AIFunction[] CopilotFunctions(AIJsonSchemaCreateOptions schema, OfficeAgentToolsOptions options)
     {
         var functions = new List<AIFunction>();
@@ -134,18 +143,30 @@ public sealed partial class OfficeAgentTools
                 "read_document",
                 "Read a Word, PowerPoint or Excel file. source is a link to the file or a source from list_documents. " +
                 "Returns its text, the fields a template can fill, its sheets, and a link.")));
-            functions.Add(AIFunctionFactory.Create(ReviseDocument, CopilotOpts(schema,
-                "revise_document",
-                "Change wording and add comments in a Word or PowerPoint file. Each change finds exact text, then replaces it, comments on it, or both. " +
-                "tracked=true (the default) shows each change as a tracked change a reviewer can accept or reject. saveAsCopy=true keeps the original and saves a new copy. " +
-                "Nothing is saved unless every change can be made. Returns summary, link and the changes.")));
+            functions.Add(options.ReviewBeforeSave
+                ? AIFunctionFactory.Create(ReviewRevision, CopilotOpts(schema,
+                    "revise_document",
+                    "Propose wording changes and comments in a Word or PowerPoint file for the user to review. Each change finds exact text, then replaces it, comments on it, or both. " +
+                    "tracked=true (the default) makes each change a tracked change. Nothing is saved now: the user sees the changes with Apply and Discard, and only Apply saves " +
+                    "(saveAsCopy=true makes Apply keep the original and save a new copy). Returns summary, link and the changes, with saved false."))
+                : AIFunctionFactory.Create(ReviseDocument, CopilotOpts(schema,
+                    "revise_document",
+                    "Change wording and add comments in a Word or PowerPoint file. Each change finds exact text, then replaces it, comments on it, or both. " +
+                    "tracked=true (the default) shows each change as a tracked change a reviewer can accept or reject. saveAsCopy=true keeps the original and saves a new copy. " +
+                    "Nothing is saved unless every change can be made. Returns summary, link and the changes.")));
             functions.Add(AIFunctionFactory.Create(ReviewDocument, CopilotOpts(schema,
                 "review_document",
                 "List the tracked changes and comments in a Word or PowerPoint file, with who made them. Changes nothing. Returns summary, link and the items.")));
-            functions.Add(AIFunctionFactory.Create(UpdateWorkbook, CopilotOpts(schema,
-                "update_workbook",
-                "Write values or formulas into cells of an Excel workbook. Each cell names its sheet, address and value; a value starting with = is a formula. " +
-                "saveAsCopy=true keeps the original. Nothing is saved unless every cell can be written. Returns summary, link and the changes.")));
+            functions.Add(options.ReviewBeforeSave
+                ? AIFunctionFactory.Create(ReviewWorkbookUpdate, CopilotOpts(schema,
+                    "update_workbook",
+                    "Propose values or formulas for cells of an Excel workbook for the user to review. Each cell names its sheet, address and value; a value starting with = is a formula. " +
+                    "Nothing is saved now: the user sees the changes with Apply and Discard, and only Apply saves (saveAsCopy=true makes Apply keep the original). " +
+                    "Returns summary, link and the changes, with saved false."))
+                : AIFunctionFactory.Create(UpdateWorkbook, CopilotOpts(schema,
+                    "update_workbook",
+                    "Write values or formulas into cells of an Excel workbook. Each cell names its sheet, address and value; a value starting with = is a formula. " +
+                    "saveAsCopy=true keeps the original. Nothing is saved unless every cell can be written. Returns summary, link and the changes.")));
         }
 
         if (options.AllowCreation)
@@ -327,41 +348,65 @@ public sealed partial class OfficeAgentTools
         bool tracked = true,
         bool saveAsCopy = false,
         CancellationToken cancellationToken = default)
-        => CopilotSafeAsync("connectionId or source", async () =>
+        => CopilotSafeAsync("connectionId or source", () =>
         {
-            if (changes is null || changes.Length == 0)
-                throw new ArgumentException("changes is empty: give at least one text to find and what to do there.", nameof(changes));
-
-            var operations = new JsonArray();
-            foreach (var change in changes)
-            {
-                if (string.IsNullOrWhiteSpace(change.Find))
-                    throw new ArgumentException("Every change needs find: the exact text to change or comment on.", nameof(changes));
-                var replaces = change.ReplaceWith.Length > 0;
-                var comments = !string.IsNullOrWhiteSpace(change.Comment);
-                if (!replaces && !comments)
-                    throw new ArgumentException($"The change at \"{Shorten(change.Find)}\" has neither replaceWith nor comment.", nameof(changes));
-                if (replaces)
-                    operations.Add(new JsonObject
-                    {
-                        ["op"] = "changeText",
-                        ["target"] = new JsonObject { ["find"] = change.Find, ["caseSensitive"] = true },
-                        ["with"] = change.ReplaceWith,
-                        ["mode"] = tracked ? "Tracked" : "Direct"
-                    });
-                if (comments)
-                    operations.Add(new JsonObject
-                    {
-                        ["op"] = "comment",
-                        ["target"] = new JsonObject { ["find"] = replaces ? change.ReplaceWith : change.Find, ["caseSensitive"] = true },
-                        ["text"] = change.Comment
-                    });
-            }
-
-            var result = await EditDocument(connectionId, source, new JsonObject { ["operations"] = operations }.ToJsonString(),
-                saveAsCopy ? "NewVersion" : "Replace", cancellationToken: cancellationToken).ConfigureAwait(false);
-            return CopilotResult(result, "Revised");
+            var operations = RevisionOperations(changes, tracked);
+            return CopilotSaveAsync("revise_document", connectionId, source, _ => Task.FromResult(operations),
+                saveAsCopy, "Revised", cancellationToken);
         });
+
+    /// <summary>
+    /// <c>revise_document</c> when changes are reviewed before they are saved: previews the
+    /// changes and returns them with a <c>review</c> block for <see cref="ApplyReviewedPlan"/>.
+    /// </summary>
+    public Task<string> ReviewRevision(
+        string connectionId,
+        string source,
+        RevisionRequest[] changes,
+        bool tracked = true,
+        bool saveAsCopy = false,
+        CancellationToken cancellationToken = default)
+        => CopilotSafeAsync("connectionId or source", () =>
+        {
+            var operations = RevisionOperations(changes, tracked);
+            return CopilotPreviewAsync(connectionId, source, _ => Task.FromResult(operations), saveAsCopy, cancellationToken);
+        });
+
+    /// <summary>The plan operations for <c>revise_document</c>'s changes: a find-anchored replace, comment, or both.</summary>
+    private static JsonArray RevisionOperations(RevisionRequest[] changes, bool tracked)
+    {
+        if (changes is null || changes.Length == 0)
+            throw new ArgumentException("changes is empty: give at least one text to find and what to do there.", nameof(changes));
+
+        var operations = new JsonArray();
+        foreach (var change in changes)
+        {
+            if (string.IsNullOrWhiteSpace(change.Find))
+                throw new ArgumentException("Every change needs find: the exact text to change or comment on.", nameof(changes));
+            var replaces = change.ReplaceWith.Length > 0;
+            var comments = !string.IsNullOrWhiteSpace(change.Comment);
+            if (!replaces && !comments)
+                throw new ArgumentException($"The change at \"{Shorten(change.Find)}\" has neither replaceWith nor comment.", nameof(changes));
+            // Targets are bound against the document as it is, so a change that does both
+            // comments on the text first and then replaces it, both anchored on find.
+            if (comments)
+                operations.Add(new JsonObject
+                {
+                    ["op"] = "comment",
+                    ["target"] = new JsonObject { ["find"] = change.Find, ["caseSensitive"] = true },
+                    ["text"] = change.Comment
+                });
+            if (replaces)
+                operations.Add(new JsonObject
+                {
+                    ["op"] = "changeText",
+                    ["target"] = new JsonObject { ["find"] = change.Find, ["caseSensitive"] = true },
+                    ["with"] = change.ReplaceWith,
+                    ["mode"] = tracked ? "Tracked" : "Direct"
+                });
+        }
+        return operations;
+    }
 
     /// <summary>Lists tracked changes and comments.</summary>
     public Task<string> ReviewDocument(
@@ -403,42 +448,275 @@ public sealed partial class OfficeAgentTools
         CellValue[] cells,
         bool saveAsCopy = false,
         CancellationToken cancellationToken = default)
-        => CopilotSafeAsync("connectionId or source", async () =>
+        => CopilotSafeAsync("connectionId or source", () =>
         {
-            if (cells is null || cells.Length == 0)
-                throw new ArgumentException("cells is empty: give at least one sheet, cell and value.", nameof(cells));
-            await DemandAccessAsync(connectionId, ConnectionCapability.Register, cancellationToken).ConfigureAwait(false);
-            await DemandAccessAsync(connectionId, ConnectionCapability.Read, cancellationToken).ConfigureAwait(false);
-            var reference = await _client.RegisterAsync(connectionId, source, cancellationToken).ConfigureAwait(false);
-            var inspected = await _client.InspectAsync(
-                connectionId, reference.ItemId, new InspectOptions { Fidelity = Fidelity.Outline }, cancellationToken)
-                .ConfigureAwait(false);
-            if (inspected.Format != Abstractions.DocumentFormat.Excel)
-                throw new ArgumentException("update_workbook writes cells of an Excel workbook; this file is not one.", nameof(source));
-
-            var operations = new JsonArray();
-            foreach (var cell in cells)
-            {
-                var sheet = inspected.Worksheets.FirstOrDefault(s => string.Equals(s.Name, cell.Sheet?.Trim(), StringComparison.OrdinalIgnoreCase))
-                    ?? (string.IsNullOrWhiteSpace(cell.Sheet) && inspected.Worksheets.Count == 1 ? inspected.Worksheets[0] : null)
-                    ?? throw new ArgumentException(
-                        $"The workbook has no sheet named \"{cell.Sheet}\". Its sheets are: {string.Join(", ", inspected.Worksheets.Select(s => s.Name))}.",
-                        nameof(cells));
-                var operation = new JsonObject
-                {
-                    ["op"] = "setCell",
-                    ["target"] = new JsonObject { ["sheetId"] = sheet.SheetId, ["address"] = cell.Cell?.Trim() ?? string.Empty }
-                };
-                var value = cell.Value ?? string.Empty;
-                if (value.StartsWith("=", StringComparison.Ordinal)) operation["formula"] = value.Substring(1);
-                else operation["value"] = value;
-                operations.Add(operation);
-            }
-
-            var result = await EditDocument(connectionId, source, new JsonObject { ["operations"] = operations }.ToJsonString(),
-                saveAsCopy ? "NewVersion" : "Replace", cancellationToken: cancellationToken).ConfigureAwait(false);
-            return CopilotResult(result, "Updated");
+            RequireCells(cells);
+            return CopilotSaveAsync("update_workbook", connectionId, source,
+                reference => CellOperationsAsync(reference, cells, cancellationToken), saveAsCopy, "Updated", cancellationToken);
         });
+
+    /// <summary>
+    /// <c>update_workbook</c> when changes are reviewed before they are saved: previews the
+    /// cell writes and returns them with a <c>review</c> block for <see cref="ApplyReviewedPlan"/>.
+    /// </summary>
+    public Task<string> ReviewWorkbookUpdate(
+        string connectionId,
+        string source,
+        CellValue[] cells,
+        bool saveAsCopy = false,
+        CancellationToken cancellationToken = default)
+        => CopilotSafeAsync("connectionId or source", () =>
+        {
+            RequireCells(cells);
+            return CopilotPreviewAsync(connectionId, source,
+                reference => CellOperationsAsync(reference, cells, cancellationToken), saveAsCopy, cancellationToken);
+        });
+
+    /// <summary>
+    /// The plan operations for <c>update_workbook</c>'s cells, one <c>setCell</c> each, with
+    /// sheet names resolved against the workbook. Refuses a file that is not a workbook.
+    /// </summary>
+    private async Task<JsonArray> CellOperationsAsync(
+        DocumentReference reference, CellValue[] cells, CancellationToken cancellationToken)
+    {
+        var inspected = await _client.InspectAsync(
+            reference.ConnectionId, reference.ItemId, new InspectOptions { Fidelity = Fidelity.Outline }, cancellationToken)
+            .ConfigureAwait(false);
+        if (inspected.Format != Abstractions.DocumentFormat.Excel)
+            throw new ArgumentException("update_workbook writes cells of an Excel workbook; this file is not one.", "source");
+
+        var operations = new JsonArray();
+        foreach (var cell in cells)
+        {
+            var sheet = inspected.Worksheets.FirstOrDefault(s => string.Equals(s.Name, cell.Sheet?.Trim(), StringComparison.OrdinalIgnoreCase))
+                ?? (string.IsNullOrWhiteSpace(cell.Sheet) && inspected.Worksheets.Count == 1 ? inspected.Worksheets[0] : null)
+                ?? throw new ArgumentException(
+                    $"The workbook has no sheet named \"{cell.Sheet}\". Its sheets are: {string.Join(", ", inspected.Worksheets.Select(s => s.Name))}.",
+                    nameof(cells));
+            var operation = new JsonObject
+            {
+                ["op"] = "setCell",
+                ["target"] = new JsonObject { ["sheetId"] = sheet.SheetId, ["address"] = cell.Cell?.Trim() ?? string.Empty }
+            };
+            var value = cell.Value ?? string.Empty;
+            if (value.StartsWith("=", StringComparison.Ordinal)) operation["formula"] = value.Substring(1);
+            else operation["value"] = value;
+            operations.Add(operation);
+        }
+        return operations;
+    }
+
+    /// <summary>
+    /// Previews the operations <paramref name="operationsFor"/> builds for the document named by <paramref name="source"/>
+    /// and returns the short result with a <c>review</c> block: the connection, the document id,
+    /// the plan exactly as previewed (targets bound, the document's snapshot added) and the
+    /// preview receipt's <c>inputSha256</c>, which is what <see cref="ApplyReviewedPlan"/> takes.
+    /// Saving rights are checked now, so a person is never shown changes they cannot apply.
+    /// </summary>
+    private async Task<string> CopilotPreviewAsync(
+        string connectionId, string source, Func<DocumentReference, Task<JsonArray>> operationsFor,
+        bool saveAsCopy, CancellationToken cancellationToken)
+    {
+        var (reference, operations, saveMode) = await CopilotPrepareAsync(
+            connectionId, source, operationsFor, saveAsCopy, cancellationToken).ConfigureAwait(false);
+        var plan = new JsonObject { ["operations"] = operations };
+        var edit = await EditReferenceAsync(
+            reference, plan, saveMode, outputName: null, preview: true, bindSnapshot: true, cancellationToken)
+            .ConfigureAwait(false);
+        var full = Parse(edit.Payload);
+        if ((bool?)full["isValid"] != true) return CopilotFailure(full);
+
+        var changes = (full["changes"] as JsonArray ?? new JsonArray())
+            .Select(change => new ChangeSummaries.Line(
+                (string?)change?["verb"] ?? string.Empty,
+                (string?)change?["before"],
+                (string?)change?["after"]))
+            .ToList();
+        var inputSha256 = (string?)full["receipt"]?["inputSha256"];
+        return new JsonObject
+        {
+            ["done"] = true,
+            ["saved"] = false,
+            ["summary"] = ChangeSummaries.Markdown($"To review in {reference.Name}", changes, MaximumListedChanges) +
+                "\n\nNothing is saved yet: the user chooses Apply to save these changes, or Discard.",
+            ["link"] = reference.WebUrl,
+            ["connectionId"] = reference.ConnectionId,
+            ["documentId"] = reference.ItemId,
+            ["name"] = reference.Name,
+            ["changes"] = new JsonArray(changes.Take(MaximumListedChanges).Select(change => (JsonNode?)new JsonObject
+            {
+                ["what"] = change.Verb,
+                ["before"] = ChangeSummaries.Shorten(change.Before),
+                ["after"] = ChangeSummaries.Shorten(change.After)
+            }).ToArray()),
+            ["moreChanges"] = Math.Max(0, changes.Count - MaximumListedChanges),
+            ["isValid"] = true,
+            ["receipt"] = new JsonObject { ["inputSha256"] = inputSha256 },
+            ["review"] = new JsonObject
+            {
+                ["connectionId"] = reference.ConnectionId,
+                ["documentId"] = reference.ItemId,
+                ["planJson"] = plan.ToJsonString(),
+                ["inputSha256"] = inputSha256,
+                ["saveMode"] = saveMode == SaveMode.Replace ? "Replace" : "NewVersion"
+            }
+        }.ToJsonString(Json);
+    }
+
+    private static void RequireCells(CellValue[] cells)
+    {
+        if (cells is null || cells.Length == 0)
+            throw new ArgumentException("cells is empty: give at least one sheet, cell and value.", nameof(cells));
+    }
+
+    /// <summary>
+    /// What both a Copilot save and a Copilot preview start with: the rights a save needs, checked
+    /// before anything is read, so a person is never shown changes they cannot apply; the source
+    /// registered once; and the operations built against it.
+    /// </summary>
+    private async Task<(DocumentReference Reference, JsonArray Operations, SaveMode Mode)> CopilotPrepareAsync(
+        string connectionId, string source, Func<DocumentReference, Task<JsonArray>> operationsFor,
+        bool saveAsCopy, CancellationToken cancellationToken)
+    {
+        var saveMode = saveAsCopy ? SaveMode.NewVersion : SaveMode.Replace;
+        await DemandAccessAsync(connectionId, ConnectionCapability.Register, cancellationToken).ConfigureAwait(false);
+        await DemandAccessAsync(connectionId, ConnectionCapability.Read, cancellationToken).ConfigureAwait(false);
+        await DemandAccessAsync(
+            connectionId,
+            saveMode == SaveMode.Replace ? ConnectionCapability.Edit : ConnectionCapability.Create,
+            cancellationToken).ConfigureAwait(false);
+        var reference = await _client.RegisterAsync(connectionId, source, cancellationToken).ConfigureAwait(false);
+        var operations = await operationsFor(reference).ConfigureAwait(false);
+        return (reference, operations, saveMode);
+    }
+
+    /// <summary>
+    /// Saves <c>revise_document</c>'s or <c>update_workbook</c>'s operations, unless the same
+    /// request from the same user on the same source was saved in the last
+    /// <see cref="RecentSaveWindow"/> and the document is still as that save left it: then it is a
+    /// retry, answered with the first result and applied nowhere.
+    /// </summary>
+    private async Task<string> CopilotSaveAsync(
+        string tool, string connectionId, string source, Func<DocumentReference, Task<JsonArray>> operationsFor,
+        bool saveAsCopy, string verb, CancellationToken cancellationToken)
+    {
+        if (RequirePlanSnapshot) return CopilotSnapshotRequired(tool);
+        var (reference, operations, saveMode) = await CopilotPrepareAsync(
+            connectionId, source, operationsFor, saveAsCopy, cancellationToken).ConfigureAwait(false);
+
+        var key = RecentSaveKey(tool, connectionId, source, saveMode, operations);
+        var earlier = await FindRecentSaveAsync(key, cancellationToken).ConfigureAwait(false);
+        if (earlier is not null && await StillAsSavedAsync(reference, earlier, cancellationToken).ConfigureAwait(false))
+            return AlreadySaved(earlier, verb);
+
+        var edit = await EditReferenceAsync(
+            reference, new JsonObject { ["operations"] = operations }, saveMode, outputName: null,
+            preview: false, bindSnapshot: false, cancellationToken).ConfigureAwait(false);
+        var full = Parse(edit.Payload);
+        var result = CopilotResultNode(full, verb);
+        if ((bool?)full["committed"] == true)
+        {
+            var copy = saveMode != SaveMode.Replace;
+            await RememberSaveAsync(key, new RecentSave
+            {
+                Version = copy ? reference.Version : (string?)full["outputVersion"],
+                Sha256 = (string?)full["receipt"]?[copy ? "inputSha256" : "outputSha256"],
+                SavedAt = DateTimeOffset.UtcNow,
+                Name = (string?)full["outputName"] ?? string.Empty,
+                Link = (string?)full["outputWebUrl"],
+                ConnectionId = (string?)full["outputConnectionId"],
+                DocumentId = (string?)full["outputDocumentId"],
+                Changes = (full["changes"] as JsonArray)?.Count ?? 0
+            }, cancellationToken).ConfigureAwait(false);
+        }
+        return result.ToJsonString(Json);
+    }
+
+    /// <summary>
+    /// The key a save is remembered under: a SHA-256 over the tool, the user, the connection, the
+    /// source as given, the save mode and the operations as built from the request, before any
+    /// target is bound. The source, not the document id, because a storage that mints a new id
+    /// on every registration would give a retry a different id.
+    /// </summary>
+    private string RecentSaveKey(string tool, string connectionId, string source, SaveMode saveMode, JsonArray operations)
+    {
+        var principal = _principalAccessor.Principal;
+        var user = principal.FindFirst("http://schemas.microsoft.com/identity/claims/objectidentifier")?.Value
+            ?? principal.FindFirst("oid")?.Value
+            ?? principal.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+            ?? principal.Identity?.Name
+            ?? string.Empty;
+        var request = new JsonObject
+        {
+            ["tool"] = tool,
+            ["user"] = user,
+            ["connectionId"] = connectionId,
+            ["source"] = source.Trim(),
+            ["saveMode"] = saveMode.ToString(),
+            ["operations"] = operations.DeepClone()
+        };
+        using var sha = System.Security.Cryptography.SHA256.Create();
+        return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(request.ToJsonString())))
+            .Replace("-", string.Empty).ToLowerInvariant();
+    }
+
+    private async Task<RecentSave?> FindRecentSaveAsync(string key, CancellationToken cancellationToken)
+    {
+        RecentSave? save;
+        try
+        {
+            save = await _recentSaves.FindAsync(key, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // A store that cannot be read only loses the retry check; the save goes ahead.
+            return null;
+        }
+        return save is not null && DateTimeOffset.UtcNow - save.SavedAt <= RecentSaveWindow ? save : null;
+    }
+
+    private async Task RememberSaveAsync(string key, RecentSave save, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _recentSaves.RememberAsync(key, save, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // The document is saved; failing to remember it only loses the retry check.
+        }
+    }
+
+    /// <summary>
+    /// Whether the document still is what <paramref name="save"/> left: the same storage version,
+    /// or, where storage changed the version without a new edit (such as SharePoint updating a
+    /// property), exactly the same bytes.
+    /// </summary>
+    private async Task<bool> StillAsSavedAsync(DocumentReference reference, RecentSave save, CancellationToken cancellationToken)
+    {
+        if (!string.IsNullOrEmpty(save.Version) && string.Equals(save.Version, reference.Version, StringComparison.Ordinal))
+            return true;
+        if (string.IsNullOrEmpty(save.Sha256)) return false;
+        using var content = await _client.OpenReadAsync(reference, cancellationToken).ConfigureAwait(false);
+        using var sha = System.Security.Cryptography.SHA256.Create();
+        var hash = BitConverter.ToString(sha.ComputeHash(content.Stream)).Replace("-", string.Empty);
+        return string.Equals(hash, save.Sha256, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>The answer to a retry: the first save's document, and that nothing was applied again.</summary>
+    private static string AlreadySaved(RecentSave save, string verb) => new JsonObject
+    {
+        ["done"] = true,
+        ["alreadySaved"] = true,
+        ["summary"] = $"**{verb} {save.Name}** ({Count(save.Changes, "change")}), already saved by the same request at " +
+            $"{save.SavedAt:HH:mm} UTC. Nothing was applied again.",
+        ["link"] = save.Link,
+        ["connectionId"] = save.ConnectionId,
+        ["documentId"] = save.DocumentId,
+        ["name"] = save.Name,
+        ["changes"] = new JsonArray(),
+        ["moreChanges"] = 0
+    }.ToJsonString(Json);
 
     /// <summary>Makes a new document from a template and fills its fields.</summary>
     public Task<string> FillTemplate(
@@ -622,6 +900,20 @@ public sealed partial class OfficeAgentTools
             ["moreChanges"] = Math.Max(0, changes.Count - MaximumListedChanges)
         };
     }
+
+    /// <summary>
+    /// Why <c>revise_document</c> or <c>update_workbook</c> saves nothing directly under
+    /// <see cref="RequirePlanSnapshot"/>. They build their plan inside the call, so a retried call
+    /// would build and bind a new plan: no snapshot they could carry would stop it saving twice.
+    /// Under <see cref="OfficeAgentToolsOptions.ReviewBeforeSave"/> they preview instead, and the
+    /// person's Apply carries the snapshot. Refused before anything is read or registered.
+    /// </summary>
+    private static string CopilotSnapshotRequired(string tool) => CopilotErrors(new[]
+    {
+        (ToolErrorCodes.SnapshotRequired,
+         $"This server requires every save to be checked against the version that was reviewed, and {tool} cannot save directly under that rule. " +
+         "Ask the server's administrator to turn on ReviewBeforeSave, so you review the changes and choose Apply, or to turn off RequirePlanSnapshot.")
+    });
 
     /// <summary>The short result of a failure: what went wrong, and that nothing was saved where that is so.</summary>
     private static string CopilotFailure(JsonObject full)

@@ -57,6 +57,7 @@ public static class OfficeAgentMcpServer
 
         if (ParseToolProfile(options.ToolProfile) == OfficeAgentToolProfile.Copilot)
             return OfficeAgentTools.CopilotPromptGuidance
+                + (ReviewsBeforeSave(options) && registrationEnabled ? OfficeAgentTools.CopilotReviewPromptGuidance : string.Empty)
                 + (includeConnectionInventory
                     ? CopilotInventory(options, registrationEnabled, creationEnabled)
                     : string.Empty);
@@ -217,7 +218,16 @@ public static class OfficeAgentMcpServer
                     $"connection creates nothing: remove OfficeAgent__SharePointConnections__{index}__CreationDriveId and " +
                     "CreationFolderItemId, or turn ReadOnly off.");
         }
-        ParseToolProfile(options.ToolProfile);
+        var profile = ParseToolProfile(options.ToolProfile);
+        if (options.ReviewBeforeSave && profile != OfficeAgentToolProfile.Copilot)
+            throw new InvalidOperationException(
+                "OfficeAgent:ReviewBeforeSave is on, but OfficeAgent:ToolProfile is not Copilot. ReviewBeforeSave changes the " +
+                "Copilot profile's revise_document and update_workbook; the full profile reviews with preview_plan. Set " +
+                "ToolProfile to Copilot, or turn ReviewBeforeSave off.");
+        if (options.ReviewBeforeSave && !options.ReviewApp)
+            throw new InvalidOperationException(
+                "OfficeAgent:ReviewBeforeSave is on, but OfficeAgent:ReviewApp is off, so no edit could ever be saved. " +
+                "Turn ReviewApp on, or turn ReviewBeforeSave off.");
         StorageConnections.Validate(options);
         if (options.AccessRules is { Count: > 0 } && !options.TrustEasyAuthPrincipal)
             throw new InvalidOperationException(
@@ -229,6 +239,10 @@ public static class OfficeAgentMcpServer
             !(Uri.TryCreate(options.Receipts!.StoreUri.Trim(), UriKind.Absolute, out var receiptUri) && receiptUri.Scheme == Uri.UriSchemeHttps))
             throw new InvalidOperationException(
                 $"OfficeAgent:Receipts:StoreUri is '{options.Receipts.StoreUri}'. Expected an https:// Azure Blob Storage container URL.");
+        if (!string.IsNullOrWhiteSpace(options.RecentSaves?.StoreUri) &&
+            !(Uri.TryCreate(options.RecentSaves!.StoreUri.Trim(), UriKind.Absolute, out var recentUri) && recentUri.Scheme == Uri.UriSchemeHttps))
+            throw new InvalidOperationException(
+                $"OfficeAgent:RecentSaves:StoreUri is '{options.RecentSaves.StoreUri}'. Expected an https:// Azure Blob Storage container URL.");
         if (options.StatelessHttp && HasEphemeral(options))
             throw new InvalidOperationException(
                 "StatelessHttp is on, but a session connection is configured. A session connection keeps documents for " +
@@ -281,7 +295,8 @@ public static class OfficeAgentMcpServer
             sp.GetRequiredService<ITrustedPrincipalAccessor>())
         {
             RequirePlanSnapshot = options.RequirePlanSnapshot,
-            RequireSensitivityLabel = options.RequireSensitivityLabel
+            RequireSensitivityLabel = options.RequireSensitivityLabel,
+            RecentSaves = CreateRecentSaveStore(options)
         });
         return services;
     }
@@ -309,13 +324,14 @@ public static class OfficeAgentMcpServer
                 // Names only the kinds of storage this server has, so an agent is never told
                 // to pass a source no connection accepts.
                 SourceDescription = HasStorage(options) ? StorageConnections.SourceDescription(options) : null,
-                Profile = ParseToolProfile(options.ToolProfile)
+                Profile = ParseToolProfile(options.ToolProfile),
+                ReviewBeforeSave = ReviewsBeforeSave(options)
             })
             .Select(function => McpServerTool.Create(function, WithReviewLink(function.Name, ToolAnnotations.For(function.Name), options)))
             .ToList();
 
-        // The review view previews with preview_plan and applies with apply_reviewed_plan.
-        if (options.ReviewApp && toolList.Any(tool => tool.ProtocolTool.Name == ReviewApp.PreviewTool))
+        // The review view shows a preview from a linked tool and applies with apply_reviewed_plan.
+        if (toolList.Any(tool => ReviewLinked(tool.ProtocolTool.Name, options)))
             toolList.Add(ReviewApp.ApplyReviewedTool(tools, options.StrictToolSchemas));
 
         // A tool is the reliable discovery channel for either staging capability; unlike
@@ -326,23 +342,50 @@ public static class OfficeAgentMcpServer
         return toolList;
     }
 
-    /// <summary>Links <c>preview_plan</c> to the review view when the view is on.</summary>
+    /// <summary>
+    /// Links the tools whose result the review view shows: <c>preview_plan</c> in the full
+    /// profile when the view is on, and the Copilot profile's <c>revise_document</c> and
+    /// <c>update_workbook</c> under <see cref="OfficeAgentMcpOptions.ReviewBeforeSave"/>. Those
+    /// two then save nothing themselves, so they are published as non-destructive writes: they
+    /// still register the document they preview.
+    /// </summary>
     private static McpServerToolCreateOptions WithReviewLink(string name, McpServerToolCreateOptions created, OfficeAgentMcpOptions options)
     {
-        if (options.ReviewApp && name == ReviewApp.PreviewTool) created.Meta = ReviewApp.PreviewMeta();
+        if (!ReviewLinked(name, options)) return created;
+        created.Meta = ReviewApp.PreviewMeta();
+        if (name != ReviewApp.PreviewTool)
+        {
+            created.Destructive = false;
+            created.Idempotent = false;
+        }
         return created;
     }
 
+    /// <summary>The Copilot-profile tools that preview for the review view under <see cref="OfficeAgentMcpOptions.ReviewBeforeSave"/>.</summary>
+    internal static readonly IReadOnlyList<string> ReviewedCopilotTools = new[] { "revise_document", "update_workbook" };
+
+    private static bool ReviewsBeforeSave(OfficeAgentMcpOptions options) =>
+        options.ReviewBeforeSave && options.ReviewApp &&
+        ParseToolProfile(options.ToolProfile) == OfficeAgentToolProfile.Copilot;
+
+    private static bool ReviewLinked(string name, OfficeAgentMcpOptions options) =>
+        ParseToolProfile(options.ToolProfile) == OfficeAgentToolProfile.Full
+            ? options.ReviewApp && name == ReviewApp.PreviewTool
+            : ReviewsBeforeSave(options) && ReviewedCopilotTools.Contains(name);
+
     /// <summary>
-    /// The resources the server publishes: the review view, when it is on and
-    /// <c>preview_plan</c> is published.
+    /// The resources the server publishes: the review view, when it is on and a tool that
+    /// previews for it is published (<c>preview_plan</c>, or the Copilot profile's
+    /// <c>revise_document</c> and <c>update_workbook</c> under
+    /// <see cref="OfficeAgentMcpOptions.ReviewBeforeSave"/>).
     /// </summary>
     public static IList<McpServerResource> CreateResources(OfficeAgentMcpOptions options)
     {
         if (options is null) throw new ArgumentNullException(nameof(options));
-        var previews = options.ReviewApp &&
-            ParseToolProfile(options.ToolProfile) == OfficeAgentToolProfile.Full &&
-            HasConnections(options);
+        var previews = HasConnections(options) &&
+            (ParseToolProfile(options.ToolProfile) == OfficeAgentToolProfile.Full
+                ? options.ReviewApp
+                : ReviewsBeforeSave(options) && RegistrationEnabled(options));
         return previews ? new List<McpServerResource> { ReviewApp.Resource() } : new List<McpServerResource>();
     }
 
@@ -882,6 +925,15 @@ public static class OfficeAgentMcpServer
             : string.Equals(identity, "system", StringComparison.OrdinalIgnoreCase)
                 ? new Azure.Identity.ManagedIdentityCredential(Azure.Identity.ManagedIdentityId.SystemAssigned)
                 : new Azure.Identity.ManagedIdentityCredential(Azure.Identity.ManagedIdentityId.FromUserAssignedClientId(identity));
+    }
+
+    /// <summary>The shared recent-save store the options name, or <see langword="null"/> for the in-process one.</summary>
+    internal static IRecentSaveStore? CreateRecentSaveStore(OfficeAgentMcpOptions options)
+    {
+        var store = options.RecentSaves?.StoreUri?.Trim();
+        if (string.IsNullOrEmpty(store)) return null;
+        return new BlobRecentSaveStore(new Azure.Storage.Blobs.BlobContainerClient(
+            new Uri(store), AzureCredentialFor(options.RecentSaves!.ManagedIdentityClientId)));
     }
 
     /// <summary>The receipt store the options name, or <see langword="null"/> when none is set.</summary>

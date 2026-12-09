@@ -139,6 +139,92 @@ public sealed class ReviewAppTests
     }
 
     [Fact]
+    public async Task Copilot_review_before_save_links_the_job_tools_to_the_view_and_apply_saves()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"officeagent-review-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        try
+        {
+            var original = DocxFactory.Contract();
+            File.WriteAllBytes(Path.Combine(root, "contract.docx"), original);
+            var options = new OfficeAgentMcpOptions
+            {
+                AllowRegistration = true,
+                ToolProfile = "Copilot",
+                StrictToolSchemas = false,
+                ReviewBeforeSave = true,
+                FileSystemConnections = { new FileSystemConnectionOptions { ConnectionId = "documents", RootPath = root } }
+            };
+            await using var server = await Server.StartAsync(options);
+
+            var tools = await server.Client.ListToolsAsync();
+            foreach (var name in OfficeAgentMcpServer.ReviewedCopilotTools)
+            {
+                var linked = Assert.Single(tools, t => t.Name == name);
+                Assert.Equal(ReviewApp.ResourceUri, (string?)linked.ProtocolTool.Meta?["ui"]?["resourceUri"]);
+                Assert.False(linked.ProtocolTool.Annotations?.DestructiveHint);
+            }
+            Assert.Equal("app", (string?)Assert.Single(tools, t => t.Name == "apply_reviewed_plan").ProtocolTool.Meta?["ui"]?["visibility"]?[0]);
+            Assert.Null(Assert.Single(tools, t => t.Name == "read_document").ProtocolTool.Meta?["ui"]);
+            Assert.Contains(await server.Client.ListResourcesAsync(), r => r.Uri == ReviewApp.ResourceUri);
+            Assert.Contains("only Apply saves", OfficeAgentMcpServer.InstructionsFor(options));
+
+            var preview = await CallAsync(server.Client, "revise_document", new Dictionary<string, object?>
+            {
+                ["connectionId"] = "documents", ["source"] = "contract.docx",
+                ["changes"] = new[] { new Dictionary<string, object?> { ["find"] = "Service Agreement", ["replaceWith"] = "Agreement" } }
+            });
+            Assert.False(preview.GetProperty("saved").GetBoolean(), preview.ToString());
+            Assert.Equal(original, File.ReadAllBytes(Path.Combine(root, "contract.docx")));
+
+            // What the view sends when the person chooses Apply: the result's review block.
+            var review = preview.GetProperty("review");
+            var applied = await CallAsync(server.Client, "apply_reviewed_plan", new Dictionary<string, object?>
+            {
+                ["connectionId"] = review.GetProperty("connectionId").GetString(),
+                ["documentId"] = review.GetProperty("documentId").GetString(),
+                ["planJson"] = review.GetProperty("planJson").GetString(),
+                ["inputSha256"] = review.GetProperty("inputSha256").GetString(),
+                ["saveMode"] = review.GetProperty("saveMode").GetString(), ["newName"] = ""
+            });
+
+            Assert.True(applied.GetProperty("committed").GetBoolean(), applied.ToString());
+            Assert.NotEqual(original, File.ReadAllBytes(Path.Combine(root, "contract.docx")));
+        }
+        finally
+        {
+            try { Directory.Delete(root, recursive: true); } catch (IOException) { }
+        }
+    }
+
+    [Theory]
+    [InlineData("Full", true, "ToolProfile is not Copilot")]
+    [InlineData("Copilot", false, "ReviewApp is off")]
+    public void Review_before_save_needs_the_copilot_profile_and_the_view(string profile, bool reviewApp, string expected)
+    {
+        var options = new OfficeAgentMcpOptions { ToolProfile = profile, ReviewApp = reviewApp, ReviewBeforeSave = true };
+
+        var error = Assert.Throws<InvalidOperationException>(() => new ServiceCollection().AddOfficeAgentMcp(options));
+
+        Assert.Contains(expected, error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_shared_recent_save_store_needs_an_https_container_and_refuses_crafted_keys()
+    {
+        var error = Assert.Throws<InvalidOperationException>(() => new ServiceCollection().AddOfficeAgentMcp(
+            new OfficeAgentMcpOptions { RecentSaves = { StoreUri = "http://example.blob.core.windows.net/registrations" } }));
+        var store = OfficeAgentMcpServer.CreateRecentSaveStore(
+            new OfficeAgentMcpOptions { RecentSaves = { StoreUri = "https://example.blob.core.windows.net/registrations" } });
+
+        Assert.Contains("RecentSaves:StoreUri", error.Message, StringComparison.Ordinal);
+        Assert.Null(OfficeAgentMcpServer.CreateRecentSaveStore(new OfficeAgentMcpOptions()));
+        Assert.IsType<BlobRecentSaveStore>(store);
+        Assert.Null(await store!.FindAsync("../sharepoint/documents/x"));
+        await Assert.ThrowsAsync<ArgumentException>(() => store.RememberAsync("../x", new RecentSave()));
+    }
+
+    [Fact]
     public void The_view_loads_nothing_from_elsewhere_and_writes_no_markup_from_data()
     {
         var html = ReviewApp.Html;
