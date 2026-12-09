@@ -3,7 +3,7 @@
 Notable changes per release. The body of each version section is also the text used for the
 corresponding GitHub release.
 
-## 1.4.0 — Unreleased
+## 1.4.0 — 2026-12-09
 
 ### Added
 
@@ -124,8 +124,6 @@ corresponding GitHub release.
   at Warning, with the message, which can quote document text, at Debug.
 - **`apiClientSecret` is optional in the Azure template**, since `keyVaultSecretUri` or
   `credentialType` `ManagedIdentity` can take its place.
-
-## 1.3.3 — Unreleased
 
 ### Fixed
 
