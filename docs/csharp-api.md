@@ -2236,6 +2236,14 @@ public interface IConnectionAccessPolicy
 public ValueTask<bool> IsAllowedAsync(ClaimsPrincipal principal, string connectionId, ConnectionCapability capability, CancellationToken cancellationToken = default);
 ```
 
+### `OfficeAgent.AgentFramework.IRecentSaveStore`
+
+```csharp
+public interface IRecentSaveStore
+public Task RememberAsync(string key, RecentSave save, CancellationToken cancellationToken = default);
+public Task<RecentSave?> FindAsync(string key, CancellationToken cancellationToken = default);
+```
+
 ### `OfficeAgent.AgentFramework.ITrustedPrincipalAccessor`
 
 ```csharp
@@ -2265,6 +2273,8 @@ public const string CopilotPromptGuidance = "You edit the user's existing Word, 
 - update_workbook writes cells; review_document lists tracked changes and comments.
 - save_attachment stores a file the user attached so the other tools can open it.
 - Every result has summary and link. Show the summary and give the user the link. If done is false, tell the user what errors says; nothing was saved.";
+public const string CopilotReviewPromptGuidance = "
+- revise_document and update_workbook save nothing: their result (saved false) shows the user the changes with Apply and Discard, and only Apply saves. Tell the user to review them; do not call the tool again to save.";
 public const string CreationPromptGuidance = "
 Creating a document
 - create_document(connectionId, name, planJson) creates and registers a new document and returns outputDocumentId. name is a bare file name, never a path; an existing name is not overwritten. The extension picks the format: .docx makes Word, .pptx PowerPoint, and .xlsx Excel.
@@ -2397,6 +2407,7 @@ public const string PlanOperations = "Each operation is one object. Concrete exa
 // Excel cells and table rows; sheet ids and table paths come from inspection:
 { \"op\": \"setCell\", \"target\": { \"sheetId\": 7, \"address\": \"B2\" }, \"formula\": \"SUM(B3:B8)\" }
 { \"op\": \"appendTableRows\", \"target\": { \"kind\": \"spreadsheetTable\", \"path\": \"table#7/Sales\" }, \"rows\": [[\"APAC\",\"15\"]] }";
+public static readonly TimeSpan RecentSaveWindow;
 public const string RegistrationPromptGuidance = "
 Document registration
 - register_document(connectionId, source) registers an existing document with a host-configured connection and returns its opaque documentId. The source is connection-specific: a path under a filesystem connection's root, or the document's URL or id in the connection's store, such as a SharePoint/OneDrive URL or \"driveId/itemId\" pair. The register_document description says what each configured connection accepts. Never pass credentials.
@@ -2477,6 +2488,7 @@ Working with an Excel workbook
 - setCell writes a scalar or a formula: { \"op\": \"setCell\", \"target\": { \"sheetId\": 7, \"address\": \"B2\" }, \"value\": \"42\" } or use \"formula\": \"SUM(B2:B8)\". OfficeAgent clears the cached result and asks Excel to recalculate on open. On a connection that calculates formulas (calculatesFormulas in describe_capabilities), the preview_plan/apply_plan result has a calculation section: each formula's value, the formulas left notCalculated and why, and newErrors. Fix a new #DIV/0!, #REF! or #N/A it lists rather than leaving it; such a plan may be refused with formula-error.
 - appendTableRows targets a spreadsheetTable node from inspection and requires one value per table column. It refuses to overwrite populated cells below the table and preserves other worksheet content.
 - Excel comments are legacy cell notes. Add one with a cell target and action Add; remove one with the cellComment node returned by inspection and action Remove.";
+public IRecentSaveStore? RecentSaves { get; init; }
 public bool RequirePlanSnapshot { get; init; }
 public bool RequireSensitivityLabel { get; init; }
 public AIFunction[] AsAIFunctions();
@@ -2515,6 +2527,8 @@ public Task<string> RefreshDocument(string connectionId, string source, string w
 public Task<string> RegisterDocument(string connectionId, string source, CancellationToken cancellationToken = default);
 public Task<string> RemoveDocument(string connectionId, string documentId, CancellationToken cancellationToken = default);
 public Task<string> ReviewDocument(string connectionId, string source, CancellationToken cancellationToken = default);
+public Task<string> ReviewRevision(string connectionId, string source, RevisionRequest[] changes, bool tracked = true, bool saveAsCopy = false, CancellationToken cancellationToken = default);
+public Task<string> ReviewWorkbookUpdate(string connectionId, string source, CellValue[] cells, bool saveAsCopy = false, CancellationToken cancellationToken = default);
 public Task<string> ReviseDocument(string connectionId, string source, RevisionRequest[] changes, bool tracked = true, bool saveAsCopy = false, CancellationToken cancellationToken = default);
 public Task<string> SaveAttachment(string connectionId, string name, string contentBase64, CancellationToken cancellationToken = default);
 public Task<string> UpdateWorkbook(string connectionId, string source, CellValue[] cells, bool saveAsCopy = false, CancellationToken cancellationToken = default);
@@ -2532,8 +2546,29 @@ public bool AllowEphemeralDocuments { get; init; }
 public bool AllowInlineContent { get; init; }
 public bool AllowRegistration { get; init; }
 public OfficeAgentToolProfile Profile { get; init; }
+public bool ReviewBeforeSave { get; init; }
 public string? SourceDescription { get; init; }
 public bool StrictToolSchemas { get; init; }
+```
+
+### `OfficeAgent.AgentFramework.RecentSave`
+
+```csharp
+public sealed class RecentSave : System.IEquatable<OfficeAgent.AgentFramework.RecentSave>
+public RecentSave();
+public int Changes { get; init; }
+public string? ConnectionId { get; init; }
+public string? DocumentId { get; init; }
+public string? Link { get; init; }
+public string Name { get; init; }
+public DateTimeOffset SavedAt { get; init; }
+public string? Sha256 { get; init; }
+public string? Version { get; init; }
+public RecentSave <Clone>$();
+public bool Equals(RecentSave? other);
+public override bool Equals(object? obj);
+public override int GetHashCode();
+public override string ToString();
 ```
 
 ### `OfficeAgent.AgentFramework.RevisionRequest`

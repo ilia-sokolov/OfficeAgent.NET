@@ -35,7 +35,7 @@
 (() => {
   "use strict";
   const MAX = 50;
-  let nextId = 1, args = null, preview = null, settled = false;
+  let nextId = 1, args = null, preview = null, target = null, settled = false;
   const pending = new Map();
   const $ = id => document.getElementById(id);
 
@@ -46,7 +46,17 @@
     return new Promise((resolve, reject) => pending.set(id, { resolve, reject }));
   }
   function notify(method, params) { send({ jsonrpc: "2.0", method, params }); }
-  function resize() { notify("ui/notifications/size-changed", { width: document.body.scrollWidth, height: document.body.scrollHeight }); }
+  // Reported whenever the page's size changes, not only once: when the host narrows the frame,
+  // text wraps onto more lines, and a frame sized for the first layout would cut off the buttons.
+  let lastHeight = -1, initialized = false;
+  function resize() {
+    if (!initialized) return;
+    const height = Math.ceil(document.documentElement.getBoundingClientRect().height);
+    if (height === lastHeight) return;
+    lastHeight = height;
+    notify("ui/notifications/size-changed", { width: document.documentElement.scrollWidth, height });
+  }
+  if (typeof ResizeObserver === "function") new ResizeObserver(() => resize()).observe(document.body);
 
   // Tool results arrive as text: OfficeAgent's JSON, sometimes as a JSON string around it.
   function payload(result) {
@@ -102,17 +112,35 @@
       return;
     }
     const changes = preview.changes || [];
+    // A short (Copilot profile) result lists some changes and counts the rest in moreChanges.
+    const total = changes.length + (Number(preview.moreChanges) > 0 ? Number(preview.moreChanges) : 0);
     const entries = changes.slice(0, MAX).map(item);
-    if (changes.length > MAX) { const li = document.createElement("li"); li.textContent = "…and " + (changes.length - MAX) + " more"; entries.push(li); }
-    show(changes.length === 1 ? "1 change" : changes.length + " changes",
+    if (total > entries.length) { const li = document.createElement("li"); li.textContent = "…and " + (total - entries.length) + " more"; entries.push(li); }
+    show(total === 1 ? "1 change" : total + " changes",
       "Nothing has been saved. Apply saves exactly this change, and only if the document has not changed since.", entries);
-    const ready = !!(args && args.connectionId && args.documentId && args.planJson && preview.receipt && preview.receipt.inputSha256);
-    $("apply").disabled = !ready;
+    target = reviewTarget(preview);
+    $("apply").disabled = !target;
     $("discard").disabled = false;
   }
 
+  // What Apply sends: the result's review block when the tool previewed from a request of its
+  // own (the Copilot profile's revise_document and update_workbook), otherwise preview_plan's
+  // own arguments and its receipt's hash.
+  function reviewTarget(result) {
+    const r = result.review;
+    if (r && typeof r === "object")
+      return r.connectionId && r.documentId && r.planJson && r.inputSha256
+        ? { connectionId: r.connectionId, documentId: r.documentId, planJson: r.planJson,
+            inputSha256: r.inputSha256, saveMode: r.saveMode === "NewVersion" ? "NewVersion" : "Replace" }
+        : null;
+    return args && args.connectionId && args.documentId && args.planJson && result.receipt && result.receipt.inputSha256
+      ? { connectionId: args.connectionId, documentId: args.documentId, planJson: args.planJson,
+          inputSha256: result.receipt.inputSha256, saveMode: "Replace" }
+      : null;
+  }
+
   async function apply() {
-    if (settled) return;
+    if (settled || !target) return;
     settled = true;
     $("apply").disabled = $("discard").disabled = true;
     $("status").textContent = "Saving…";
@@ -120,11 +148,11 @@
       const result = payload(await request("tools/call", {
         name: "apply_reviewed_plan",
         arguments: {
-          connectionId: args.connectionId,
-          documentId: args.documentId,
-          planJson: args.planJson,
-          inputSha256: preview.receipt.inputSha256,
-          saveMode: "Replace",
+          connectionId: target.connectionId,
+          documentId: target.documentId,
+          planJson: target.planJson,
+          inputSha256: target.inputSha256,
+          saveMode: target.saveMode,
           newName: ""
         }
       }));
@@ -185,7 +213,7 @@
     protocolVersion: "2026-01-26",
     appInfo: { name: "OfficeAgent review", version: "1" },
     appCapabilities: {}
-  }).then(() => { notify("ui/notifications/initialized", {}); resize(); })
+  }).then(() => { notify("ui/notifications/initialized", {}); initialized = true; resize(); })
     .catch(() => {});
 })();
 </script>

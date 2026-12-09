@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using OfficeAgent.AgentFramework;
@@ -119,6 +120,24 @@ public sealed class CopilotProfileTests
     }
 
     [Fact]
+    public async Task One_change_can_replace_a_text_and_comment_on_it()
+    {
+        using var workspace = new Workspace();
+        workspace.Stage("contract.docx", DocxFactory.Contract());
+        var tools = Tools(workspace);
+
+        var revised = Root(await tools.ReviseDocument("workspace", "contract.docx", new[]
+        {
+            new RevisionRequest { Find = "Service Agreement", ReplaceWith = "Master Services Agreement", Comment = "Renamed." }
+        }));
+        var reviewed = Root(await tools.ReviewDocument("workspace", "contract.docx"));
+
+        Assert.True(revised.GetProperty("done").GetBoolean(), revised.GetRawText());
+        Assert.NotEmpty(reviewed.GetProperty("trackedChanges").EnumerateArray());
+        Assert.Contains("Renamed.", reviewed.GetProperty("comments")[0].GetString());
+    }
+
+    [Fact]
     public async Task Revise_document_saves_nothing_when_a_text_is_not_there()
     {
         using var workspace = new Workspace();
@@ -236,6 +255,242 @@ public sealed class CopilotProfileTests
 
         var root = Root(result is JsonElement element ? element.GetString()! : result!.ToString()!);
         Assert.True(root.GetProperty("done").GetBoolean(), root.GetRawText());
+    }
+
+    [Fact]
+    public async Task Reviewed_revise_document_saves_nothing_until_the_review_block_is_applied()
+    {
+        using var workspace = new Workspace();
+        var original = DocxFactory.Contract();
+        workspace.Stage("contract.docx", original);
+        var tools = Tools(workspace);
+
+        var previewed = Root(await tools.ReviewRevision("workspace", "contract.docx", new[]
+        {
+            new RevisionRequest { Find = "Service Agreement", ReplaceWith = "Master Services Agreement", Comment = "Renamed for the new template." }
+        }));
+
+        Assert.True(previewed.GetProperty("done").GetBoolean(), previewed.GetRawText());
+        Assert.False(previewed.GetProperty("saved").GetBoolean());
+        Assert.Contains("Nothing is saved yet", previewed.GetProperty("summary").GetString());
+        Assert.Equal(original, File.ReadAllBytes(Path.Combine(workspace.Root, "contract.docx")));
+
+        var review = previewed.GetProperty("review");
+        var plan = JsonNode.Parse(review.GetProperty("planJson").GetString()!)!;
+        Assert.NotNull(plan["snapshot"]?["eTag"]);
+        Assert.All(plan["operations"]!.AsArray(), op => Assert.Null(op!["target"]!["find"]));
+        Assert.Equal("Replace", review.GetProperty("saveMode").GetString());
+
+        var applied = Root(await tools.ApplyReviewedPlan(
+            review.GetProperty("connectionId").GetString()!, review.GetProperty("documentId").GetString()!,
+            review.GetProperty("planJson").GetString()!, review.GetProperty("inputSha256").GetString()!,
+            review.GetProperty("saveMode").GetString()!));
+        var reviewed = Root(await tools.ReviewDocument("workspace", "contract.docx"));
+
+        Assert.True(applied.GetProperty("committed").GetBoolean(), applied.GetRawText());
+        Assert.NotEmpty(reviewed.GetProperty("trackedChanges").EnumerateArray());
+        Assert.Contains("Renamed for the new template.", reviewed.GetProperty("comments")[0].GetString());
+    }
+
+    [Fact]
+    public async Task A_reviewed_revision_is_not_applied_after_the_document_changed()
+    {
+        using var workspace = new Workspace();
+        workspace.Stage("contract.docx", DocxFactory.Contract());
+        var tools = Tools(workspace);
+
+        var review = Root(await tools.ReviewRevision("workspace", "contract.docx", new[]
+        {
+            new RevisionRequest { Find = "Service Agreement", ReplaceWith = "Agreement" }
+        })).GetProperty("review");
+        Assert.True(Root(await tools.ReviseDocument("workspace", "contract.docx", new[]
+        {
+            new RevisionRequest { Find = "Effective date", Comment = "Changed meanwhile." }
+        })).GetProperty("done").GetBoolean());
+        var changed = File.ReadAllBytes(Path.Combine(workspace.Root, "contract.docx"));
+
+        var applied = Root(await tools.ApplyReviewedPlan(
+            review.GetProperty("connectionId").GetString()!, review.GetProperty("documentId").GetString()!,
+            review.GetProperty("planJson").GetString()!, review.GetProperty("inputSha256").GetString()!));
+
+        Assert.False(applied.GetProperty("committed").GetBoolean());
+        Assert.Equal(changed, File.ReadAllBytes(Path.Combine(workspace.Root, "contract.docx")));
+    }
+
+    [Fact]
+    public async Task Reviewed_update_workbook_previews_cells_and_a_missing_text_is_refused_as_before()
+    {
+        using var workspace = new Workspace();
+        var workbook = XlsxFactory.WorkbookWithTwoSheets();
+        workspace.Stage("budget.xlsx", workbook);
+        workspace.Stage("contract.docx", DocxFactory.Contract());
+        var tools = Tools(workspace);
+
+        var cells = Root(await tools.ReviewWorkbookUpdate("workspace", "budget.xlsx", new[]
+        {
+            new CellValue { Sheet = "Sheet2", Cell = "B2", Value = "42" }
+        }, saveAsCopy: true));
+        var missing = Root(await tools.ReviewRevision("workspace", "contract.docx", new[]
+        {
+            new RevisionRequest { Find = "No such words", ReplaceWith = "x" }
+        }));
+
+        Assert.True(cells.GetProperty("done").GetBoolean(), cells.GetRawText());
+        Assert.False(cells.GetProperty("saved").GetBoolean());
+        Assert.Equal("NewVersion", cells.GetProperty("review").GetProperty("saveMode").GetString());
+        Assert.Equal(workbook, File.ReadAllBytes(Path.Combine(workspace.Root, "budget.xlsx")));
+        Assert.False(missing.GetProperty("done").GetBoolean());
+        Assert.Equal("anchor-not-found", missing.GetProperty("errors")[0].GetProperty("code").GetString());
+        Assert.False(missing.TryGetProperty("review", out _));
+    }
+
+    [Fact]
+    public async Task Under_a_required_snapshot_direct_saves_are_refused_and_reviewed_saves_apply()
+    {
+        using var workspace = new Workspace();
+        var original = DocxFactory.Contract();
+        workspace.Stage("contract.docx", original);
+        workspace.Stage("budget.xlsx", XlsxFactory.WorkbookWithTwoSheets());
+        var tools = new OfficeAgentTools(workspace.Client) { RequirePlanSnapshot = true };
+        var change = new[] { new RevisionRequest { Find = "Service Agreement", ReplaceWith = "Agreement" } };
+
+        var direct = Root(await tools.ReviseDocument("workspace", "contract.docx", change));
+        var cells = Root(await tools.UpdateWorkbook("workspace", "budget.xlsx", new[] { new CellValue { Sheet = "Sheet2", Cell = "B2", Value = "1" } }));
+
+        Assert.False(direct.GetProperty("done").GetBoolean());
+        Assert.Equal("snapshot-required", direct.GetProperty("errors")[0].GetProperty("code").GetString());
+        Assert.Contains("ReviewBeforeSave", direct.GetProperty("summary").GetString());
+        Assert.DoesNotContain("inspect_document", direct.GetProperty("summary").GetString());
+        Assert.Equal("snapshot-required", cells.GetProperty("errors")[0].GetProperty("code").GetString());
+        Assert.Equal(original, File.ReadAllBytes(Path.Combine(workspace.Root, "contract.docx")));
+
+        var review = Root(await tools.ReviewRevision("workspace", "contract.docx", change)).GetProperty("review");
+        var applied = Root(await tools.ApplyReviewedPlan(
+            review.GetProperty("connectionId").GetString()!, review.GetProperty("documentId").GetString()!,
+            review.GetProperty("planJson").GetString()!, review.GetProperty("inputSha256").GetString()!));
+        var again = Root(await tools.ApplyReviewedPlan(
+            review.GetProperty("connectionId").GetString()!, review.GetProperty("documentId").GetString()!,
+            review.GetProperty("planJson").GetString()!, review.GetProperty("inputSha256").GetString()!));
+
+        Assert.True(applied.GetProperty("committed").GetBoolean(), applied.GetRawText());
+        Assert.False(again.GetProperty("committed").GetBoolean());
+    }
+
+    [Fact]
+    public void Review_before_save_keeps_the_tool_names_and_only_changes_what_they_say()
+    {
+        using var workspace = new Workspace();
+        var plain = Copilot(workspace, strict: false);
+        var reviewed = Tools(workspace).AsAIFunctions(new OfficeAgentToolsOptions
+        {
+            Profile = OfficeAgentToolProfile.Copilot, AllowRegistration = true, AllowCreation = true,
+            StrictToolSchemas = false, ReviewBeforeSave = true
+        });
+
+        Assert.Equal(plain.Select(f => f.Name), reviewed.Select(f => f.Name));
+        Assert.Contains("Nothing is saved now", reviewed.Single(f => f.Name == "revise_document").Description);
+        Assert.Contains("Nothing is saved now", reviewed.Single(f => f.Name == "update_workbook").Description);
+        Assert.Equal(
+            plain.Single(f => f.Name == "revise_document").JsonSchema.GetRawText(),
+            reviewed.Single(f => f.Name == "revise_document").JsonSchema.GetRawText());
+        Assert.True((OfficeAgentTools.CopilotPromptGuidance + OfficeAgentTools.CopilotReviewPromptGuidance).Length < 2048);
+    }
+
+    [Fact]
+    public async Task A_retried_revision_returns_the_first_result_and_applies_nothing_again()
+    {
+        using var workspace = new Workspace();
+        workspace.Stage("contract.docx", DocxFactory.Contract());
+        var tools = Tools(workspace);
+        var change = new[] { new RevisionRequest { Find = "Service Agreement", ReplaceWith = "Agreement", Comment = "Shortened." } };
+
+        var first = Root(await tools.ReviseDocument("workspace", "contract.docx", change));
+        var saved = File.ReadAllBytes(Path.Combine(workspace.Root, "contract.docx"));
+        var retry = Root(await tools.ReviseDocument("workspace", "contract.docx", change));
+        var reviewed = Root(await tools.ReviewDocument("workspace", "contract.docx"));
+
+        Assert.True(first.GetProperty("done").GetBoolean(), first.GetRawText());
+        Assert.False(first.TryGetProperty("alreadySaved", out _));
+        Assert.True(retry.GetProperty("done").GetBoolean(), retry.GetRawText());
+        Assert.True(retry.GetProperty("alreadySaved").GetBoolean());
+        Assert.Contains("Nothing was applied again", retry.GetProperty("summary").GetString());
+        Assert.Equal(first.GetProperty("documentId").GetString(), retry.GetProperty("documentId").GetString());
+        Assert.Equal(saved, File.ReadAllBytes(Path.Combine(workspace.Root, "contract.docx")));
+        Assert.Single(reviewed.GetProperty("comments").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task The_same_request_after_the_document_changed_is_applied_again()
+    {
+        using var workspace = new Workspace();
+        workspace.Stage("contract.docx", DocxFactory.Contract());
+        var tools = Tools(workspace);
+        var comment = new[] { new RevisionRequest { Find = "Effective date", Comment = "Check." } };
+
+        Assert.True(Root(await tools.ReviseDocument("workspace", "contract.docx", comment)).GetProperty("done").GetBoolean());
+        Assert.True(Root(await tools.ReviseDocument("workspace", "contract.docx", new[]
+        {
+            new RevisionRequest { Find = "Service Agreement", ReplaceWith = "Agreement" }
+        })).GetProperty("done").GetBoolean());
+        var again = Root(await tools.ReviseDocument("workspace", "contract.docx", comment));
+        var reviewed = Root(await tools.ReviewDocument("workspace", "contract.docx"));
+
+        Assert.True(again.GetProperty("done").GetBoolean(), again.GetRawText());
+        Assert.False(again.TryGetProperty("alreadySaved", out _));
+        Assert.Equal(2, reviewed.GetProperty("comments").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task A_retried_save_as_copy_makes_one_copy()
+    {
+        using var workspace = new Workspace();
+        workspace.Stage("budget.xlsx", XlsxFactory.WorkbookWithTwoSheets());
+        var tools = Tools(workspace);
+        var cells = new[] { new CellValue { Sheet = "Sheet2", Cell = "B2", Value = "42" } };
+
+        var first = Root(await tools.UpdateWorkbook("workspace", "budget.xlsx", cells, saveAsCopy: true));
+        var retry = Root(await tools.UpdateWorkbook("workspace", "budget.xlsx", cells, saveAsCopy: true));
+
+        Assert.True(first.GetProperty("done").GetBoolean(), first.GetRawText());
+        Assert.True(retry.GetProperty("alreadySaved").GetBoolean(), retry.GetRawText());
+        Assert.Equal(first.GetProperty("name").GetString(), retry.GetProperty("name").GetString());
+        Assert.Equal(2, Directory.GetFiles(workspace.Root, "*.xlsx").Length);
+    }
+
+    [Fact]
+    public async Task An_expired_or_unreadable_record_does_not_stop_a_save()
+    {
+        using var workspace = new Workspace();
+        workspace.Stage("contract.docx", DocxFactory.Contract());
+        var comment = new[] { new RevisionRequest { Find = "Effective date", Comment = "Check." } };
+        var expired = new OfficeAgentTools(workspace.Client) { RecentSaves = new FixedRecentSaves(DateTimeOffset.UtcNow.AddHours(-1)) };
+        var broken = new OfficeAgentTools(workspace.Client) { RecentSaves = new FixedRecentSaves(null) };
+
+        Assert.True(Root(await expired.ReviseDocument("workspace", "contract.docx", comment)).GetProperty("done").GetBoolean());
+        var again = Root(await expired.ReviseDocument("workspace", "contract.docx", comment));
+        var failing = Root(await broken.ReviseDocument("workspace", "contract.docx", comment));
+
+        Assert.False(again.TryGetProperty("alreadySaved", out _), again.GetRawText());
+        Assert.True(failing.GetProperty("done").GetBoolean(), failing.GetRawText());
+        Assert.Equal(3, Root(await expired.ReviewDocument("workspace", "contract.docx")).GetProperty("comments").GetArrayLength());
+    }
+
+    /// <summary>A store that remembers everything with one saved time, or fails every call when that is null.</summary>
+    private sealed class FixedRecentSaves(DateTimeOffset? savedAt) : IRecentSaveStore
+    {
+        private readonly Dictionary<string, RecentSave> _saves = new();
+
+        public Task<RecentSave?> FindAsync(string key, CancellationToken cancellationToken = default) =>
+            savedAt is null
+                ? throw new InvalidOperationException("store down")
+                : Task.FromResult(_saves.TryGetValue(key, out var save) ? save : null);
+
+        public Task RememberAsync(string key, RecentSave save, CancellationToken cancellationToken = default)
+        {
+            if (savedAt is null) throw new InvalidOperationException("store down");
+            _saves[key] = save with { SavedAt = savedAt.Value };
+            return Task.CompletedTask;
+        }
     }
 
     // ── Fixtures ─────────────────────────────────────────────────────────

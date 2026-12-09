@@ -215,6 +215,7 @@ add members to them:
 | `IAuditActorProvider` | Stamp receipts with the acting user |
 | `IAccessTokenProvider`, `ISharePointRegistrationStore` | Customise SharePoint authentication and registration |
 | `IAzureBlobRegistrationStore`, `IAmazonS3RegistrationStore` | Share Azure Blob or Amazon S3 registrations across host instances |
+| `IRecentSaveStore` | Share the Copilot profile's record of recent saves across host instances, so a retried save is recognised on any of them |
 | `IDocumentRenderer` | Plug in a renderer |
 | `IFormulaEvaluator` | Plug in a formula calculation engine |
 

@@ -3,6 +3,37 @@
 Notable changes per release. The body of each version section is also the text used for the
 corresponding GitHub release.
 
+## 1.5.0 — Unreleased
+
+### Added
+
+- **Review before saving in Microsoft 365 Copilot.** With `ToolProfile=Copilot`, the new
+  `ReviewBeforeSave` setting makes `revise_document` and `update_workbook` preview instead of
+  saving. Microsoft 365 Copilot shows their result in the review view with Apply and Discard, and
+  only Apply saves, through `apply_reviewed_plan`, if the document is unchanged since the
+  preview. The result carries a `review` block with the plan as previewed, its targets bound and
+  the document's snapshot added. Off by default; it needs `ReviewApp`, and any other profile stops
+  the server at startup. In the library, set `OfficeAgentToolsOptions.ReviewBeforeSave`.
+- **A retried Copilot save is not applied twice.** `revise_document` and `update_workbook`
+  recognise the same request from the same user on the same source within 15 minutes of a save,
+  while the document is still as that save left it, and answer with the first result and
+  `alreadySaved: true`. A comment is no longer added twice, and a retried replacement no longer
+  reports its text as not found. Several instances share the record through the new
+  `RecentSaves:StoreUri`, which the Azure template sets when `maxReplicas` is above 1. In the
+  library, `OfficeAgentTools.RecentSaves` takes a shared `IRecentSaveStore`.
+
+### Fixed
+
+- **`revise_document` can replace a text and comment on it in one change.** A change with both
+  `replaceWith` and `comment` was refused with `anchor-not-found`, because the comment looked for
+  the new text before it existed. The comment now anchors on the text being replaced.
+- **The Azure template's default deployment can save Copilot edits.** It set
+  `RequirePlanSnapshot=true` with the Copilot profile, under which `revise_document` and
+  `update_workbook` were refused with a message naming `inspect_document`, a tool that profile
+  does not have. The template now sets it only with `toolProfile` `Full`, and adds
+  `reviewBeforeSave`. Under `RequirePlanSnapshot`, the two tools now say that the server needs
+  `ReviewBeforeSave` or the setting off, and save nothing.
+
 ## 1.4.0 — 2026-12-09
 
 ### Added

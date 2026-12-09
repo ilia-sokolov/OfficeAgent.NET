@@ -8,9 +8,10 @@ template parameters unless marked as server settings.
 
 | Component | Where | Holds |
 | --- | --- | --- |
-| OfficeAgent MCP server | Azure Container Apps, in your subscription | Nothing between calls except the registration index |
+| OfficeAgent MCP server | Azure Container Apps, in your subscription | Nothing between calls except the registration index and the recent saves below |
 | Container Apps authentication (Easy Auth) | In front of the server | Validates the caller's Entra token; refuses every call without one except `/healthz` |
 | Registration index | Azure Files share, or the `registrations` Blob container with `maxReplicas` above 1 | Pairs of SharePoint drive id and item id behind each document id. No names, paths or content |
+| Recent saves | Server memory, or the `registrations` Blob container under `recent-saves/` with `maxReplicas` above 1, deleted after a day | One blob per Copilot-profile save, for recognising a retried call within 15 minutes: a hash of the request, the document's version and content hash, its name, browser link and ids, the change count and the time. No content |
 | Receipts | The `receipts` Blob container, with `keepReceipts` | One JSON blob per committed write: plan, input and output hashes, outcome, the signed-in user's object id and name, and the output document's id, name and version. No content |
 | Logs | Log Analytics workspace, 30 days | Request lines, provider, connection id, item ids, sizes, timings and error codes. Document names and text are logged only at Debug, which the image does not enable |
 | Traces | Application Insights, with `applicationInsights` | One span per tool call: tool, connection id, outcome, error code, the user's object id. No arguments, names, text or content |
@@ -42,8 +43,10 @@ through Microsoft Graph. They are not written to disk, the file share or Blob St
 ## What an agent can and cannot do
 
 - Every edit is validated against the document before anything is written; a plan that fails
-  writes nothing. A plan must carry the snapshot of the version it was built against
-  (`RequirePlanSnapshot`), so a retried call cannot apply the same change twice.
+  writes nothing. With the full tool profile, a plan must carry the snapshot of the version it
+  was built against (`RequirePlanSnapshot`), so a retried call cannot apply the same change twice.
+  The Copilot profile builds each plan inside the call; with `reviewBeforeSave`, nothing is saved
+  until a person chooses Apply, and Apply is refused once the document has changed.
 - Word edits are tracked changes by default, so a person accepts or rejects them in Word.
 - New copies and new documents go to the output folder you name; nothing new is created without
   one.

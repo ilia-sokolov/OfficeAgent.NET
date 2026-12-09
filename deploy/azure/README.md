@@ -14,7 +14,7 @@ Copilot Studio and Microsoft 365 Copilot. It acts as the signed-in user against 
 | Container Apps environment and Log Analytics workspace | Hosting and logs, kept for 30 days |
 | Storage account with a file share at `/data` | The registration index, so registered documents survive restarts |
 | User-assigned managed identity | The server's own identity, for Key Vault, Blob Storage and, with `credentialType` `ManagedIdentity`, in place of the client secret |
-| Blob containers `registrations` and `receipts`, with role assignments | Only with `maxReplicas` above 1 or `keepReceipts` |
+| Blob containers `registrations` and `receipts`, with role assignments, and a lifecycle rule that deletes records of recent saves after a day | Only with `maxReplicas` above 1 or `keepReceipts` |
 | Application Insights | Only with `applicationInsights` |
 
 By default it runs one replica, and it costs money while it runs. Set `minReplicas` to `0` to
@@ -122,7 +122,7 @@ The deployment's `serverUrl` output is the MCP endpoint. A call without a token 
 | `credentialType` | `ClientSecret` | How the server proves it is the API app. `ClientSecret`: a secret from `apiClientSecret` or `keyVaultSecretUri`. `ManagedIdentity`: no secret; add a federated credential to the app registration with the `federatedCredentialIssuer`, `federatedCredentialSubject` and `federatedCredentialAudience` outputs (the setup scripts do) |
 | `apiClientSecret` | empty | The secret, stored as a Container Apps secret. Needed with `ClientSecret` unless `keyVaultSecretUri` is set |
 | `keyVaultSecretUri` | empty | A Key Vault secret holding the client secret instead, such as `https://myvault.vault.azure.net/secrets/officeagent-api`. The vault must use Azure RBAC and be in the same resource group: the template gives the server's identity **Key Vault Secrets User** on it, which needs Owner or User Access Administrator. Rotating the secret in the vault needs no redeployment |
-| `maxReplicas` | `1` | Most instances. Above 1, the server runs stateless (`StatelessHttp`) and keeps registrations in the `registrations` Blob container, so every instance resolves the same document ids |
+| `maxReplicas` | `1` | Most instances. Above 1, the server runs stateless (`StatelessHttp`) and keeps registrations in the `registrations` Blob container, so every instance resolves the same document ids. The instances also share their record of recent saves there, under `recent-saves/`, so a retried Copilot save is recognised on any of them; a lifecycle rule deletes those records after a day |
 | `keepReceipts` | `false` | Copy every committed receipt into the `receipts` Blob container, which has a time-based retention policy: no one, including the server, can change or delete a receipt until it expires |
 | `receiptRetentionDays` | `365` | How long each receipt is kept unchangeable. The policy starts unlocked so it can still be shortened; lock it in the portal once agreed |
 | `applicationInsights` | `false` | Create Application Insights on the same Log Analytics workspace and send one span per tool call: tool, connection, outcome, error code, the user's object id. No arguments, names, text or content |
@@ -132,6 +132,7 @@ The deployment's `serverUrl` output is the MCP endpoint. A call without a token 
 | `requireSensitivityLabel` | `false` | Refuse to make documents from templates without a Microsoft Purview sensitivity label. The label a new document inherits is reported either way |
 | `federatedTokenAudience` | the cloud's | Audience of the managed identity token, for a sovereign cloud with its own |
 | `toolProfile` | `Copilot` | `Copilot` publishes ten job-shaped tools for Copilot Studio and Microsoft 365 Copilot. `Full` publishes every tool, for coding agents and custom hosts. See [the Copilot profile](../../docs/mcp-server.md#the-copilot-profile) |
+| `reviewBeforeSave` | `false` | With `toolProfile` `Copilot`, `revise_document` and `update_workbook` save nothing themselves: Microsoft 365 Copilot shows the changes with Apply and Discard, and only Apply saves, if the document is unchanged since. Leave it off for Copilot Studio, which does not show them. See [review before it is saved](../../docs/mcp-server.md#review-before-it-is-saved) |
 | `outputFolder` | empty | SharePoint folder for new copies and new documents, as a folder URL or a `driveId/itemId` pair. Setting it turns on document creation. Empty: new copies are saved beside the source and nothing new is created |
 | `templatesFolder` | empty | SharePoint folder holding the organization's templates, as a folder URL or a `driveId/itemId` pair. Adds a read-only connection named `templates` |
 | `allowedExtensions` | `.docx`, `.pptx`, `.xlsx` | Extensions agents may open and save on the documents connection |
@@ -186,8 +187,11 @@ SharePoint permissions on the templates folder as well.
 
 For Copilot Studio, use the [connector and its README](../copilot-studio/README.md).
 
-The template sets `StrictToolSchemas=false` and `RequirePlanSnapshot=true`, the settings Copilot
-Studio needs. See [deployment and client setup](../../docs/deployment.md) for other clients.
+The template sets `StrictToolSchemas=false`, which Copilot Studio and Microsoft 365 Copilot need.
+With `toolProfile` `Full` it also sets `RequirePlanSnapshot=true`, so a retried call cannot apply
+the same plan twice. The Copilot profile's tools build their plan inside each call, where a
+snapshot cannot stop a retry, so the template leaves it off there; `reviewBeforeSave` protects
+those saves instead. See [deployment and client setup](../../docs/deployment.md) for other clients.
 
 ## What this does not do
 
