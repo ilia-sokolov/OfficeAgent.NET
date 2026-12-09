@@ -32,6 +32,7 @@ Version 1.3 adds slides on a template's own named layouts, Word styles by displa
 - [MCP server guide](https://raw.githubusercontent.com/ilia-sokolov/OfficeAgent.NET/main/docs/mcp-server.md): `uvx officeagent-mcp --stdio` runs the server with no .NET installed. NuGet, container, standalone, Claude Desktop and Claude Code plugin options are here too, along with connection settings
 - [Client setup](https://raw.githubusercontent.com/ilia-sokolov/OfficeAgent.NET/main/docs/deployment.md): Claude Code, Codex, Google ADK, Copilot Studio, Microsoft 365 Copilot, Microsoft Foundry and ChatGPT
 - [Getting started in C#](https://raw.githubusercontent.com/ilia-sokolov/OfficeAgent.NET/main/docs/getting-started.md): the .NET library without MCP
+- [Python library](https://raw.githubusercontent.com/ilia-sokolov/officeagent-python/main/README.md): `pip install officeagent` edits Word, PowerPoint and Excel files from Python with no .NET installed
 
 ## Docs
 

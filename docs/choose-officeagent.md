@@ -68,6 +68,7 @@ and [Support and compatibility](../SUPPORT.md) before production use.
 | Direct Excel automation | OfficeAgent direct API | `OfficeAgent.Core` and `OfficeAgent.Excel` |
 | `Microsoft.Extensions.AI` or Microsoft Agent Framework tools | Optional adapter over the same client | `OfficeAgent.AgentFramework` plus the required format modules |
 | A standalone MCP process | Optional server over the same engine | `OfficeAgent.Mcp` |
+| Python code, or an agent that runs Python | [Python library](https://github.com/ilia-sokolov/officeagent-python) over the same engine, with no .NET installed | `officeagent` on PyPI |
 | Low-level package-part or schema work outside OfficeAgent operations | Open XML SDK directly | `DocumentFormat.OpenXml` |
 | Both, in one application | [SDK interoperability recipe](sdk-interoperability.md) | OfficeAgent packages plus `DocumentFormat.OpenXml` |
 

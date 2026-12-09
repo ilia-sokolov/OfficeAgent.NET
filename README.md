@@ -33,6 +33,7 @@ Office installed.
 | Claude Code, Codex, Cursor or any MCP client, with no .NET installed | `uvx officeagent-mcp --stdio`, pointed at a folder as in [Try a Word edit](#try-a-word-edit) |
 | Claude Desktop | the one-click bundle in [Standalone downloads](docs/mcp-server.md#standalone-downloads) |
 | A .NET application, with or without an agent | `dotnet add package OfficeAgent.Word`, then [Getting started](docs/getting-started.md) |
+| Python code, or an agent that writes and runs Python, with no .NET installed | `pip install officeagent`, then the [officeagent README](https://github.com/ilia-sokolov/officeagent-python) |
 
 ## What this project does
 
@@ -42,11 +43,12 @@ markup. OfficeAgent.NET handles that document-specific work. The model works
 with structured document data and JSON-serialisable operations such as "replace
 this clause as a tracked change" or "add a row to this table."
 
-The same engine is available in three forms:
+The same engine is available in four forms:
 
 - an MCP server for agents that support the Model Context Protocol;
 - tools for Microsoft Agent Framework and `Microsoft.Extensions.AI`;
-- a .NET API for applications that want to control the workflow directly.
+- a .NET API for applications that want to control the workflow directly;
+- a Python library, [`officeagent`](https://github.com/ilia-sokolov/officeagent-python) on PyPI, for Python code and agents that run it.
 
 It supports Word `.docx`, PowerPoint `.pptx`, and Excel `.xlsx`; one client routes
 each document to the module that handles it. See [Scope and limitations](#scope-and-limitations) before choosing
@@ -75,6 +77,7 @@ it for a workflow that depends on Office's layout or calculation engine.
 | Try a targeted Word edit | [Try a Word edit](#try-a-word-edit) |
 | Use OfficeAgent in Claude Desktop, or run the server without .NET (from 1.2.0) | [Standalone downloads](docs/mcp-server.md#standalone-downloads) |
 | Run the server from PyPI with `uvx officeagent-mcp`, with no .NET installed | [Install and run](docs/mcp-server.md#install-and-run) |
+| Edit Word, PowerPoint and Excel files from Python | [officeagent for Python](https://github.com/ilia-sokolov/officeagent-python) (`pip install officeagent`) |
 | Try the server and both skills as a Claude Code plugin | [Claude Code plugin](docs/mcp-server.md#claude-code-plugin) |
 | Create a Word document from scratch | [Create a document](docs/getting-started.md#create-a-document-instead) |
 | Create or edit a PowerPoint deck | [PowerPoint support](docs/powerpoint.md) |
