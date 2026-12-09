@@ -407,6 +407,7 @@ the provider to create and register it without overwriting an existing name.
 | [Translation and bulk edits](docs/translation-and-bulk-edits.md) | Translating with formatting kept, and one plan across many documents |
 | [Agent integration](docs/agent-integration.md) | Microsoft Agent Framework and `Microsoft.Extensions.AI` tools |
 | [MCP server](docs/mcp-server.md) | Server configuration, transports, security notes, and tool contracts |
+| [Library bridge](docs/library-bridge.md) | The protocol behind the `officeagent` Python library, safe saving, and the generated contract |
 | [Deployment and client setup](docs/deployment.md) | Codex, Claude Code, Google ADK, Microsoft Copilot clients, Microsoft Foundry, ChatGPT, containers, and Azure |
 | [Operations](docs/operations.md) | Concurrency, streams, cancellation, telemetry, and production concerns |
 | [Troubleshooting](docs/troubleshooting.md) | Startup, registration, validation, concurrency, and provider failures |

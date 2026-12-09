@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Build the officeagent-mcp Python wheels from a release's standalone server archives.
+"""Build the officeagent-engine and officeagent-mcp Python wheels from a release's standalone archives.
 
-Each wheel carries one platform's self-contained executable, taken byte for byte from the
-release archive after that archive is checked against the release's SHA256SUMS. Nothing is
-rebuilt, so a wheel installs exactly the binary the release attested. The Python code in the
-wheel is only the launcher in packaging/pypi.
+Each officeagent-engine wheel carries one platform's self-contained executable, taken byte for
+byte from the release archive after that archive is checked against the release's SHA256SUMS.
+Nothing is rebuilt, so a wheel installs exactly the binary the release attested.
+officeagent-mcp is one pure-Python wheel, the launcher in packaging/pypi, pinned to the engine
+of the same release; the officeagent library depends on the same engine, so an environment
+holds one copy of the executable whichever packages it installs.
 
     python scripts/package_wheels.py --artifacts release --version 1.2.0 --output dist
 """
@@ -32,6 +34,8 @@ PACKAGE_SOURCE = ROOT / "packaging" / "pypi"
 REPOSITORY = "https://github.com/ilia-sokolov/OfficeAgent.NET"
 DISTRIBUTION = "officeagent-mcp"
 MODULE = "officeagent_mcp"
+ENGINE_DISTRIBUTION = "officeagent-engine"
+ENGINE_MODULE = "officeagent_engine"
 ZIP_TIMESTAMP = (1980, 1, 1, 0, 0, 0)
 
 # Wheel platform tags, from the oldest systems .NET 10 supports for each build: glibc 2.27
@@ -97,13 +101,19 @@ def record_hash(data: bytes) -> str:
     return "sha256=" + base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
 
 
-def metadata(version: str, tag: str) -> str:
-    readme = (PACKAGE_SOURCE / "README.md").read_text(encoding="utf-8")
+def metadata(version: str, tag: str, engine: bool = False) -> str:
+    readme = (PACKAGE_SOURCE / ("ENGINE_README.md" if engine else "README.md")).read_text(encoding="utf-8")
+    summary = (
+        "The OfficeAgent engine executable for one platform, shared by officeagent and officeagent-mcp"
+        if engine else
+        "MCP server for inspecting and editing Word, PowerPoint and Excel files, with no .NET install"
+    )
+    requires = [] if engine else [f"Requires-Dist: {ENGINE_DISTRIBUTION}=={version}"]
     return "\n".join([
         "Metadata-Version: 2.4",
-        f"Name: {DISTRIBUTION}",
+        f"Name: {ENGINE_DISTRIBUTION if engine else DISTRIBUTION}",
         f"Version: {version}",
-        "Summary: MCP server for inspecting and editing Word, PowerPoint and Excel files, with no .NET install",
+        f"Summary: {summary}",
         "Author: Ilia Sokolov",
         "License-Expression: MIT",
         "License-File: LICENSE",
@@ -120,13 +130,50 @@ def metadata(version: str, tag: str) -> str:
         "Classifier: Programming Language :: Python :: 3",
         "Classifier: Topic :: Office/Business :: Office Suites",
         "Requires-Python: >=3.9",
+        *requires,
         "Description-Content-Type: text/markdown",
         "",
         readme,
     ])
 
 
-def build_wheel(archive: Path, rid: str, release_version: str, inventory: dict, output: Path) -> Path:
+def write_wheel(path: Path, files: list[tuple[str, bytes, int]], dist_info: str) -> Path:
+    """Writes a reproducible wheel: fixed timestamps, Unix modes, and a RECORD of every file."""
+    record = "".join(f"{name},{record_hash(data)},{len(data)}\n" for name, data, _ in files)
+    record += f"{dist_info}/RECORD,,\n"
+    files = [*files, (f"{dist_info}/RECORD", record.encode("utf-8"), 0o644)]
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(path, "w") as target:
+        for name, data, mode in files:
+            info = zipfile.ZipInfo(name, ZIP_TIMESTAMP)
+            info.compress_type = zipfile.ZIP_DEFLATED
+            # Unix as the creator system, so installers keep the executable bit.
+            info.create_system = 3
+            info.external_attr = (0o100000 | mode) << 16
+            target.writestr(info, data, compresslevel=9)
+    return path
+
+
+def wheel_file(tag: str, purelib: bool) -> bytes:
+    return "\n".join([
+        "Wheel-Version: 1.0",
+        "Generator: OfficeAgent.NET scripts/package_wheels.py",
+        f"Root-Is-Purelib: {'true' if purelib else 'false'}",
+        f"Tag: {tag}",
+        "",
+    ]).encode("utf-8")
+
+
+def versioned_init(module: str, version: str) -> bytes:
+    init = (PACKAGE_SOURCE / module / "__init__.py").read_text(encoding="utf-8")
+    if "__VERSION__" not in init:
+        raise PackagingError(f"{module}/__init__.py has no __VERSION__ placeholder")
+    return init.replace("__VERSION__", version).encode("utf-8")
+
+
+def build_engine_wheel(archive: Path, rid: str, release_version: str, inventory: dict, output: Path) -> tuple[Path, bytes]:
+    """One platform's engine wheel, and the release licence it carries, for the launcher wheel."""
     standalone = inventory["standalone"]
     version = python_version(release_version)
     tag = f"v{release_version}"
@@ -141,41 +188,33 @@ def build_wheel(archive: Path, rid: str, release_version: str, inventory: dict, 
         raise PackagingError(f"{archive.name} has no {license_member}")
     executable_name = executable_member.rsplit("/", 1)[1]
 
-    init = (PACKAGE_SOURCE / MODULE / "__init__.py").read_text(encoding="utf-8")
-    if "__VERSION__" not in init:
-        raise PackagingError("the launcher's __init__.py has no __VERSION__ placeholder")
-    dist_info = f"{MODULE}-{version}.dist-info"
+    dist_info = f"{ENGINE_MODULE}-{version}.dist-info"
     files: list[tuple[str, bytes, int]] = [
-        (f"{MODULE}/__init__.py", init.replace("__VERSION__", version).encode("utf-8"), 0o644),
-        (f"{MODULE}/__main__.py", (PACKAGE_SOURCE / MODULE / "__main__.py").read_bytes(), 0o644),
-        (f"{MODULE}/bin/{executable_name}", found[executable_member], 0o755),
-        (f"{dist_info}/METADATA", metadata(version, tag).encode("utf-8"), 0o644),
-        (f"{dist_info}/WHEEL", "\n".join([
-            "Wheel-Version: 1.0",
-            "Generator: OfficeAgent.NET scripts/package_wheels.py",
-            "Root-Is-Purelib: false",
-            f"Tag: py3-none-{platform_tag}",
-            "",
-        ]).encode("utf-8"), 0o644),
-        (f"{dist_info}/entry_points.txt",
-         f"[console_scripts]\n{DISTRIBUTION} = {MODULE}.__main__:main\n".encode("utf-8"), 0o644),
+        (f"{ENGINE_MODULE}/__init__.py", versioned_init(ENGINE_MODULE, version), 0o644),
+        (f"{ENGINE_MODULE}/bin/{executable_name}", found[executable_member], 0o755),
+        (f"{dist_info}/METADATA", metadata(version, tag, engine=True).encode("utf-8"), 0o644),
+        (f"{dist_info}/WHEEL", wheel_file(f"py3-none-{platform_tag}", purelib=False), 0o644),
         (f"{dist_info}/licenses/LICENSE", found[license_member], 0o644),
     ]
-    record = "".join(f"{name},{record_hash(data)},{len(data)}\n" for name, data, _ in files)
-    record += f"{dist_info}/RECORD,,\n"
-    files.append((f"{dist_info}/RECORD", record.encode("utf-8"), 0o644))
+    wheel = output / f"{ENGINE_MODULE}-{version}-py3-none-{platform_tag}.whl"
+    return write_wheel(wheel, files, dist_info), found[license_member]
 
-    output.mkdir(parents=True, exist_ok=True)
-    wheel = output / f"{MODULE}-{version}-py3-none-{platform_tag}.whl"
-    with zipfile.ZipFile(wheel, "w") as target:
-        for name, data, mode in files:
-            info = zipfile.ZipInfo(name, ZIP_TIMESTAMP)
-            info.compress_type = zipfile.ZIP_DEFLATED
-            # Unix as the creator system, so installers keep the executable bit.
-            info.create_system = 3
-            info.external_attr = (0o100000 | mode) << 16
-            target.writestr(info, data, compresslevel=9)
-    return wheel
+
+def build_launcher_wheel(release_version: str, license_text: bytes, output: Path) -> Path:
+    """The officeagent-mcp launcher: pure Python, the same for every platform, pinned to its engine."""
+    version = python_version(release_version)
+    tag = f"v{release_version}"
+    dist_info = f"{MODULE}-{version}.dist-info"
+    files: list[tuple[str, bytes, int]] = [
+        (f"{MODULE}/__init__.py", versioned_init(MODULE, version), 0o644),
+        (f"{MODULE}/__main__.py", (PACKAGE_SOURCE / MODULE / "__main__.py").read_bytes(), 0o644),
+        (f"{dist_info}/METADATA", metadata(version, tag).encode("utf-8"), 0o644),
+        (f"{dist_info}/WHEEL", wheel_file("py3-none-any", purelib=True), 0o644),
+        (f"{dist_info}/entry_points.txt",
+         f"[console_scripts]\n{DISTRIBUTION} = {MODULE}.__main__:main\n".encode("utf-8"), 0o644),
+        (f"{dist_info}/licenses/LICENSE", license_text, 0o644),
+    ]
+    return write_wheel(output / f"{MODULE}-{version}-py3-none-any.whl", files, dist_info)
 
 
 def build(artifacts: Path, release_version: str, output: Path, runtimes: list[str] | None = None) -> list[Path]:
@@ -204,7 +243,9 @@ def build(artifacts: Path, release_version: str, output: Path, runtimes: list[st
         actual = hashlib.sha256(archive.read_bytes()).hexdigest()
         if actual != expected:
             raise PackagingError(f"{archive.name} does not match SHA256SUMS ({actual} != {expected})")
-        wheels.append(build_wheel(archive, rid, release_version, inventory, output))
+        wheel, license_text = build_engine_wheel(archive, rid, release_version, inventory, output)
+        wheels.append(wheel)
+    wheels.append(build_launcher_wheel(release_version, license_text, output))
     return wheels
 
 

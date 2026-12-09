@@ -7,7 +7,7 @@ with pip or uv. It lets an AI assistant inspect and edit existing Word, PowerPoi
 files: the assistant previews a typed edit plan, and the server applies it all or nothing, with
 Word edits written as real tracked changes you accept or reject in Word.
 
-The wheel contains the self-contained server executable from the matching GitHub release, so
+The server executable comes from `officeagent-engine`, the platform wheel of the matching GitHub release, so
 nothing else needs to be installed: no .NET, no Office.
 
 ## Use it from an MCP client

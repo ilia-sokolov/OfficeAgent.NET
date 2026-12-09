@@ -170,6 +170,13 @@ internal abstract class FakeObjectStore : HttpMessageHandler
             return response;
         }
 
+        if (request.Method == HttpMethod.Delete)
+        {
+            if (item is null) return Error(HttpStatusCode.NotFound, "BlobNotFound", head: false);
+            Objects.Remove(name);
+            return new HttpResponseMessage(HttpStatusCode.Accepted) { Content = new ByteArrayContent(Array.Empty<byte>()) };
+        }
+
         if (request.Method != HttpMethod.Put) return Error(HttpStatusCode.MethodNotAllowed, "MethodNotAllowed", head: false);
 
         var body = request.Content is null ? Array.Empty<byte>() : await request.Content.ReadAsByteArrayAsync(cancellationToken);

@@ -58,7 +58,21 @@ public enum ProviderErrorCode
     /// The document was stored but its registration could not be persisted, so it exists
     /// without a document id. Do not create it again; register the known name instead.
     /// </summary>
-    RegistrationFailed
+    RegistrationFailed,
+
+    /// <summary>
+    /// The signed-in user's token could not be used: there was none, it expired, or the
+    /// identity platform wants another sign-in step such as multi-factor authentication. The
+    /// request was not sent. The user signs in again; retrying unchanged fails the same way.
+    /// </summary>
+    SignInRequired,
+
+    /// <summary>
+    /// The app has not been granted the permission the call needs for this user or tenant, so
+    /// the identity platform refused the token. The request was not sent. An administrator
+    /// grants consent; retrying unchanged fails the same way.
+    /// </summary>
+    ConsentRequired
 }
 
 /// <summary>

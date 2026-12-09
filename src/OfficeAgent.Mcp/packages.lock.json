@@ -2,6 +2,19 @@
   "version": 1,
   "dependencies": {
     "net10.0": {
+      "Azure.Monitor.OpenTelemetry.AspNetCore": {
+        "type": "Direct",
+        "requested": "[1.6.0, )",
+        "resolved": "1.6.0",
+        "contentHash": "9H0JgEl5yVdpOz+GqPBL5Qtfw0k/gAQ9iD8L+W9ucrxwMG/CMwdAg4mWdLWKUvW56iDCQ8PAHVVCxC4Hg5l1AA==",
+        "dependencies": {
+          "Azure.Core": "1.60.0",
+          "Azure.Monitor.OpenTelemetry.Exporter": "1.8.3",
+          "OpenTelemetry.Extensions.Hosting": "1.15.3",
+          "OpenTelemetry.Instrumentation.AspNetCore": "1.15.2",
+          "OpenTelemetry.Instrumentation.Http": "1.15.1"
+        }
+      },
       "Microsoft.Extensions.AI": {
         "type": "Direct",
         "requested": "[10.11.0, )",
@@ -57,6 +70,16 @@
         "contentHash": "GeFv8sGwRKvDKwI2WFy8r0mhmlxEVZg24Sit2NogTjiSO8RVjllWM65OT6e1sKjOvG8V74y7hAbaELUUPjZQSw==",
         "dependencies": {
           "Azure.Core": "1.53.0"
+        }
+      },
+      "Azure.Monitor.OpenTelemetry.Exporter": {
+        "type": "Transitive",
+        "resolved": "1.8.3",
+        "contentHash": "hZ35hXxiRuJcT67u970iqqJ+z2ol3Sg23/m1wwNNh8uzK/48uB9iJ3va9PQ7gXn6kij6wzowUe5olPPfObkEug==",
+        "dependencies": {
+          "Azure.Core": "1.60.0",
+          "OpenTelemetry.Extensions.Hosting": "1.15.3",
+          "OpenTelemetry.PersistentStorage.FileSystem": "1.0.3"
         }
       },
       "Azure.Storage.Blobs": {
@@ -164,6 +187,64 @@
           "Microsoft.Extensions.AI.Abstractions": "10.5.2"
         }
       },
+      "OpenTelemetry": {
+        "type": "Transitive",
+        "resolved": "1.15.3",
+        "contentHash": "N0i6WjPoHPbZyms1ugbDIFAJFuGlpeExJMU/+XSL0lQRUkg/D0utFkDoLXf8Z1km5B+xVZ2GyMXXiX8qdeNmPg==",
+        "dependencies": {
+          "OpenTelemetry.Api.ProviderBuilderExtensions": "1.15.3"
+        }
+      },
+      "OpenTelemetry.Api": {
+        "type": "Transitive",
+        "resolved": "1.15.3",
+        "contentHash": "fX+fkCysfPut+qCcT3bKqyX4QN9Saf4CgX8HLOHywEVD+Xr7sULtfuypITpoDysjx8R59dn/3mWhgimMH8cm/g=="
+      },
+      "OpenTelemetry.Api.ProviderBuilderExtensions": {
+        "type": "Transitive",
+        "resolved": "1.15.3",
+        "contentHash": "SYn0lqYDwLMWhv/zlNGsQcl2yX++yTumanX46bmOZE/ZDOd1WjPBO2kZaZgKLEZTZk48pavIFGJ6vOvxXgWVFQ==",
+        "dependencies": {
+          "OpenTelemetry.Api": "1.15.3"
+        }
+      },
+      "OpenTelemetry.Extensions.Hosting": {
+        "type": "Transitive",
+        "resolved": "1.15.3",
+        "contentHash": "u8n/W8yIlqv0BXZmvId1iVaeWXG42tGKdTkuLYg5g57Y/r9CeUNzqtrSHNdG5IoO8iPX79w3v+WsbAHgUQbfeg==",
+        "dependencies": {
+          "OpenTelemetry": "1.15.3"
+        }
+      },
+      "OpenTelemetry.Instrumentation.AspNetCore": {
+        "type": "Transitive",
+        "resolved": "1.15.2",
+        "contentHash": "2nPd7r0ug/gd6/CNFL6Rlu+RSQ9WYGSGHAYQ1ssbSqyzKJpqTunfx2I/1O0WB5k+L0cyXbG4XVZpoSoUc3M7wg==",
+        "dependencies": {
+          "OpenTelemetry.Api.ProviderBuilderExtensions": "[1.15.3, 2.0.0)"
+        }
+      },
+      "OpenTelemetry.Instrumentation.Http": {
+        "type": "Transitive",
+        "resolved": "1.15.1",
+        "contentHash": "vFO4Fj/dXkoVNGo/nhoGpO2zYQmZwr4jTID7oRGo+XlQ8LqksyZjUXQ4p39RfUvTID7IzzL8Qe71tW7CcAFymA==",
+        "dependencies": {
+          "OpenTelemetry.Api.ProviderBuilderExtensions": "[1.15.3, 2.0.0)"
+        }
+      },
+      "OpenTelemetry.PersistentStorage.Abstractions": {
+        "type": "Transitive",
+        "resolved": "1.0.3",
+        "contentHash": "7nSE1uLY0KOHRssg1xQydDZJ/s9zECOzFT/gSDIp1KTxbgd1yziuMTsdBKZ/N1BbpUxfH6Pjq5OMd7lYogwReA=="
+      },
+      "OpenTelemetry.PersistentStorage.FileSystem": {
+        "type": "Transitive",
+        "resolved": "1.0.3",
+        "contentHash": "3k+yCroJcGBtZIia+0LgzMlBuD0U95BzcWNEGWedusBaRAD8EmkaCPAUwaCtFbb/Mg7HywbIG2zuenANPYFJ0g==",
+        "dependencies": {
+          "OpenTelemetry.PersistentStorage.Abstractions": "1.0.3"
+        }
+      },
       "RBush.Signed": {
         "type": "Transitive",
         "resolved": "4.0.0",
@@ -215,18 +296,18 @@
         "dependencies": {
           "Microsoft.Extensions.AI": "[10.11.0, )",
           "Microsoft.Extensions.AI.Abstractions": "[10.11.0, )",
-          "OfficeAgent.Abstractions": "[1.2.0, )",
-          "OfficeAgent.Core": "[1.2.0, )",
-          "OfficeAgent.PowerPoint": "[1.2.0, )",
-          "OfficeAgent.Word": "[1.2.0, )"
+          "OfficeAgent.Abstractions": "[1.3.2, )",
+          "OfficeAgent.Core": "[1.3.2, )",
+          "OfficeAgent.PowerPoint": "[1.3.2, )",
+          "OfficeAgent.Word": "[1.3.2, )"
         }
       },
       "officeagent.amazons3": {
         "type": "Project",
         "dependencies": {
           "AWSSDK.S3": "[4.0.104.4, )",
-          "OfficeAgent.Abstractions": "[1.2.0, )",
-          "OfficeAgent.Core": "[1.2.0, )"
+          "OfficeAgent.Abstractions": "[1.3.2, )",
+          "OfficeAgent.Core": "[1.3.2, )"
         }
       },
       "officeagent.azureblob": {
@@ -234,22 +315,33 @@
         "dependencies": {
           "Azure.Identity": "[1.21.0, )",
           "Azure.Storage.Blobs": "[12.30.1, )",
-          "OfficeAgent.Abstractions": "[1.2.0, )",
-          "OfficeAgent.Core": "[1.2.0, )"
+          "OfficeAgent.Abstractions": "[1.3.2, )",
+          "OfficeAgent.Core": "[1.3.2, )"
         }
       },
       "officeagent.box": {
         "type": "Project",
         "dependencies": {
-          "OfficeAgent.Abstractions": "[1.2.0, )",
-          "OfficeAgent.Core": "[1.2.0, )"
+          "OfficeAgent.Abstractions": "[1.3.2, )",
+          "OfficeAgent.Core": "[1.3.2, )"
+        }
+      },
+      "officeagent.bridge": {
+        "type": "Project",
+        "dependencies": {
+          "OfficeAgent.Abstractions": "[1.3.2, )",
+          "OfficeAgent.AgentFramework": "[1.3.2, )",
+          "OfficeAgent.Core": "[1.3.2, )",
+          "OfficeAgent.Excel": "[1.3.2, )",
+          "OfficeAgent.PowerPoint": "[1.3.2, )",
+          "OfficeAgent.Word": "[1.3.2, )"
         }
       },
       "officeagent.core": {
         "type": "Project",
         "dependencies": {
           "DocumentFormat.OpenXml": "[3.5.1, )",
-          "OfficeAgent.Abstractions": "[1.2.0, )"
+          "OfficeAgent.Abstractions": "[1.3.2, )"
         }
       },
       "officeagent.excel": {
@@ -257,8 +349,8 @@
         "dependencies": {
           "DocumentFormat.OpenXml": "[3.5.1, )",
           "ExcelNumberFormat": "[1.1.0, )",
-          "OfficeAgent.Abstractions": "[1.2.0, )",
-          "OfficeAgent.Core": "[1.2.0, )"
+          "OfficeAgent.Abstractions": "[1.3.2, )",
+          "OfficeAgent.Core": "[1.3.2, )"
         }
       },
       "officeagent.excel.calculation": {
@@ -266,44 +358,44 @@
         "dependencies": {
           "ClosedXML": "[0.105.1, 0.106.0)",
           "DocumentFormat.OpenXml": "[3.5.1, )",
-          "OfficeAgent.Abstractions": "[1.2.0, )"
+          "OfficeAgent.Abstractions": "[1.3.2, )"
         }
       },
       "officeagent.googledrive": {
         "type": "Project",
         "dependencies": {
-          "OfficeAgent.Abstractions": "[1.2.0, )",
-          "OfficeAgent.Core": "[1.2.0, )"
+          "OfficeAgent.Abstractions": "[1.3.2, )",
+          "OfficeAgent.Core": "[1.3.2, )"
         }
       },
       "officeagent.imanage": {
         "type": "Project",
         "dependencies": {
-          "OfficeAgent.Abstractions": "[1.2.0, )",
-          "OfficeAgent.Core": "[1.2.0, )"
+          "OfficeAgent.Abstractions": "[1.3.2, )",
+          "OfficeAgent.Core": "[1.3.2, )"
         }
       },
       "officeagent.powerpoint": {
         "type": "Project",
         "dependencies": {
           "DocumentFormat.OpenXml": "[3.5.1, )",
-          "OfficeAgent.Abstractions": "[1.2.0, )",
-          "OfficeAgent.Core": "[1.2.0, )"
+          "OfficeAgent.Abstractions": "[1.3.2, )",
+          "OfficeAgent.Core": "[1.3.2, )"
         }
       },
       "officeagent.sharepoint": {
         "type": "Project",
         "dependencies": {
-          "OfficeAgent.Abstractions": "[1.2.0, )",
-          "OfficeAgent.Core": "[1.2.0, )"
+          "OfficeAgent.Abstractions": "[1.3.2, )",
+          "OfficeAgent.Core": "[1.3.2, )"
         }
       },
       "officeagent.word": {
         "type": "Project",
         "dependencies": {
           "DocumentFormat.OpenXml": "[3.5.1, )",
-          "OfficeAgent.Abstractions": "[1.2.0, )",
-          "OfficeAgent.Core": "[1.2.0, )"
+          "OfficeAgent.Abstractions": "[1.3.2, )",
+          "OfficeAgent.Core": "[1.3.2, )"
         }
       }
     }

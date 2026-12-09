@@ -3,6 +3,128 @@
 Notable changes per release. The body of each version section is also the text used for the
 corresponding GitHub release.
 
+## 1.4.0 — Unreleased
+
+### Added
+
+- **A library bridge for other languages.** `officeagent-mcp --bridge` runs the engine behind a
+  JSON-RPC line protocol on stdin and stdout, with operations shaped for a program rather than a
+  model: open, inspect, find, preview, apply and save a document, refresh, compare, template
+  batches and merge. Saving refuses a file changed since it was opened (`version-conflict`) and
+  an existing destination unless `overwrite` is set, writes through a temporary file, and sends
+  a `writing` notification first so a client can tell whether an interrupted save committed. A
+  template batch is all or nothing: if any item is invalid, no file is written. The operations
+  and their schemas are generated into `docs/library-contract.json`, versioned on its own from
+  0.1.0 and checked in CI like the other baselines. See [library bridge](docs/library-bridge.md).
+- **A command line.** `officeagent-mcp cli` (and `officeagent` from the Python package) edits local
+  files from a terminal, a script or an agent's shell: `inspect`, `find`, `replace`, `comment`,
+  `fill`, `apply`, `preview`, `refresh`, `compare`, `create`, `list`, `templates` and `ops`. Writing needs
+  `-o` or `--in-place`, `--dry-run` writes nothing, `--json` prints one JSON object, and the exit
+  code says what happened: 0 done, 1 refused, 2 usage, 3 unreadable, 4 failed, 5 outcome unknown.
+  A template saved under a document extension is saved as a document. See [command line](docs/cli.md).
+- **`officeagent-engine` on PyPI.** The self-contained executable moves into its own platform
+  wheels. `officeagent-mcp` becomes a pure-Python launcher that pins the same engine version, so
+  `pip install officeagent-mcp` and `uvx officeagent-mcp` work as before, and the `officeagent`
+  Python library depends on the same engine package.
+- **A link to every saved document.** `DocumentReference.WebUrl` and `DocumentListEntry.WebUrl`
+  carry the browser link SharePoint reports. Tool results return it as `webUrl` on registered,
+  opened, listed and template entries, on a receipt's output document, and as `outputWebUrl`
+  beside `outputDocumentId`, so an agent can hand the user a link to the result. Other providers
+  leave it null.
+- **Teams file links register.** A link copied from a file in Teams is unwrapped to the
+  SharePoint address it carries. A Teams link that names no file is refused with a message that
+  says which link to paste instead.
+- **A SharePoint output folder.** `OutputFolder` on a SharePoint connection
+  (`SharePointConnections[n]:OutputFolder` on the server) sends new copies there, named
+  `Contract (edited).docx`, then `Contract (edited 2).docx`, rather than `Contract.v2.docx`
+  beside the source. A connection without a creation folder creates new documents there too.
+- **Saving content you hold as a new document.** `OfficeAgentClient.CreateFromContentAsync`
+  stores bytes such as a chat attachment in a connection, with the checks a template gets: size
+  limits, no encrypted or macro-enabled files, and a template saved as a document.
+- **A Copilot tool profile.** `ToolProfile=Copilot` on the MCP server (`OfficeAgentToolsOptions.Profile`
+  in code) publishes ten job-shaped tools for Copilot Studio and Microsoft 365 Copilot:
+  `list_documents`, `find_templates`, `read_document`, `revise_document`, `review_document`,
+  `update_workbook`, `fill_template`, `build_deck`, `save_attachment` and `list_connections`.
+  Their arguments are flat, their descriptions are under 1,000 characters, the instructions are
+  under 2 KB, and each result carries a Markdown summary and the document's link. A test checks
+  the schemas for `$ref`, `anyOf`, nesting and description length. The full profile is unchanged.
+- **Set up for Copilot Studio in one command.** `deploy/azure/setup.ps1` and `setup.sh` create the
+  Entra API app (v2 tokens, `access_as_user`, delegated Graph permissions) and the app Copilot
+  Studio signs in with, grant admin consent or print the link for an administrator, deploy the
+  template with the API secret passed straight in, and print the values for Copilot Studio's MCP
+  wizard. `-DryRun` prints every command and changes nothing. See [Azure](deploy/azure/README.md).
+- **Azure template parameters for what makers set.** `toolProfile`, `outputFolder` (turns on
+  creation), `templatesFolder` (adds a read-only `templates` connection), `allowedExtensions`,
+  `extraAudiences` and `graphBaseUrl`, replacing hand-edited environment variables. New outputs
+  give the wizard's authorization URL, token URL and scopes.
+- **Ready-made agents.** Instructions, tools and starter prompts for a Copilot Studio agent that
+  makes documents and decks from templates and one that redlines contracts
+  ([agents](deploy/copilot-studio/agents/)), and a Microsoft 365 Copilot agent package covering
+  Word, PowerPoint and Excel ([m365](deploy/m365/)).
+- **A listing package.** A Microsoft 365 app manifest (schema 1.30) with an agent connector for
+  the hosted server, its static tool list, an introduction, and the Agent 365 registration steps
+  ([certification](deploy/certification/)). A test keeps the tool list equal to what the server
+  publishes, and `scripts/validate_m365_packages.py` checks every package against its schemas.
+- **Sign-in and consent failures say so.** Two codes join the catalogue: `sign-in-required` (the
+  user's token is missing, expired or needs another step) and `consent-required` (an
+  administrator has not granted the app's permission). On-Behalf-Of reports them instead of
+  `internal-error`, and a save that fails this way is reported as not written rather than
+  `outcome-unknown`. `ProviderErrorCode` gains `SignInRequired` and `ConsentRequired`.
+- **No secret with a managed identity.** `OnBehalfOfOptions` and `AppOnlyOptions` take a
+  `ClientAssertionProvider` in place of `ClientSecret`, sent as a `client_assertion`. On the MCP
+  server, `ManagedIdentityClientId` on a SharePoint connection (a client id or `system`) gets the
+  assertion from a managed identity trusted by a federated credential on the app registration;
+  `FederatedTokenAudience` changes its audience for a sovereign cloud.
+- **More than one server instance.** `StatelessHttp` serves HTTP without MCP sessions, and
+  `RegistrationStoreUri` on a SharePoint connection keeps registrations in an Azure Blob Storage
+  container every instance shares.
+- **Receipts kept outside the chat.** `Receipts:StoreUri` copies every committed receipt to an
+  Azure Blob Storage container, one blob each, written once. A failed copy is logged and does not
+  undo the save.
+- **Connection access by Entra group.** `AccessRules` names the groups or app roles that may read,
+  and those that may also write, each connection, checked against the user Container Apps or App
+  Service authentication validated (`TrustEasyAuthPrincipal`). Once any rule is set, a connection
+  without one is closed.
+- **Sensitivity labels on documents made from templates.** `RequireSensitivityLabel` (server) and
+  `OfficeAgentTools.RequireSensitivityLabel` refuse a template without a Microsoft Purview label
+  with the new code `sensitivity-label-required`. Creating from a template reports the label the
+  new document carries as `sensitivityLabel`.
+- **A trace span per tool call.** With `APPLICATIONINSIGHTS_CONNECTION_STRING` set, the MCP server
+  sends one span per tool call to Azure Monitor: tool, connection id, outcome, error code and the
+  signed-in user's object id. No other arguments, and no names, text or content.
+- **A Markdown summary in every edit result.** `summary` says what a preview would change, what
+  was saved, or why nothing was saved, listing at most 20 changes or problems, ready to show a
+  person.
+- **Review before it is saved (MCP Apps).** On hosts that support MCP Apps, `preview_plan`'s
+  result opens `ui://officeagent/review`, a page listing the changes with Apply and Discard.
+  Apply calls the new `apply_reviewed_plan`, which saves only if the document still has the bytes
+  the preview read and otherwise refuses with `stale-snapshot`. The tool is marked for the view
+  only. `ReviewApp: false` turns it off. In code, `OfficeAgentTools.ApplyReviewedPlan` and
+  `SaveDocumentOptions.ExpectedInputSha256` give the same check.
+- **Azure template options for an organization.** `credentialType` `ManagedIdentity` (no secret),
+  `keyVaultSecretUri`, `maxReplicas` up to 10, `keepReceipts` with a time-based retention policy,
+  `applicationInsights`, `infrastructureSubnetId` and `internalOnly`, `accessRules`,
+  `requireSensitivityLabel` and `federatedTokenAudience`. The template now creates a user-assigned
+  managed identity. The setup scripts take the same choices and add the federated credential.
+  New pages: a [security review](deploy/azure/security-review.md), [sizing and cost](deploy/azure/sizing.md)
+  and [API Management in front](deploy/azure/apim.md).
+- **Checks for the deployment and Microsoft 365 packages in CI.** The build now fails when
+  `azuredeploy.json` is not what `main.bicep` builds, when the container image or the Copilot
+  Studio connector versions differ from the product version, or when a Microsoft 365 app
+  manifest, declarative agent or plugin does not match its schema. [Conformance checks](docs/conformance.md)
+  lists every external format and the check that holds it.
+
+### Changed
+
+- **The Azure template publishes the Copilot profile by default.** `toolProfile` defaults to
+  `Copilot`, the profile made for Copilot Studio and Microsoft 365 Copilot, which this template
+  serves. Deploy with `toolProfile=Full` to keep every tool.
+- **Document names and error messages stay out of logs above Debug.** Creating a document logs
+  its item id, not its name, at Information, and a plan that stops mid-way logs its error code
+  at Warning, with the message, which can quote document text, at Debug.
+- **`apiClientSecret` is optional in the Azure template**, since `keyVaultSecretUri` or
+  `credentialType` `ManagedIdentity` can take its place.
+
 ## 1.3.3 — Unreleased
 
 ### Fixed

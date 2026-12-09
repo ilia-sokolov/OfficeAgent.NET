@@ -16,9 +16,9 @@ using OfficeAgent.Word;
 
 var check = args.Length > 0 && args[0] == "--check";
 var paths = check ? args.Skip(1).ToArray() : args;
-if (paths.Length is < 1 or > 2)
+if (paths.Length is < 1 or > 3)
 {
-    Console.Error.WriteLine("Usage: OfficeAgent.ApiDocs [--check] <csharp-api.md> [<wire-contract.md>]");
+    Console.Error.WriteLine("Usage: OfficeAgent.ApiDocs [--check] <csharp-api.md> [<wire-contract.md> [<library-contract.json>]]");
     return 2;
 }
 
@@ -27,8 +27,10 @@ var outputs = new List<(string Path, Func<string> Render, string Label)>
 {
     (Path.GetFullPath(paths[0]), ApiSurface.Generate, "API reference")
 };
-if (paths.Length == 2)
+if (paths.Length >= 2)
     outputs.Add((Path.GetFullPath(paths[1]), WireContract.Generate, "wire contract"));
+if (paths.Length == 3)
+    outputs.Add((Path.GetFullPath(paths[2]), () => OfficeAgent.Bridge.BridgeContract.Text, "library contract"));
 
 var failed = false;
 foreach (var (output, render, label) in outputs)

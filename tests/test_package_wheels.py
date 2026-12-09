@@ -57,9 +57,11 @@ class WheelBuildTests(unittest.TestCase):
         fake_release(self.release, STANDALONE["runtimes"])
         return wheels.build(self.release, version, self.output)
 
-    def test_one_wheel_per_released_runtime_with_its_platform_tag(self) -> None:
+    def test_one_engine_wheel_per_released_runtime_and_one_launcher_wheel(self) -> None:
         built = sorted(path.name for path in self.build())
-        expected = sorted(f"officeagent_mcp-1.2.0-py3-none-{wheels.PLATFORM_TAGS[rid]}.whl" for rid in STANDALONE["runtimes"])
+        expected = sorted(
+            [f"officeagent_engine-1.2.0-py3-none-{wheels.PLATFORM_TAGS[rid]}.whl" for rid in STANDALONE["runtimes"]]
+            + ["officeagent_mcp-1.2.0-py3-none-any.whl"])
         self.assertEqual(expected, built)
         self.assertEqual(set(STANDALONE["runtimes"]), set(wheels.PLATFORM_TAGS))
 
@@ -67,7 +69,7 @@ class WheelBuildTests(unittest.TestCase):
         # The MCP Registry lists a PyPI package only when its description carries this line.
         import json
         name = json.loads((ROOT / "server.json").read_text(encoding="utf-8"))["name"]
-        wheel = self.build()[0]
+        wheel = next(path for path in self.build() if path.name.startswith("officeagent_mcp-"))
         with zipfile.ZipFile(wheel) as archive:
             metadata = next(n for n in archive.namelist() if n.endswith(".dist-info/METADATA"))
             self.assertIn(f"mcp-name: {name}", archive.read(metadata).decode("utf-8"))
@@ -75,15 +77,23 @@ class WheelBuildTests(unittest.TestCase):
     def test_a_wheel_carries_the_release_executable_byte_for_byte_and_executable(self) -> None:
         wheel = next(path for path in self.build() if "manylinux_2_27_x86_64" in path.name)
         with zipfile.ZipFile(wheel) as archive:
-            info = archive.getinfo("officeagent_mcp/bin/officeagent-mcp")
+            info = archive.getinfo("officeagent_engine/bin/officeagent-mcp")
             self.assertEqual(b"server for linux-x64", archive.read(info))
             self.assertEqual(0o755, (info.external_attr >> 16) & 0o777)
             windows = next(path for path in self.output.iterdir() if path.name.endswith("win_amd64.whl"))
         with zipfile.ZipFile(windows) as archive:
-            self.assertEqual(b"server for win-x64", archive.read("officeagent_mcp/bin/officeagent-mcp.exe"))
+            self.assertEqual(b"server for win-x64", archive.read("officeagent_engine/bin/officeagent-mcp.exe"))
+
+    def test_the_launcher_carries_no_executable(self) -> None:
+        launcher = next(path for path in self.build() if path.name.startswith("officeagent_mcp-"))
+        with zipfile.ZipFile(launcher) as archive:
+            self.assertFalse([name for name in archive.namelist() if "/bin/" in name])
 
     def test_the_record_lists_every_file_with_its_hash_and_size(self) -> None:
-        wheel = self.build()[0]
+        for wheel in self.build():
+            self.assert_record(wheel)
+
+    def assert_record(self, wheel: Path) -> None:
         with zipfile.ZipFile(wheel) as archive:
             names = archive.namelist()
             record_name = next(name for name in names if name.endswith(".dist-info/RECORD"))
@@ -98,22 +108,37 @@ class WheelBuildTests(unittest.TestCase):
                 self.assertEqual((expected, str(len(data))), (digest, size), name)
 
     def test_metadata_entry_point_and_launcher_version(self) -> None:
-        wheel = next(path for path in self.build("1.3.0-rc.2") if "win_amd64" in path.name)
-        self.assertTrue(wheel.name.startswith("officeagent_mcp-1.3.0rc2-"))
+        wheel = next(path for path in self.build("1.3.0-rc.2") if path.name.startswith("officeagent_mcp-"))
+        self.assertEqual("officeagent_mcp-1.3.0rc2-py3-none-any.whl", wheel.name)
         with zipfile.ZipFile(wheel) as archive:
             metadata = archive.read("officeagent_mcp-1.3.0rc2.dist-info/METADATA").decode()
             self.assertIn("Name: officeagent-mcp\n", metadata)
             self.assertIn("Version: 1.3.0rc2\n", metadata)
+            self.assertIn("Requires-Dist: officeagent-engine==1.3.0rc2\n", metadata)
             self.assertIn("License-Expression: MIT\n", metadata)
             self.assertIn("/blob/v1.3.0-rc.2/CHANGELOG.md", metadata)
             self.assertIn("uvx", metadata)
             wheel_file = archive.read("officeagent_mcp-1.3.0rc2.dist-info/WHEEL").decode()
-            self.assertIn("Root-Is-Purelib: false\n", wheel_file)
-            self.assertIn("Tag: py3-none-win_amd64\n", wheel_file)
+            self.assertIn("Root-Is-Purelib: true\n", wheel_file)
+            self.assertIn("Tag: py3-none-any\n", wheel_file)
             self.assertEqual("[console_scripts]\nofficeagent-mcp = officeagent_mcp.__main__:main\n",
                              archive.read("officeagent_mcp-1.3.0rc2.dist-info/entry_points.txt").decode())
             self.assertEqual(LICENSE, archive.read("officeagent_mcp-1.3.0rc2.dist-info/licenses/LICENSE"))
             self.assertIn('__version__ = "1.3.0rc2"', archive.read("officeagent_mcp/__init__.py").decode())
+
+    def test_engine_metadata_and_version(self) -> None:
+        wheel = next(path for path in self.build("1.3.0-rc.2") if "win_amd64" in path.name)
+        self.assertEqual("officeagent_engine-1.3.0rc2-py3-none-win_amd64.whl", wheel.name)
+        with zipfile.ZipFile(wheel) as archive:
+            metadata = archive.read("officeagent_engine-1.3.0rc2.dist-info/METADATA").decode()
+            self.assertIn("Name: officeagent-engine\n", metadata)
+            self.assertIn("Version: 1.3.0rc2\n", metadata)
+            self.assertNotIn("Requires-Dist:", metadata)
+            self.assertNotIn("officeagent_engine-1.3.0rc2.dist-info/entry_points.txt", archive.namelist())
+            wheel_file = archive.read("officeagent_engine-1.3.0rc2.dist-info/WHEEL").decode()
+            self.assertIn("Root-Is-Purelib: false\n", wheel_file)
+            self.assertIn("Tag: py3-none-win_amd64\n", wheel_file)
+            self.assertIn('__version__ = "1.3.0rc2"', archive.read("officeagent_engine/__init__.py").decode())
 
     def test_builds_are_reproducible(self) -> None:
         first = {path.name: path.read_bytes() for path in self.build()}
@@ -150,12 +175,13 @@ class LauncherTests(unittest.TestCase):
         try:
             import officeagent_mcp
             path = officeagent_mcp.executable()
-            self.assertEqual(ROOT / "packaging" / "pypi" / "officeagent_mcp" / "bin", path.parent)
+            self.assertEqual(ROOT / "packaging" / "pypi" / "officeagent_engine" / "bin", path.parent)
             self.assertEqual("officeagent-mcp.exe" if sys.platform == "win32" else "officeagent-mcp", path.name)
             self.assertEqual("__VERSION__", officeagent_mcp.__version__)
         finally:
             sys.path.remove(str(ROOT / "packaging" / "pypi"))
             sys.modules.pop("officeagent_mcp", None)
+            sys.modules.pop("officeagent_engine", None)
 
 
 if __name__ == "__main__":

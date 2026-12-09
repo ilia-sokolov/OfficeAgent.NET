@@ -357,6 +357,62 @@ public sealed partial class OfficeAgentClient
         return await CreateCoreAsync(provider, creator, name, converted.Bytes, plan, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Saves a document the caller holds the bytes of, such as a file attached to a chat, as a
+    /// new document inside a configured connection, optionally applying <paramref name="plan"/>
+    /// first, and returns the stored document.
+    /// </summary>
+    /// <remarks>
+    /// The content gets the checks a template gets: it is held to the ingestion limits, an
+    /// encrypted or macro-enabled file is refused, and a Word, PowerPoint or Excel template is
+    /// saved as an ordinary document. <paramref name="name"/>'s extension must be the document
+    /// extension of the content's format, or the call fails with
+    /// <see cref="ProviderErrorCode.InvalidArgument"/> before anything is written. The provider
+    /// decides where the document goes, as for
+    /// <see cref="CreateAsync(string, string, DocumentPlan?, CancellationToken)"/>; a name in
+    /// use fails with <see cref="ProviderErrorCode.AlreadyExists"/>.
+    /// </remarks>
+    /// <exception cref="DocumentProviderException">
+    /// The connection cannot create documents, the name does not match the content's format,
+    /// or the provider refused the write.
+    /// </exception>
+    /// <exception cref="MacroEnabledDocumentException">The content is macro-enabled.</exception>
+    public async Task<ProviderApplyResult> CreateFromContentAsync(
+        string connectionId,
+        string name,
+        Stream content,
+        DocumentPlan? plan = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (content is null) throw new ArgumentNullException(nameof(content));
+        if (plan is not null && DocumentPlanCompatibility.InvalidReport(plan) is { } incompatible)
+            return new ProviderApplyResult { Report = incompatible, Committed = false };
+
+        var (provider, creator) = CreatingProvider(connectionId);
+        try
+        {
+            ValidateDocumentName(name);
+        }
+        catch (ArgumentException ex)
+        {
+            throw new DocumentProviderException(
+                ProviderErrorCode.InvalidArgument, ex.Message, provider.Provider, provider.ConnectionId, itemId: null);
+        }
+
+        var bytes = await OpenXmlPackageService.ReadBoundedAsync(
+            content, IngestionLimits.MaximumCompressedBytes, cancellationToken).ConfigureAwait(false);
+        var converted = TemplatePackages.AsDocument(bytes, IngestionLimits);
+        var extension = Path.GetExtension(name);
+        if (!string.Equals(extension, converted.DocumentExtension, StringComparison.OrdinalIgnoreCase))
+            throw new DocumentProviderException(
+                ProviderErrorCode.InvalidArgument,
+                $"The content is a {converted.Format} file, so its name must end in " +
+                $"'{converted.DocumentExtension}', not '{extension}'. Nothing was written.",
+                provider.Provider, provider.ConnectionId, itemId: null);
+
+        return await CreateCoreAsync(provider, creator, name, converted.Bytes, plan, cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>The provider behind a connection, which must be able to create documents.</summary>
     private (IDocumentProvider Provider, IDocumentCreatingProvider Creator) CreatingProvider(string connectionId)
     {
@@ -418,9 +474,11 @@ public sealed partial class OfficeAgentClient
 
             if (!applied.Committed)
             {
+                // Document names stay out of logs above Debug: they often say what a document is about.
                 _logger.LogInformation(
-                    "Provider create rejected for {Provider}:{ConnectionId} '{Name}' - initial plan invalid",
-                    provider.Provider, provider.ConnectionId, name);
+                    "Provider create rejected for {Provider}:{ConnectionId} - initial plan invalid",
+                    provider.Provider, provider.ConnectionId);
+                _logger.LogDebug("Rejected create was named '{Name}'", name);
                 return new ProviderApplyResult
                 {
                     Report = applied.Report,
@@ -445,9 +503,10 @@ public sealed partial class OfficeAgentClient
             token => creator.CreateAsync(name, output, token), cancellationToken).ConfigureAwait(false);
 
         _logger.LogInformation(
-            "Provider create {Provider}:{ConnectionId} '{Name}' → {ItemId} ({Bytes} B, {Operations} initial op(s)) in {Elapsed} ms",
-            provider.Provider, provider.ConnectionId, name, created.ItemId, bytes.Length,
+            "Provider create {Provider}:{ConnectionId} → {ItemId} ({Bytes} B, {Operations} initial op(s)) in {Elapsed} ms",
+            provider.Provider, provider.ConnectionId, created.ItemId, bytes.Length,
             plan?.Operations.Count ?? 0, sw.ElapsedMilliseconds);
+        _logger.LogDebug("Created {ItemId} as '{Name}'", created.ItemId, name);
 
         return new ProviderApplyResult
         {
@@ -710,6 +769,33 @@ public sealed partial class OfficeAgentClient
             plan,
             WithCalculation(Attributed(dryRun: false, saveOpts.Actor), provider),
             cancellationToken).ConfigureAwait(false);
+
+        // The bytes just edited are the bytes that would be saved, so this check and the save
+        // see the same document.
+        if (!string.IsNullOrWhiteSpace(saveOpts.ExpectedInputSha256) && result.Receipt is { } read &&
+            !string.Equals(read.InputSha256, saveOpts.ExpectedInputSha256!.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            _logger.LogInformation(
+                "Provider commit refused for {Provider}:{ConnectionId}/{ItemId} - the document changed since it was previewed",
+                provider.Provider, provider.ConnectionId, reference.ItemId);
+            return new ProviderApplyResult
+            {
+                Report = ChangeReport.Invalid(new ValidationError(
+                    ValidationErrorCodes.StaleSnapshot,
+                    "The document changed after it was previewed, so the previewed change was not saved. Preview it again.")),
+                Committed = false,
+                Receipt = new ApplyReceipt
+                {
+                    ReceiptVersion = read.ReceiptVersion,
+                    PlanSha256 = read.PlanSha256,
+                    InputSha256 = read.InputSha256,
+                    TimestampUtc = read.TimestampUtc,
+                    Outcome = ApplyOutcome.Rejected,
+                    Revision = read.Revision,
+                    Actor = read.Actor
+                }
+            };
+        }
 
         if (!result.Committed)
         {

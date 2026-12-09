@@ -11,6 +11,7 @@
     <ProjectReference Include="..\..\src\OfficeAgent.Abstractions\OfficeAgent.Abstractions.csproj" />
     <ProjectReference Include="..\..\src\OfficeAgent.AgentFramework\OfficeAgent.AgentFramework.csproj" />
     <ProjectReference Include="..\..\src\OfficeAgent.Box\OfficeAgent.Box.csproj" />
+    <ProjectReference Include="..\..\src\OfficeAgent.Bridge\OfficeAgent.Bridge.csproj" />
     <ProjectReference Include="..\..\src\OfficeAgent.AmazonS3\OfficeAgent.AmazonS3.csproj" />
     <ProjectReference Include="..\..\src\OfficeAgent.AzureBlob\OfficeAgent.AzureBlob.csproj" />
     <ProjectReference Include="..\..\src\OfficeAgent.Core\OfficeAgent.Core.csproj" />

@@ -78,6 +78,12 @@ public sealed class DocumentListEntry
     public DateTimeOffset? LastModified { get; init; }
 
     /// <summary>
+    /// Gets a link that opens the document in a browser, when the provider has one (SharePoint and
+    /// OneDrive). It carries no credential.
+    /// </summary>
+    public string? WebUrl { get; init; }
+
+    /// <summary>
     /// Gets whether the document is a template: a <c>.dotx</c>, <c>.potx</c> or <c>.xltx</c>
     /// file, or any document listed from a templates folder.
     /// </summary>

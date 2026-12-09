@@ -87,7 +87,7 @@ dotnet restore OfficeAgent.NET.sln --force-evaluate
 
 ## What we don't want without discussion
 
-- Breaking changes to the public .NET API, the JSON wire shapes, configuration keys or documented defaults. From 1.0 these wait for the next major version; see [compatibility](docs/compatibility.md). CI fails a pull request whose change shows up in `docs/csharp-api.md` or `docs/wire-contract.md` until the baseline is regenerated, and a regenerated baseline needs a recorded decision.
+- Breaking changes to the public .NET API, the JSON wire shapes, configuration keys or documented defaults. From 1.0 these wait for the next major version; see [compatibility](docs/compatibility.md). CI fails a pull request whose change shows up in `docs/csharp-api.md`, `docs/wire-contract.md` or `docs/library-contract.json` until the baseline is regenerated, and a regenerated baseline needs a recorded decision.
 - New direct dependencies in `OfficeAgent.Abstractions` or `OfficeAgent.Core`. Both are kept small on purpose.
 - Removing or renaming public API. Mark it `[Obsolete]` with its replacement named instead, and note it in the changelog; it is removed only in the next major version, as [the deprecation policy](docs/compatibility.md#deprecation) states.
 

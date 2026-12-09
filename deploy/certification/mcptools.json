@@ -1,0 +1,314 @@
+{
+  "tools": [
+    {
+      "name": "build_deck",
+      "description": "Make a new PowerPoint presentation, one slide per entry in slides. Give templateSource (and templateConnectionId) to start from the company's template; empty starts from a plain deck. name is the file name, ending .pptx. Returns summary and link.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "connectionId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slides": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "description": "The slide's title.",
+                  "type": "string"
+                },
+                "bullets": {
+                  "description": "The bullet points, one per line. Empty for a title-only slide.",
+                  "type": "string"
+                },
+                "notes": {
+                  "description": "Speaker notes. Empty for none.",
+                  "type": "string"
+                },
+                "layout": {
+                  "description": "A layout: title, titleAndContent, sectionHeader, titleOnly, or a layout the template names. Empty to choose from the content.",
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "templateSource": {
+            "type": "string",
+            "default": ""
+          },
+          "templateConnectionId": {
+            "type": "string",
+            "default": ""
+          }
+        },
+        "required": [
+          "connectionId",
+          "name",
+          "slides"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "fill_template",
+      "description": "Make a new document from a template and fill its fields. templateConnectionId and templateSource name the template (from find_templates); connectionId is where the new document goes; name is its file name, with the template's extension (.docx, .pptx or .xlsx). Fields you leave out stay as the template has them and are listed in notFilled. Returns summary, link, filled, notFilled and unknownFields.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "connectionId": {
+            "type": "string"
+          },
+          "templateSource": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "description": "The field's name, as read_document lists it under fields.",
+                  "type": "string"
+                },
+                "value": {
+                  "description": "The value to write.",
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "templateConnectionId": {
+            "type": "string",
+            "default": ""
+          }
+        },
+        "required": [
+          "connectionId",
+          "templateSource",
+          "name",
+          "values"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "find_templates",
+      "description": "Find the company's templates. format is word, powerpoint, excel, or empty for all; nameContains keeps names containing it. Returns templates with connectionId, source and name; pass them to fill_template or build_deck.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "format": {
+            "type": "string",
+            "default": ""
+          },
+          "nameContains": {
+            "type": "string",
+            "default": ""
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_connections",
+      "description": "List the connections you can address documents under. Returns [{connectionId, provider, canCreateDocuments, allowedExtensions, defaultChangeMode, defaultChangeGranularity, calculatesFormulas, listable, templatesFolder, templateLocation, readOnly}] where provider names the storage, such as \"filesystem\" or \"sharepoint\"; listable says list_documents works on it, templateLocation (organization, workgroup, personal, connection, or null) says it holds templates, and readOnly true means it is never written to. Use a connectionId as the connectionId for register_document, the document tools, and create_document (connections where canCreateDocuments is true); never ask the user for it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "list_documents",
+      "description": "List files in a connection to find the one the user means. folder is a folder in the connection, empty for its top; nameContains keeps names containing it. Returns items with source, name, folder and link; pass source to the other tools.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "connectionId": {
+            "type": "string"
+          },
+          "folder": {
+            "type": "string",
+            "default": ""
+          },
+          "nameContains": {
+            "type": "string",
+            "default": ""
+          }
+        },
+        "required": [
+          "connectionId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "read_document",
+      "description": "Read a Word, PowerPoint or Excel file. source is a link to the file or a source from list_documents. Returns its text, the fields a template can fill, its sheets, and a link.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "connectionId": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "connectionId",
+          "source"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "review_document",
+      "description": "List the tracked changes and comments in a Word or PowerPoint file, with who made them. Changes nothing. Returns summary, link and the items.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "connectionId": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "connectionId",
+          "source"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "revise_document",
+      "description": "Change wording and add comments in a Word or PowerPoint file. Each change finds exact text, then replaces it, comments on it, or both. tracked=true (the default) shows each change as a tracked change a reviewer can accept or reject. saveAsCopy=true keeps the original and saves a new copy. Nothing is saved unless every change can be made. Returns summary, link and the changes.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "connectionId": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "find": {
+                  "description": "The exact text to find. It must occur once; add surrounding words if it occurs more often.",
+                  "type": "string"
+                },
+                "replaceWith": {
+                  "description": "The text to put in its place. Empty leaves the text as it is.",
+                  "type": "string"
+                },
+                "comment": {
+                  "description": "A comment to attach to the text. Empty for none.",
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "tracked": {
+            "type": "boolean",
+            "default": true
+          },
+          "saveAsCopy": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "connectionId",
+          "source",
+          "changes"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "save_attachment",
+      "description": "Save a file the user attached (Word, PowerPoint or Excel, up to 16 MB) into a connection so the other tools can open it. contentBase64 is the file's content, base64. Returns source, name and link; pass source to read_document or revise_document.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "connectionId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "contentBase64": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "connectionId",
+          "name",
+          "contentBase64"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_workbook",
+      "description": "Write values or formulas into cells of an Excel workbook. Each cell names its sheet, address and value; a value starting with = is a formula. saveAsCopy=true keeps the original. Nothing is saved unless every cell can be written. Returns summary, link and the changes.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "connectionId": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "cells": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sheet": {
+                  "description": "The sheet's name, such as Sheet1.",
+                  "type": "string"
+                },
+                "cell": {
+                  "description": "The cell address, such as B2.",
+                  "type": "string"
+                },
+                "value": {
+                  "description": "The value. One that starts with = is written as a formula, such as =SUM(B2:B8).",
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "saveAsCopy": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "connectionId",
+          "source",
+          "cells"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

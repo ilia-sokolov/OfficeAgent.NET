@@ -16,8 +16,8 @@ namespace OfficeAgent.Mcp;
 /// </para>
 /// <para>
 /// A writing tool is destructive when it can replace content that already exists.
-/// <c>apply_plan</c>, <c>edit_document</c>, <c>edit_documents</c> and <c>refresh_document</c> save over the
-/// document in place by default.
+/// <c>apply_plan</c>, <c>edit_document</c>, <c>edit_documents</c>, <c>refresh_document</c>,
+/// <c>revise_document</c> and <c>update_workbook</c> save over the document in place by default.
 /// The tools that create documents refuse to overwrite one, and <c>remove_document</c> removes
 /// a registration but never the file, so none of them is destructive.
 /// </para>
@@ -55,6 +55,7 @@ internal static class ToolAnnotations
         ["export_document_content"] = Reads("Export a session document"),
 
         ["apply_plan"] = Writes("Apply an edit plan", destructive: true),
+        ["apply_reviewed_plan"] = Writes("Apply a reviewed edit plan", destructive: true),
         ["edit_document"] = Writes("Edit a document", destructive: true),
         ["edit_documents"] = Writes("Edit several documents", destructive: true),
         ["refresh_document"] = Writes("Refresh a document from a workbook", destructive: true),
@@ -65,6 +66,16 @@ internal static class ToolAnnotations
         ["open_document"] = Writes("Open a document"),
         ["import_document_content"] = Writes("Import document content"),
         ["remove_document"] = Writes("Remove a document registration", idempotent: true),
+
+        // The Copilot profile. Reading registers the file, as open_document does, so it writes
+        // a registration; revising and updating save over the file unless asked for a copy.
+        ["read_document"] = Writes("Read a document"),
+        ["review_document"] = Writes("List tracked changes and comments"),
+        ["revise_document"] = Writes("Revise a document", destructive: true),
+        ["update_workbook"] = Writes("Update cells in a workbook", destructive: true),
+        ["fill_template"] = Writes("Fill a template"),
+        ["build_deck"] = Writes("Build a presentation"),
+        ["save_attachment"] = Writes("Save an attachment"),
     };
 
     /// <summary>

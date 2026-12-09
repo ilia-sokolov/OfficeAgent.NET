@@ -28,7 +28,9 @@ internal static class StorageWrite
         or ProviderErrorCode.InvalidArgument
         or ProviderErrorCode.ConfigurationError
         or ProviderErrorCode.AlreadyExists
-        or ProviderErrorCode.WriteRejected;
+        or ProviderErrorCode.WriteRejected
+        or ProviderErrorCode.SignInRequired
+        or ProviderErrorCode.ConsentRequired;
 
     /// <summary>The stable code a provider failure is reported with, on every surface.</summary>
     internal static string WireCode(ProviderErrorCode code) => code switch
@@ -45,6 +47,8 @@ internal static class StorageWrite
         ProviderErrorCode.WriteRejected => ToolErrorCodes.WriteRejected,
         ProviderErrorCode.OutcomeUnknown => ToolErrorCodes.OutcomeUnknown,
         ProviderErrorCode.RegistrationFailed => ToolErrorCodes.RegistrationFailed,
+        ProviderErrorCode.SignInRequired => ToolErrorCodes.SignInRequired,
+        ProviderErrorCode.ConsentRequired => ToolErrorCodes.ConsentRequired,
         _ => ToolErrorCodes.ProviderError
     };
 

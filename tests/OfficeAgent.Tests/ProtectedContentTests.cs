@@ -399,7 +399,7 @@ public class ProtectedContentTests
         return PresentationDocument.Open(stream, true);
     }
 
-    private static byte[] WithProperties(byte[] bytes, string enabled) => Edit(bytes, package =>
+    internal static byte[] WithProperties(byte[] bytes, string enabled) => Edit(bytes, package =>
     {
         var part = package switch
         {

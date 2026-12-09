@@ -55,6 +55,12 @@ public static class OfficeAgentMcpServer
         var hasConnections = HasConnections(options);
         var registrationEnabled = RegistrationEnabled(options);
 
+        if (ParseToolProfile(options.ToolProfile) == OfficeAgentToolProfile.Copilot)
+            return OfficeAgentTools.CopilotPromptGuidance
+                + (includeConnectionInventory
+                    ? CopilotInventory(options, registrationEnabled, creationEnabled)
+                    : string.Empty);
+
         return OfficeAgentTools.SystemPromptGuidance
             + (options.RequirePlanSnapshot ? OfficeAgentTools.SnapshotRequiredPromptGuidance : string.Empty)
             + (registrationEnabled ? RegistrationGuidance(options) : string.Empty)
@@ -117,6 +123,38 @@ public static class OfficeAgentMcpServer
     }
 
     /// <summary>
+    /// The connection list for the Copilot profile, named in its own tools' terms: what a
+    /// source is, and whether new documents can be made there.
+    /// </summary>
+    private static string CopilotInventory(
+        OfficeAgentMcpOptions options,
+        bool registrationEnabled,
+        bool creationEnabled)
+    {
+        var session = HasEphemeral(options)
+            ? new[]
+            {
+                $"- \"{EphemeralId(options)}\": files made or saved here last for this conversation only."
+            }
+            : Array.Empty<string>();
+
+        var lines = session
+            .Concat(StorageConnections.Describe(options).Select(c =>
+                $"- \"{c.ConnectionId}\" ({c.Kind.Provider}):"
+                + (registrationEnabled ? $" a source is {c.Kind.Source}." : string.Empty)
+                + (creationEnabled && c.HasCreationTarget && AllowsCreatableExtension(c.AllowedExtensions)
+                    ? " New documents can be made here."
+                    : creationEnabled ? " New documents cannot be made here." : string.Empty)
+                + (c.ReadOnly == true ? " Read-only." : string.Empty)))
+            .ToList();
+
+        return lines.Count == 0
+            ? string.Empty
+            : "\n\nConnections (use these connectionId values; never ask the user for them):\n"
+                + string.Join("\n", lines);
+    }
+
+    /// <summary>
     /// Registers the OfficeAgent engine, the configured document providers, and the
     /// tool projection with the host's service collection.
     /// </summary>
@@ -153,7 +191,25 @@ public static class OfficeAgentMcpServer
             ParseChangeMode(connection.DefaultChangeMode, connection.ConnectionId);
             ParseChangeGranularity(connection.DefaultChangeGranularity, connection.ConnectionId);
             ParseTemplateLocation(connection.TemplateLocation, connection.ConnectionId);
-            ValidateSharePointTemplatesFolder(connection, index);
+            ValidateSharePointFolder(connection, connection.TemplatesFolder, "TemplatesFolder", index);
+            ValidateSharePointFolder(connection, connection.OutputFolder, "OutputFolder", index);
+            if (!string.IsNullOrWhiteSpace(connection.ClientSecret) && !string.IsNullOrWhiteSpace(connection.ManagedIdentityClientId))
+                throw new InvalidOperationException(
+                    $"SharePoint connection '{connection.ConnectionId}' sets both ClientSecret and ManagedIdentityClientId. Set one: " +
+                    $"remove OfficeAgent__SharePointConnections__{index}__ClientSecret to use the managed identity.");
+            if (!string.IsNullOrWhiteSpace(connection.RegistrationIndexPath) && !string.IsNullOrWhiteSpace(connection.RegistrationStoreUri))
+                throw new InvalidOperationException(
+                    $"SharePoint connection '{connection.ConnectionId}' sets both RegistrationIndexPath and RegistrationStoreUri. Set one: " +
+                    $"remove OfficeAgent__SharePointConnections__{index}__RegistrationIndexPath to share registrations between replicas.");
+            if (!string.IsNullOrWhiteSpace(connection.RegistrationStoreUri) &&
+                !(Uri.TryCreate(connection.RegistrationStoreUri.Trim(), UriKind.Absolute, out var storeUri) && storeUri.Scheme == Uri.UriSchemeHttps))
+                throw new InvalidOperationException(
+                    $"SharePoint connection '{connection.ConnectionId}' has OfficeAgent__SharePointConnections__{index}__RegistrationStoreUri " +
+                    $"'{connection.RegistrationStoreUri}'. Expected an https:// Azure Blob Storage container URL.");
+            if (connection.ReadOnly && !string.IsNullOrWhiteSpace(connection.OutputFolder))
+                throw new InvalidOperationException(
+                    $"SharePoint connection '{connection.ConnectionId}' is ReadOnly but names an output folder. A read-only " +
+                    $"connection saves nothing: remove OfficeAgent__SharePointConnections__{index}__OutputFolder, or turn ReadOnly off.");
             if (connection.ReadOnly &&
                 (!string.IsNullOrWhiteSpace(connection.CreationDriveId) || !string.IsNullOrWhiteSpace(connection.CreationFolderItemId)))
                 throw new InvalidOperationException(
@@ -161,7 +217,22 @@ public static class OfficeAgentMcpServer
                     $"connection creates nothing: remove OfficeAgent__SharePointConnections__{index}__CreationDriveId and " +
                     "CreationFolderItemId, or turn ReadOnly off.");
         }
+        ParseToolProfile(options.ToolProfile);
         StorageConnections.Validate(options);
+        if (options.AccessRules is { Count: > 0 } && !options.TrustEasyAuthPrincipal)
+            throw new InvalidOperationException(
+                "OfficeAgent:AccessRules is set, but OfficeAgent:TrustEasyAuthPrincipal is off, so the server has no signed-in " +
+                "user to check the rules against. Run behind Easy Auth that refuses unauthenticated requests and turn " +
+                "TrustEasyAuthPrincipal on, or remove the rules.");
+        if (options.AccessRules is { Count: > 0 } accessRules) _ = new GroupAccessPolicy(accessRules);
+        if (!string.IsNullOrWhiteSpace(options.Receipts?.StoreUri) &&
+            !(Uri.TryCreate(options.Receipts!.StoreUri.Trim(), UriKind.Absolute, out var receiptUri) && receiptUri.Scheme == Uri.UriSchemeHttps))
+            throw new InvalidOperationException(
+                $"OfficeAgent:Receipts:StoreUri is '{options.Receipts.StoreUri}'. Expected an https:// Azure Blob Storage container URL.");
+        if (options.StatelessHttp && HasEphemeral(options))
+            throw new InvalidOperationException(
+                "StatelessHttp is on, but a session connection is configured. A session connection keeps documents for " +
+                "one MCP session, and a stateless server has none: remove EphemeralConnectionId or turn StatelessHttp off.");
 
         if (HasEphemeral(options))
         {
@@ -209,7 +280,8 @@ public static class OfficeAgentMcpServer
             sp.GetRequiredService<IConnectionAccessPolicy>(),
             sp.GetRequiredService<ITrustedPrincipalAccessor>())
         {
-            RequirePlanSnapshot = options.RequirePlanSnapshot
+            RequirePlanSnapshot = options.RequirePlanSnapshot,
+            RequireSensitivityLabel = options.RequireSensitivityLabel
         });
         return services;
     }
@@ -236,10 +308,15 @@ public static class OfficeAgentMcpServer
                 StrictToolSchemas = options.StrictToolSchemas,
                 // Names only the kinds of storage this server has, so an agent is never told
                 // to pass a source no connection accepts.
-                SourceDescription = HasStorage(options) ? StorageConnections.SourceDescription(options) : null
+                SourceDescription = HasStorage(options) ? StorageConnections.SourceDescription(options) : null,
+                Profile = ParseToolProfile(options.ToolProfile)
             })
-            .Select(function => McpServerTool.Create(function, ToolAnnotations.For(function.Name)))
+            .Select(function => McpServerTool.Create(function, WithReviewLink(function.Name, ToolAnnotations.For(function.Name), options)))
             .ToList();
+
+        // The review view previews with preview_plan and applies with apply_reviewed_plan.
+        if (options.ReviewApp && toolList.Any(tool => tool.ProtocolTool.Name == ReviewApp.PreviewTool))
+            toolList.Add(ReviewApp.ApplyReviewedTool(tools, options.StrictToolSchemas));
 
         // A tool is the reliable discovery channel for either staging capability; unlike
         // server instructions, clients consistently surface it.
@@ -247,6 +324,26 @@ public static class OfficeAgentMcpServer
             toolList.Add(ConnectionsTool(tools, options, creationEnabled));
 
         return toolList;
+    }
+
+    /// <summary>Links <c>preview_plan</c> to the review view when the view is on.</summary>
+    private static McpServerToolCreateOptions WithReviewLink(string name, McpServerToolCreateOptions created, OfficeAgentMcpOptions options)
+    {
+        if (options.ReviewApp && name == ReviewApp.PreviewTool) created.Meta = ReviewApp.PreviewMeta();
+        return created;
+    }
+
+    /// <summary>
+    /// The resources the server publishes: the review view, when it is on and
+    /// <c>preview_plan</c> is published.
+    /// </summary>
+    public static IList<McpServerResource> CreateResources(OfficeAgentMcpOptions options)
+    {
+        if (options is null) throw new ArgumentNullException(nameof(options));
+        var previews = options.ReviewApp &&
+            ParseToolProfile(options.ToolProfile) == OfficeAgentToolProfile.Full &&
+            HasConnections(options);
+        return previews ? new List<McpServerResource> { ReviewApp.Resource() } : new List<McpServerResource>();
     }
 
     /// <summary>
@@ -635,9 +732,7 @@ public static class OfficeAgentMcpServer
         var http = services.GetRequiredService<HttpClient>();
         var tokens = CreateTokenProvider(connection, http);
 
-        ISharePointRegistrationStore store = string.IsNullOrWhiteSpace(connection.RegistrationIndexPath)
-            ? new InMemoryRegistrationStore()
-            : new JsonFileRegistrationStore(connection.RegistrationIndexPath);
+        var store = CreateRegistrationStore(connection);
 
         return new SharePointDocumentProvider(new SharePointDocumentProviderOptions
         {
@@ -653,8 +748,21 @@ public static class OfficeAgentMcpServer
             RejectFormulaErrors = connection.RejectFormulaErrors,
             TemplatesFolder = string.IsNullOrWhiteSpace(connection.TemplatesFolder) ? null : connection.TemplatesFolder.Trim(),
             TemplateLocation = ParseTemplateLocation(connection.TemplateLocation, connection.ConnectionId),
+            OutputFolder = string.IsNullOrWhiteSpace(connection.OutputFolder) ? null : connection.OutputFolder.Trim(),
             ReadOnly = connection.ReadOnly
         }, http, tokens, store);
+    }
+
+    /// <summary>Reads <c>ToolProfile</c>: <c>Full</c> (or empty) or <c>Copilot</c>, ignoring case.</summary>
+    internal static OfficeAgentToolProfile ParseToolProfile(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return OfficeAgentToolProfile.Full;
+        var trimmed = value!.Trim();
+        if (!char.IsDigit(trimmed[0]) && trimmed[0] != '-' &&
+            Enum.TryParse<OfficeAgentToolProfile>(trimmed, ignoreCase: true, out var profile) &&
+            Enum.IsDefined(typeof(OfficeAgentToolProfile), profile))
+            return profile;
+        throw new InvalidOperationException($"OfficeAgent:ToolProfile is '{value}'. Expected Full or Copilot.");
     }
 
     /// <summary>
@@ -690,11 +798,11 @@ public static class OfficeAgentMcpServer
                 $"Set OfficeAgent__FileSystemConnections__{index}__TemplatesFolder to a relative folder such as Templates.");
     }
 
-    /// <summary>A SharePoint templates folder is named the way a folder is registered: by URL or by id pair.</summary>
-    private static void ValidateSharePointTemplatesFolder(SharePointConnectionOptions connection, int index)
+    /// <summary>A SharePoint templates or output folder is named the way a folder is registered: by URL or by id pair.</summary>
+    private static void ValidateSharePointFolder(SharePointConnectionOptions connection, string value, string setting, int index)
     {
-        if (string.IsNullOrWhiteSpace(connection.TemplatesFolder)) return;
-        var folder = connection.TemplatesFolder.Trim();
+        if (string.IsNullOrWhiteSpace(value)) return;
+        var folder = value.Trim();
         var isUrl = Uri.TryCreate(folder, UriKind.Absolute, out var uri) &&
                     (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp);
         var trimmed = folder.Trim('/');
@@ -704,8 +812,8 @@ public static class OfficeAgentMcpServer
                      (slash > 0 && slash == trimmed.LastIndexOf('/') && slash < trimmed.Length - 1);
         if (!isUrl && !isPair)
             throw new InvalidOperationException(
-                $"SharePoint connection '{connection.ConnectionId}' has a TemplatesFolder that is neither a folder URL nor a " +
-                $"'driveId/itemId' pair. Set OfficeAgent__SharePointConnections__{index}__TemplatesFolder to one of them.");
+                $"SharePoint connection '{connection.ConnectionId}' has a {setting} that is neither a folder URL nor a " +
+                $"'driveId/itemId' pair. Set OfficeAgent__SharePointConnections__{index}__{setting} to one of them.");
     }
 
     /// <summary>
@@ -742,9 +850,63 @@ public static class OfficeAgentMcpServer
             $"Connection '{connectionId}' has DefaultChangeGranularity '{value}'. Expected Span or Minimal.");
     }
 
+    private static ISharePointRegistrationStore CreateRegistrationStore(SharePointConnectionOptions connection)
+    {
+        var file = connection.RegistrationIndexPath?.Trim();
+        var container = connection.RegistrationStoreUri?.Trim();
+        if (!string.IsNullOrEmpty(file) && !string.IsNullOrEmpty(container))
+            throw new InvalidOperationException(
+                $"SharePoint connection '{connection.ConnectionId}' sets both RegistrationIndexPath and RegistrationStoreUri. Set one.");
+        if (!string.IsNullOrEmpty(container))
+        {
+            if (!Uri.TryCreate(container, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
+                throw new InvalidOperationException(
+                    $"SharePoint connection '{connection.ConnectionId}' has RegistrationStoreUri '{container}'. " +
+                    "Expected an https:// Azure Blob Storage container URL.");
+            return new BlobRegistrationStore(
+                new Azure.Storage.Blobs.BlobContainerClient(uri, AzureCredentialFor(connection.ManagedIdentityClientId)),
+                connection.ConnectionId);
+        }
+        return string.IsNullOrEmpty(file) ? new InMemoryRegistrationStore() : new JsonFileRegistrationStore(file);
+    }
+
+    /// <summary>
+    /// The credential for Azure Storage: the named user-assigned managed identity, the
+    /// system-assigned one for <c>system</c>, or <c>DefaultAzureCredential</c> when empty.
+    /// </summary>
+    private static Azure.Core.TokenCredential AzureCredentialFor(string? managedIdentityClientId)
+    {
+        var identity = managedIdentityClientId?.Trim();
+        return string.IsNullOrEmpty(identity)
+            ? new Azure.Identity.DefaultAzureCredential()
+            : string.Equals(identity, "system", StringComparison.OrdinalIgnoreCase)
+                ? new Azure.Identity.ManagedIdentityCredential(Azure.Identity.ManagedIdentityId.SystemAssigned)
+                : new Azure.Identity.ManagedIdentityCredential(Azure.Identity.ManagedIdentityId.FromUserAssignedClientId(identity));
+    }
+
+    /// <summary>The receipt store the options name, or <see langword="null"/> when none is set.</summary>
+    internal static ReceiptSink? CreateReceiptSink(OfficeAgentMcpOptions options, Microsoft.Extensions.Logging.ILogger? logger = null)
+    {
+        var store = options.Receipts?.StoreUri?.Trim();
+        if (string.IsNullOrEmpty(store)) return null;
+        return new ReceiptSink(
+            new Azure.Storage.Blobs.BlobContainerClient(new Uri(store), AzureCredentialFor(options.Receipts!.ManagedIdentityClientId)),
+            logger);
+    }
+
+    /// <summary>
+    /// The access policy and the caller it checks, from <c>AccessRules</c>; both
+    /// <see langword="null"/> when no rule is set, which keeps every connection open.
+    /// </summary>
+    internal static (IConnectionAccessPolicy? Policy, ITrustedPrincipalAccessor? Principal) AccessFor(OfficeAgentMcpOptions options) =>
+        options.AccessRules is { Count: > 0 } rules
+            ? (new GroupAccessPolicy(rules), new EasyAuthPrincipalAccessor(new HttpContextAccessor()))
+            : (null, null);
+
     private static IAccessTokenProvider CreateTokenProvider(SharePointConnectionOptions connection, HttpClient http)
     {
         var authMode = connection.AuthMode?.Trim().ToLowerInvariant();
+        var assertion = ManagedIdentityAssertion.For(connection);
         return authMode switch
         {
             "onbehalfof" or "on-behalf-of" or "obo" => new OnBehalfOfAccessTokenProvider(new OnBehalfOfOptions
@@ -752,6 +914,7 @@ public static class OfficeAgentMcpServer
                 TenantId = connection.TenantId,
                 ClientId = connection.ClientId,
                 ClientSecret = connection.ClientSecret,
+                ClientAssertionProvider = assertion,
                 Scope = connection.OnBehalfOfScope,
                 Authority = connection.LoginAuthority
             }, http),
@@ -760,6 +923,7 @@ public static class OfficeAgentMcpServer
                 TenantId = connection.TenantId,
                 ClientId = connection.ClientId,
                 ClientSecret = connection.ClientSecret,
+                ClientAssertionProvider = assertion,
                 Scope = connection.AppOnlyScope,
                 Authority = connection.LoginAuthority
             }, http),

@@ -176,6 +176,41 @@ internal static class WireContract
             AppendSchema(builder, $"`{name}`", schema, annotations.TryGetValue(name, out var shared) ? shared : null);
         foreach (var (name, schema) in mcpOnly)
             AppendSchema(builder, $"`{name}` (MCP server only)", schema, annotations[name]);
+
+        CopilotTools(builder, tools);
+    }
+
+    /// <summary>
+    /// The Copilot profile's tools, as the MCP server publishes them with
+    /// <c>ToolProfile=Copilot</c> and <c>StrictToolSchemas=false</c>, the settings Copilot Studio needs.
+    /// </summary>
+    private static void CopilotTools(StringBuilder builder, OfficeAgentTools tools)
+    {
+        builder.AppendLine();
+        builder.AppendLine("### Copilot profile");
+        builder.AppendLine();
+        builder.AppendLine("With `ToolProfile=Copilot` the server publishes these tools instead, plus `list_connections`.");
+        builder.AppendLine("`list_documents` and `find_templates` share their names with the full profile's tools but take fewer");
+        builder.AppendLine("arguments. Shown with `StrictToolSchemas=false`, the setting Copilot Studio needs.");
+
+        var mcp = OfficeAgentMcpServer.CreateTools(tools, new OfficeAgentMcpOptions
+        {
+            AllowRegistration = true,
+            AllowCreation = true,
+            ToolProfile = "Copilot",
+            StrictToolSchemas = false,
+            FileSystemConnections = { new FileSystemConnectionOptions { ConnectionId = "workspace", RootPath = Path.GetTempPath() } }
+        });
+        foreach (var tool in mcp.Where(tool => tool.ProtocolTool.Name != "list_connections")
+                     .OrderBy(tool => tool.ProtocolTool.Name, StringComparer.Ordinal))
+        {
+            var hints = tool.ProtocolTool.Annotations
+                ?? throw new InvalidOperationException($"The MCP server publishes {tool.ProtocolTool.Name} without annotations.");
+            AppendSchema(builder, $"`{tool.ProtocolTool.Name}` (Copilot profile)",
+                Canonical(JsonNode.Parse(tool.ProtocolTool.InputSchema.GetRawText())),
+                $"title \"{hints.Title}\"; readOnly {Hint(hints.ReadOnlyHint)}, destructive {Hint(hints.DestructiveHint)}, " +
+                $"idempotent {Hint(hints.IdempotentHint)}, openWorld {Hint(hints.OpenWorldHint)}");
+        }
     }
 
     private static string Hint(bool? value) => value switch { true => "true", false => "false", null => "unset" };

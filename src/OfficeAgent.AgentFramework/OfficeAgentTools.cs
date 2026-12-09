@@ -107,6 +107,16 @@ public sealed class OfficeAgentToolsOptions
     /// here, such as an iManage document id or a Box file URL.
     /// </summary>
     public string? SourceDescription { get; init; }
+
+    /// <summary>
+    /// Gets which tools are returned. <see cref="OfficeAgentToolProfile.Full"/> (the default)
+    /// is every tool the options above enable. <see cref="OfficeAgentToolProfile.Copilot"/>
+    /// is a short list of job-shaped tools with flat arguments for Copilot Studio and Microsoft
+    /// 365 Copilot; <see cref="AllowRegistration"/> gates its tools that open a file and
+    /// <see cref="AllowCreation"/> those that make one, and the inline and session-content
+    /// options do not apply. Pair it with <see cref="OfficeAgentTools.CopilotPromptGuidance"/>.
+    /// </summary>
+    public OfficeAgentToolProfile Profile { get; init; } = OfficeAgentToolProfile.Full;
 }
 
 /// <summary>
@@ -121,7 +131,7 @@ public sealed class OfficeAgentToolsOptions
 /// via <see cref="OfficeAgentToolsOptions.AllowRegistration"/>; creation is a
 /// separate opt-in through <see cref="OfficeAgentToolsOptions.AllowCreation"/>.
 /// </summary>
-public sealed class OfficeAgentTools
+public sealed partial class OfficeAgentTools
 {
     private const string RegexTimeoutMessage =
         "The regular expression exceeded the search time limit. Use a simpler pattern or a literal search.";
@@ -226,6 +236,14 @@ public sealed class OfficeAgentTools
     /// </para>
     /// </remarks>
     public bool RequirePlanSnapshot { get; init; }
+
+    /// <summary>
+    /// Gets whether a document may be made from a template only when the template carries a
+    /// Microsoft Purview sensitivity label. A label is kept on every save, so a document made
+    /// from a labelled template is labelled too. A template without one is refused with
+    /// <c>sensitivity-label-required</c> before anything is written. Off by default.
+    /// </summary>
+    public bool RequireSensitivityLabel { get; init; }
 
     /// <summary>Tests a capability for connection discovery without disclosing a denial.</summary>
     public ValueTask<bool> CanAccessConnectionAsync(
@@ -472,6 +490,7 @@ public sealed class OfficeAgentTools
         if (options is null) throw new ArgumentNullException(nameof(options));
 
         var schema = options.StrictToolSchemas ? StrictSchemaOptions : RelaxedSchemaOptions;
+        if (options.Profile == OfficeAgentToolProfile.Copilot) return CopilotFunctions(schema, options);
         var functions = new List<AIFunction>();
         if (options.AllowConnectionAddressing) functions.AddRange(CoreFunctions(schema));
 
@@ -490,7 +509,7 @@ public sealed class OfficeAgentTools
                 "folder is a folder in the connection, \"\" for its root; nameContains keeps names containing it, ignoring case; " +
                 "extensions is a comma list such as '.docx,.dotx', \"\" for every extension the connection allows; recursive includes subfolders; " +
                 "templates=true lists the connection's templates folder instead. " +
-                "Returns {connectionId, items: [{source, name, folder, contentType, length, lastModified, isTemplate}], continuation}. " +
+                "Returns {connectionId, items: [{source, name, folder, contentType, length, lastModified, isTemplate, webUrl}], continuation}. " +
                 "Pass an item's source to open_document or edit_document, or as create_document's template source. " +
                 "When continuation is not empty, call again with it and the same arguments for the next page.")));
             functions.Add(AIFunctionFactory.Create(FindTemplates, Opts(schema,
@@ -858,6 +877,9 @@ public sealed class OfficeAgentTools
                 ? null
                 : JsonSerializer.Deserialize<TemplateBatchToken>(expectedTokenJson, PlanJson)
                     ?? throw new JsonException("Template batch token JSON was null.");
+            if (RequireSensitivityLabel &&
+                TemplateLabel(await _client.InspectAsync(connectionId, documentId, LabelInspection, cancellationToken).ConfigureAwait(false)) is null)
+                return SensitivityLabelRequired(connectionId);
             var result = await _client.PopulateTemplateBatchAsync(
                 connectionId, documentId, request, expectedToken, cancellationToken).ConfigureAwait(false);
             return JsonSerializer.Serialize(result, PlanJson);
@@ -1027,6 +1049,36 @@ public sealed class OfficeAgentTools
         string saveMode = "Replace",
         string newName = "",
         CancellationToken cancellationToken = default)
+        => ApplyPlanCore(connectionId, documentId, planJson, saveMode, newName, expectedInputSha256: null, cancellationToken);
+
+    /// <summary>
+    /// Applies a plan a person reviewed in a preview, only if the document is still exactly the
+    /// one previewed: <paramref name="inputSha256"/> is the <c>inputSha256</c> of that preview's
+    /// receipt. A document changed since then is refused with <c>stale-snapshot</c> and nothing is
+    /// written. Otherwise as <see cref="ApplyPlan"/>.
+    /// </summary>
+    public Task<string> ApplyReviewedPlan(
+        string connectionId,
+        string documentId,
+        string planJson,
+        string inputSha256,
+        string saveMode = "Replace",
+        string newName = "",
+        CancellationToken cancellationToken = default)
+        => string.IsNullOrWhiteSpace(inputSha256)
+            ? Task.FromResult(SerializeErrors(
+                new[] { (ToolErrorCodes.InvalidArgument, "inputSha256 is required: copy it from the preview's receipt.") },
+                connectionId, documentId))
+            : ApplyPlanCore(connectionId, documentId, planJson, saveMode, newName, inputSha256, cancellationToken);
+
+    private Task<string> ApplyPlanCore(
+        string connectionId,
+        string documentId,
+        string planJson,
+        string saveMode,
+        string newName,
+        string? expectedInputSha256,
+        CancellationToken cancellationToken)
         => SafeAsync("connectionId, documentId, newName, or a document the plan references", async () =>
         {
             var parsedSaveMode = ParseSaveMode(saveMode);
@@ -1043,7 +1095,8 @@ public sealed class OfficeAgentTools
             var options = new SaveDocumentOptions
             {
                 Mode = parsedSaveMode,
-                NewName = outputName
+                NewName = outputName,
+                ExpectedInputSha256 = expectedInputSha256
             };
             var result = await _client.CommitAsync(connectionId, documentId, plan, options, cancellationToken).ConfigureAwait(false);
             return SerializeReport(
@@ -1066,7 +1119,8 @@ public sealed class OfficeAgentTools
                 documentId = reference.ItemId,
                 name = reference.Name,
                 contentType = reference.ContentType,
-                version = reference.Version
+                version = reference.Version,
+                webUrl = reference.WebUrl
             }, Json);
         });
 
@@ -1116,12 +1170,16 @@ public sealed class OfficeAgentTools
                 var template = await _client.RegisterAsync(templateConnection, templateSource, cancellationToken).ConfigureAwait(false);
                 // A URL source has no extension of its own; the registered name does.
                 RefuseMismatchedTemplateName(name, template.Name ?? string.Empty);
-                result =await _client.CreateFromTemplateAsync(connectionId, name, template, plan, cancellationToken).ConfigureAwait(false);
+                var label = TemplateLabel(await _client.InspectAsync(template, LabelInspection, cancellationToken).ConfigureAwait(false));
+                if (RequireSensitivityLabel && label is null)
+                    return SensitivityLabelRequired(connectionId);
+                result = await _client.CreateFromTemplateAsync(connectionId, name, template, plan, cancellationToken).ConfigureAwait(false);
+                return WithLabel(SerializeReport(
+                    result.Report, result.Committed, result.Committed ? result.Document : null,
+                    receipt: result.Receipt), result.Committed ? label : null);
             }
-            else
-            {
-                result = await _client.CreateAsync(connectionId, name, plan, cancellationToken).ConfigureAwait(false);
-            }
+
+            result = await _client.CreateAsync(connectionId, name, plan, cancellationToken).ConfigureAwait(false);
             return SerializeReport(
                 result.Report, result.Committed, result.Committed ? result.Document : null,
                 receipt: result.Receipt);
@@ -1187,7 +1245,8 @@ public sealed class OfficeAgentTools
                 ["documentId"] = reference.ItemId,
                 ["name"] = reference.Name,
                 ["contentType"] = reference.ContentType,
-                ["version"] = reference.Version
+                ["version"] = reference.Version,
+                ["webUrl"] = reference.WebUrl
             };
             foreach (var field in InspectPayload(result, paragraphOffset, paragraphLimit))
                 payload[field.Key] = field.Value;
@@ -1702,7 +1761,8 @@ public sealed class OfficeAgentTools
                 documentId = reference.ItemId,
                 name = reference.Name,
                 contentType = reference.ContentType,
-                version = reference.Version
+                version = reference.Version,
+                webUrl = reference.WebUrl
             }, Json);
         });
 
@@ -1835,7 +1895,8 @@ public sealed class OfficeAgentTools
                     contentType = item.ContentType,
                     length = item.Length,
                     lastModified = item.LastModified,
-                    isTemplate = item.IsTemplate
+                    isTemplate = item.IsTemplate,
+                    webUrl = item.WebUrl
                 }),
                 continuation = page.ContinuationToken
             }, Json);
@@ -1926,7 +1987,8 @@ public sealed class OfficeAgentTools
                         name = t.Entry.Name,
                         folder = t.Entry.Folder,
                         format = TemplateFormat(t.Entry.Name),
-                        location = LocationName(t.Kind)
+                        location = LocationName(t.Kind),
+                        webUrl = t.Entry.WebUrl
                     }),
                 connectionsSearched = searched,
                 connectionsFailed = failed
@@ -2094,6 +2156,17 @@ public sealed class OfficeAgentTools
             await DemandAccessAsync(connectionId!, ConnectionCapability.Read, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// <c>apply_reviewed_plan</c>, which a review view calls when the person chooses Apply. Not
+    /// in <see cref="AsAIFunctions(OfficeAgentToolsOptions)"/>: an MCP host publishes it for its review view only.
+    /// </summary>
+    internal AIFunction ReviewedApplyFunction(bool strictToolSchemas) =>
+        AIFunctionFactory.Create(ApplyReviewedPlan, Opts(strictToolSchemas ? StrictSchemaOptions : RelaxedSchemaOptions,
+            "apply_reviewed_plan",
+            "Apply a plan the user reviewed in a preview, only if the document is unchanged since: inputSha256 is the " +
+            "preview receipt's inputSha256. A changed document is refused with stale-snapshot and nothing is written. " +
+            "Returns what apply_plan returns. Called by the review view when the user chooses Apply; use apply_plan otherwise."));
+
     private static AIFunctionFactoryOptions Opts(AIJsonSchemaCreateOptions schema, string name, string description) => new()
     {
         Name = name,
@@ -2208,6 +2281,44 @@ public sealed class OfficeAgentTools
     private static JsonNode? Member(JsonObject? node, string name) =>
         node?.FirstOrDefault(pair => string.Equals(pair.Key, name, StringComparison.OrdinalIgnoreCase)).Value;
 
+    /// <summary>The least a template is read for: labels are listed at every fidelity.</summary>
+    private static readonly InspectOptions LabelInspection = new() { Fidelity = Fidelity.Outline };
+
+    /// <summary>
+    /// The first active sensitivity label a template carries, as <c>{id, name}</c>, or
+    /// <see langword="null"/>. A document made from the template keeps it.
+    /// </summary>
+    internal static JsonObject? TemplateLabel(InspectResult inspected)
+    {
+        var node = inspected.Nodes.FirstOrDefault(n => n.Kind == "sensitivityLabel");
+        if (node is null) return null;
+        var hash = node.Path.IndexOf('#');
+        return new JsonObject
+        {
+            ["id"] = hash >= 0 ? node.Path.Substring(hash + 1) : node.Path,
+            ["name"] = node.Name
+        };
+    }
+
+    /// <summary>Adds <c>sensitivityLabel</c> to a creation result: the label the new document carries, or null.</summary>
+    private static string WithLabel(string resultJson, JsonObject? label)
+    {
+        if (JsonNode.Parse(resultJson) is not JsonObject result) return resultJson;
+        result["sensitivityLabel"] = label;
+        return result.ToJsonString(Json);
+    }
+
+    /// <summary>The refusal <see cref="RequireSensitivityLabel"/> produces. Nothing was written.</summary>
+    private static string SensitivityLabelRequired(string connectionId) =>
+        SerializeErrors(
+            new[]
+            {
+                (TemplateDiagnosticCodes.SensitivityLabelRequired,
+                 "This server makes documents only from templates that carry a sensitivity label, and this template has " +
+                 "none. Nothing was written. Ask the template's owner to label it, or pick a labelled template.")
+            },
+            connectionId, sourceDocumentId: null);
+
     /// <summary>The refusal <see cref="RequirePlanSnapshot"/> produces. Nothing was read or written.</summary>
     private static string SnapshotRequired(string connectionId, string? sourceDocumentId) =>
         SerializeErrors(
@@ -2233,6 +2344,8 @@ public sealed class OfficeAgentTools
         ProviderErrorCode.WriteRejected => ToolErrorCodes.WriteRejected,
         ProviderErrorCode.OutcomeUnknown => ToolErrorCodes.OutcomeUnknown,
         ProviderErrorCode.RegistrationFailed => ToolErrorCodes.RegistrationFailed,
+        ProviderErrorCode.SignInRequired => ToolErrorCodes.SignInRequired,
+        ProviderErrorCode.ConsentRequired => ToolErrorCodes.ConsentRequired,
         _ => ToolErrorCodes.ProviderError
     };
 
@@ -2262,6 +2375,12 @@ public sealed class OfficeAgentTools
             "open the destination and compare it with the intended output before trying again.",
         ProviderErrorCode.RegistrationFailed =>
             "The document was written but could not be registered. Do not create it again; register it by name.",
+        ProviderErrorCode.SignInRequired =>
+            "Your sign-in could not be used to reach the file: it is missing, has expired, or needs another step " +
+            "such as multi-factor authentication. Sign in again, then retry. Nothing was changed.",
+        ProviderErrorCode.ConsentRequired =>
+            "This app has not been given permission to reach your files. Ask an administrator to grant admin " +
+            "consent to the app in Microsoft Entra, then retry. Nothing was changed.",
         _ => "The document provider operation failed."
     };
 
@@ -2424,6 +2543,8 @@ public sealed class OfficeAgentTools
             outputVersion = savedReference?.Version,
             outputName = savedReference?.Name,
             outputContentType = savedReference?.ContentType,
+            outputWebUrl = savedReference?.WebUrl,
+            summary = ChangeSummaries.ForReport(report, committed, savedReference?.Name),
             changes = report.Changes.Select(c => new
             {
                 c.Verb,
@@ -2490,6 +2611,7 @@ public sealed class OfficeAgentTools
             outputVersion = (string?)null,
             outputName = (string?)null,
             outputContentType = (string?)null,
+            outputWebUrl = (string?)null,
             changes = Array.Empty<object>(),
             errors = new[] { new { Code = code, Message = message, target = (object?)null, provider, connectionId, itemId } },
             calculation = (object?)null
@@ -2517,6 +2639,7 @@ public sealed class OfficeAgentTools
             outputVersion = (string?)null,
             outputName = (string?)null,
             outputContentType = (string?)null,
+            outputWebUrl = (string?)null,
             changes = Array.Empty<object>(),
             errors = failures.Select(f => new
             {
@@ -2572,7 +2695,8 @@ public sealed class OfficeAgentTools
                 itemId = receipt.OutputDocument.ItemId,
                 version = receipt.OutputDocument.Version,
                 name = receipt.OutputDocument.Name,
-                contentType = receipt.OutputDocument.ContentType
+                contentType = receipt.OutputDocument.ContentType,
+                webUrl = receipt.OutputDocument.WebUrl
             }
         };
 

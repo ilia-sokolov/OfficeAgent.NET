@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Review the change</title>
+<style>
+  :root { color-scheme: light dark; --fg: CanvasText; --bg: Canvas; --muted: GrayText; --accent: #2563eb; --bad: #b91c1c; }
+  body { margin: 0; padding: 12px 14px; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--fg); background: transparent; }
+  h1 { font-size: 15px; margin: 0 0 6px; }
+  p { margin: 4px 0; }
+  .muted { color: var(--muted); }
+  ul { margin: 6px 0 10px; padding-left: 18px; }
+  li { margin: 3px 0; }
+  .what { font-weight: 600; }
+  del { color: var(--bad); }
+  ins { color: #15803d; text-decoration: none; }
+  .error { color: var(--bad); }
+  .actions { display: flex; gap: 8px; margin-top: 10px; }
+  button { font: inherit; padding: 6px 14px; border-radius: 6px; border: 1px solid var(--muted); background: var(--bg); color: var(--fg); cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button:disabled { opacity: .5; cursor: default; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<h1 id="title">Waiting for the preview</h1>
+<p id="status" class="muted">Nothing has been saved.</p>
+<ul id="list"></ul>
+<div class="actions">
+  <button id="apply" class="primary" disabled>Apply</button>
+  <button id="discard" disabled>Discard</button>
+</div>
+<script>
+(() => {
+  "use strict";
+  const MAX = 50;
+  let nextId = 1, args = null, preview = null, settled = false;
+  const pending = new Map();
+  const $ = id => document.getElementById(id);
+
+  function send(message) { window.parent.postMessage(message, "*"); }
+  function request(method, params) {
+    const id = nextId++;
+    send({ jsonrpc: "2.0", id, method, params });
+    return new Promise((resolve, reject) => pending.set(id, { resolve, reject }));
+  }
+  function notify(method, params) { send({ jsonrpc: "2.0", method, params }); }
+  function resize() { notify("ui/notifications/size-changed", { width: document.body.scrollWidth, height: document.body.scrollHeight }); }
+
+  // Tool results arrive as text: OfficeAgent's JSON, sometimes as a JSON string around it.
+  function payload(result) {
+    const block = (result && result.content || []).find(c => c.type === "text");
+    if (!block) return null;
+    try {
+      let value = JSON.parse(block.text);
+      if (typeof value === "string") value = JSON.parse(value);
+      return value && typeof value === "object" ? value : null;
+    } catch { return null; }
+  }
+
+  function short(text) {
+    if (text == null) return "";
+    text = String(text);
+    return text.length > 300 ? text.slice(0, 299) + "…" : text;
+  }
+
+  // Every value is set as text, never as HTML: document content cannot inject markup.
+  function item(change) {
+    const li = document.createElement("li");
+    const what = document.createElement("span");
+    what.className = "what";
+    what.textContent = change.verb || change.what || "change";
+    li.append(what);
+    if (change.before) { li.append(": "); const d = document.createElement("del"); d.textContent = short(change.before); li.append(d); }
+    if (change.after) { li.append(change.before ? " → " : ": "); const i = document.createElement("ins"); i.textContent = short(change.after); li.append(i); }
+    return li;
+  }
+
+  function show(title, status, entries, isError) {
+    $("title").textContent = title;
+    $("status").textContent = status;
+    $("status").className = isError ? "error" : "muted";
+    const list = $("list");
+    list.replaceChildren(...entries);
+    resize();
+  }
+
+  function errorsOf(result) {
+    return (result.errors || []).map(e => {
+      const li = document.createElement("li");
+      li.textContent = (e.code ? e.code + ": " : "") + short(e.message);
+      return li;
+    });
+  }
+
+  function onPreview(result) {
+    preview = payload(result);
+    if (!preview) { show("No preview", "The preview returned nothing to review.", [], true); return; }
+    if (!preview.isValid) {
+      show("Nothing to apply", "The plan was refused, so nothing was saved.", errorsOf(preview), true);
+      return;
+    }
+    const changes = preview.changes || [];
+    const entries = changes.slice(0, MAX).map(item);
+    if (changes.length > MAX) { const li = document.createElement("li"); li.textContent = "…and " + (changes.length - MAX) + " more"; entries.push(li); }
+    show(changes.length === 1 ? "1 change" : changes.length + " changes",
+      "Nothing has been saved. Apply saves exactly this change, and only if the document has not changed since.", entries);
+    const ready = !!(args && args.connectionId && args.documentId && args.planJson && preview.receipt && preview.receipt.inputSha256);
+    $("apply").disabled = !ready;
+    $("discard").disabled = false;
+  }
+
+  async function apply() {
+    if (settled) return;
+    settled = true;
+    $("apply").disabled = $("discard").disabled = true;
+    $("status").textContent = "Saving…";
+    try {
+      const result = payload(await request("tools/call", {
+        name: "apply_reviewed_plan",
+        arguments: {
+          connectionId: args.connectionId,
+          documentId: args.documentId,
+          planJson: args.planJson,
+          inputSha256: preview.receipt.inputSha256,
+          saveMode: "Replace",
+          newName: ""
+        }
+      }));
+      if (result && result.committed) {
+        show("Saved", "The change was saved" + (result.outputName ? " to " + result.outputName : "") + ".", []);
+        if (result.outputWebUrl && /^https:\/\//.test(result.outputWebUrl)) {
+          const link = document.createElement("a");
+          link.href = "#";
+          link.textContent = "Open the document";
+          link.addEventListener("click", e => { e.preventDefault(); request("ui/open-link", { url: result.outputWebUrl }); });
+          $("status").append(" ", link);
+        }
+        tell("The user applied the previewed change; it was saved" + (result.outputName ? " as " + result.outputName : "") + ".");
+      } else {
+        show("Not saved", "The change was not saved.", result ? errorsOf(result) : [], true);
+        tell("The user chose Apply, but the change was not saved" +
+          (result && result.errors && result.errors[0] ? " (" + result.errors[0].code + ")" : "") + ".");
+      }
+    } catch (e) {
+      show("Not saved", "The save could not be completed: " + short(e && e.message), [], true);
+    }
+  }
+
+  function discard() {
+    if (settled) return;
+    settled = true;
+    $("apply").disabled = $("discard").disabled = true;
+    show("Discarded", "Nothing was saved.", []);
+    tell("The user discarded the previewed change; nothing was saved.");
+  }
+
+  function tell(text) {
+    request("ui/update-model-context", { content: [{ type: "text", text }] }).catch(() => {});
+  }
+
+  window.addEventListener("message", event => {
+    if (event.source !== window.parent) return;
+    const m = event.data;
+    if (!m || m.jsonrpc !== "2.0") return;
+    if (m.id !== undefined && pending.has(m.id) && !m.method) {
+      const { resolve, reject } = pending.get(m.id);
+      pending.delete(m.id);
+      if (m.error) reject(new Error(m.error.message || "error")); else resolve(m.result);
+      return;
+    }
+    switch (m.method) {
+      case "ui/notifications/tool-input": args = (m.params && m.params.arguments) || null; break;
+      case "ui/notifications/tool-result": onPreview(m.params); break;
+      case "ui/notifications/tool-cancelled": show("Cancelled", "The preview was cancelled. Nothing was saved.", [], true); break;
+      case "ui/resource-teardown": if (m.id !== undefined) send({ jsonrpc: "2.0", id: m.id, result: {} }); break;
+    }
+  });
+
+  $("apply").addEventListener("click", apply);
+  $("discard").addEventListener("click", discard);
+
+  request("ui/initialize", {
+    protocolVersion: "2026-01-26",
+    appInfo: { name: "OfficeAgent review", version: "1" },
+    appCapabilities: {}
+  }).then(() => { notify("ui/notifications/initialized", {}); resize(); })
+    .catch(() => {});
+})();
+</script>
+</body>
+</html>

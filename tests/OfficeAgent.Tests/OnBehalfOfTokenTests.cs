@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using OfficeAgent.Core.DocumentProviders;
 using OfficeAgent.SharePoint;
 
 namespace OfficeAgent.Tests;
@@ -52,7 +53,8 @@ public class OnBehalfOfTokenTests
         using var entra = new FakeEntra();
         var provider = new OnBehalfOfAccessTokenProvider(Options(), entra.Client, () => null);
 
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => provider.GetAccessTokenAsync());
+        var ex = await Assert.ThrowsAsync<DocumentProviderException>(() => provider.GetAccessTokenAsync());
+        Assert.Equal(ProviderErrorCode.SignInRequired, ex.Code);
         Assert.Contains("On-Behalf-Of", ex.Message);
         Assert.Empty(entra.Requests);
     }
@@ -63,11 +65,38 @@ public class OnBehalfOfTokenTests
         using var entra = new FakeEntra { FailWith = (HttpStatusCode.BadRequest, "invalid_grant", "AADSTS65001: The user has not consented.") };
         var provider = new OnBehalfOfAccessTokenProvider(Options(), entra.Client, () => "user-token-alice");
 
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => provider.GetAccessTokenAsync());
+        var ex = await Assert.ThrowsAsync<DocumentProviderException>(() => provider.GetAccessTokenAsync());
+        Assert.Equal(ProviderErrorCode.ConsentRequired, ex.Code);
         Assert.Contains("status 400", ex.Message);
         Assert.Contains("invalid_grant", ex.Message);
         Assert.DoesNotContain("AADSTS65001", ex.Message);
         Assert.DoesNotContain(Options().TenantId, ex.Message);
+    }
+
+    [Theory]
+    [InlineData("interaction_required", "AADSTS50076: Due to a configuration change you must use multi-factor authentication.", "SignInRequired")]
+    [InlineData("invalid_grant", "AADSTS500133: Assertion is not within its valid time range.", "SignInRequired")]
+    [InlineData("consent_required", "AADSTS65001: The user or administrator has not consented.", "ConsentRequired")]
+    [InlineData("invalid_grant", "AADSTS650052: The app needs access to a service your organization has not subscribed to.", "ConsentRequired")]
+    public async Task A_failure_the_user_or_an_admin_fixes_gets_its_own_code(string error, string description, string expected)
+    {
+        using var entra = new FakeEntra { FailWith = (HttpStatusCode.BadRequest, error, description) };
+        var provider = new OnBehalfOfAccessTokenProvider(Options(), entra.Client, () => "user-token-alice");
+
+        var ex = await Assert.ThrowsAsync<DocumentProviderException>(() => provider.GetAccessTokenAsync());
+
+        Assert.Equal(Enum.Parse<ProviderErrorCode>(expected), ex.Code);
+    }
+
+    [Fact]
+    public async Task A_misconfigured_app_stays_a_host_error()
+    {
+        using var entra = new FakeEntra { FailWith = (HttpStatusCode.Unauthorized, "invalid_client", "AADSTS7000215: Invalid client secret provided.") };
+        var provider = new OnBehalfOfAccessTokenProvider(Options(), entra.Client, () => "user-token-alice");
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => provider.GetAccessTokenAsync());
+
+        Assert.Contains("invalid_client", ex.Message);
     }
 
     [Fact]
@@ -95,6 +124,94 @@ public class OnBehalfOfTokenTests
             var token = await provider.GetAccessTokenAsync();
             Assert.Equal("graph-for(user-token-carol)", token);
         }
+    }
+
+    [Fact]
+    public async Task A_client_assertion_replaces_the_secret_in_the_exchange()
+    {
+        using var entra = new FakeEntra();
+        var options = Options();
+        options.ClientSecret = string.Empty;
+        options.ClientAssertionProvider = _ => Task.FromResult("managed-identity-jwt");
+        var provider = new OnBehalfOfAccessTokenProvider(options, entra.Client, () => "user-token-alice");
+
+        await provider.GetAccessTokenAsync();
+
+        var exchange = Assert.Single(entra.Requests);
+        Assert.Equal("urn:ietf:params:oauth:client-assertion-type:jwt-bearer", exchange["client_assertion_type"]);
+        Assert.Equal("managed-identity-jwt", exchange["client_assertion"]);
+        Assert.False(exchange.ContainsKey("client_secret"));
+        Assert.Equal("user-token-alice", exchange["assertion"]);
+    }
+
+    [Fact]
+    public async Task App_only_tokens_can_use_a_client_assertion_too()
+    {
+        using var entra = new FakeEntra();
+        var provider = new AppOnlyAccessTokenProvider(new AppOnlyOptions
+        {
+            TenantId = "00000000-0000-0000-0000-000000000000",
+            ClientId = "app-client-id",
+            ClientAssertionProvider = _ => Task.FromResult("managed-identity-jwt"),
+            Authority = "https://login.fake"
+        }, entra.Client);
+
+        await provider.GetAccessTokenAsync();
+
+        var request = Assert.Single(entra.Requests);
+        Assert.Equal("client_credentials", request["grant_type"]);
+        Assert.Equal("managed-identity-jwt", request["client_assertion"]);
+        Assert.False(request.ContainsKey("client_secret"));
+    }
+
+    [Fact]
+    public void A_provider_needs_a_secret_or_an_assertion()
+    {
+        var options = Options();
+        options.ClientSecret = string.Empty;
+
+        var error = Assert.Throws<ArgumentException>(() => new OnBehalfOfAccessTokenProvider(options, new HttpClient(), () => "t"));
+        Assert.Contains("ClientAssertionProvider", error.Message);
+    }
+
+    [Fact]
+    public void A_connection_names_a_managed_identity_or_a_secret_but_not_both()
+    {
+        var connection = new OfficeAgent.Mcp.SharePointConnectionOptions { ConnectionId = "sharepoint", ClientSecret = "secret" };
+        Assert.Null(OfficeAgent.Mcp.ManagedIdentityAssertion.For(connection));
+
+        connection.ManagedIdentityClientId = "11111111-1111-1111-1111-111111111111";
+        var both = Assert.Throws<InvalidOperationException>(() => OfficeAgent.Mcp.ManagedIdentityAssertion.For(connection));
+        Assert.Contains("ManagedIdentityClientId", both.Message);
+
+        connection.ClientSecret = string.Empty;
+        Assert.NotNull(OfficeAgent.Mcp.ManagedIdentityAssertion.For(connection));
+        connection.ManagedIdentityClientId = "system";
+        Assert.NotNull(OfficeAgent.Mcp.ManagedIdentityAssertion.For(connection));
+    }
+
+    [Fact]
+    public async Task The_managed_identity_is_asked_for_the_federation_audience()
+    {
+        var credential = new RecordingCredential();
+        var assertion = new OfficeAgent.Mcp.ManagedIdentityAssertion(credential, "api://AzureADTokenExchange");
+
+        Assert.Equal("mi-token", await assertion.GetAsync(CancellationToken.None));
+        Assert.Equal(new[] { "api://AzureADTokenExchange/.default" }, credential.Scopes);
+    }
+
+    private sealed class RecordingCredential : Azure.Core.TokenCredential
+    {
+        public string[] Scopes { get; private set; } = Array.Empty<string>();
+
+        public override Azure.Core.AccessToken GetToken(Azure.Core.TokenRequestContext requestContext, CancellationToken cancellationToken)
+        {
+            Scopes = requestContext.Scopes;
+            return new Azure.Core.AccessToken("mi-token", DateTimeOffset.UtcNow.AddHours(1));
+        }
+
+        public override ValueTask<Azure.Core.AccessToken> GetTokenAsync(Azure.Core.TokenRequestContext requestContext, CancellationToken cancellationToken) =>
+            new(GetToken(requestContext, cancellationToken));
     }
 
     private static OnBehalfOfOptions Options() => new()
@@ -133,7 +250,7 @@ public class OnBehalfOfTokenTests
 
                 return Json(HttpStatusCode.OK, new
                 {
-                    access_token = $"graph-for({form["assertion"]})",
+                    access_token = $"graph-for({form.GetValueOrDefault("assertion") ?? "app"})",
                     expires_in = 3600
                 });
             }

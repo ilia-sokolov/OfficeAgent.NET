@@ -131,7 +131,8 @@ internal static class StorageConnections
         }));
         connections.AddRange(options.SharePointConnections.Select(c => new StorageConnection(
             StorageKind.SharePoint, c.ConnectionId, c.AllowedExtensions.ToArray(),
-            !c.ReadOnly && !string.IsNullOrWhiteSpace(c.CreationDriveId) && !string.IsNullOrWhiteSpace(c.CreationFolderItemId),
+            !c.ReadOnly && (!string.IsNullOrWhiteSpace(c.CreationDriveId) && !string.IsNullOrWhiteSpace(c.CreationFolderItemId) ||
+                         !string.IsNullOrWhiteSpace(c.OutputFolder)),
             c.DefaultChangeMode, c.DefaultChangeGranularity, c.CalculateFormulas)
         {
             ReadOnly = c.ReadOnly,

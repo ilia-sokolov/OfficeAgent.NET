@@ -293,9 +293,16 @@ A connection whose value cannot be read - a `MaximumBytes` that is not a number,
 | `EphemeralConnectionId` | empty | Id of a session connection whose documents the server holds in memory for the life of the process - `"session"` by convention. Adds `import_document_content` / `export_document_content` and makes the ordinary connection-addressed tools usable with no storage. With no configuration of any kind, the effective value is `session`. |
 | `EphemeralMaximumTotalBytes` | 100 MB | Total the session connection may hold at once. The store is process memory, so this bound is what keeps a long session from growing without limit. |
 | `EphemeralCalculateFormulas` / `EphemeralRejectFormulaErrors` | `false` / `false` | Calculation for the session connection, as `FileSystemConnections[n]:CalculateFormulas` and `RejectFormulaErrors` do for a folder. Applies to the zero-configuration session connection too. See [formula calculation](excel.md#formula-calculation). |
+| `ToolProfile` | `Full` | Which tools the server publishes. `Full` is every tool below. `Copilot` is ten job-shaped tools with flat arguments and short instructions, for Microsoft Copilot Studio and Microsoft 365 Copilot; see [the Copilot profile](#the-copilot-profile). Any other value stops the server at startup. |
 | `StrictToolSchemas` | `true` | List every tool parameter as required, including those with a default, as OpenAI strict function calling requires. Set `false` for Microsoft Copilot Studio, which asks the user for every required input the model leaves out and cannot send an empty string: under strict schemas it asks for a `newName` before every in-place save. With `false`, parameters that have a default are optional; nothing else in the schemas changes. |
 | `RevisionAuthorFromActor` | `false` | Author tracked changes and comments with the signed-in user's display name on an `onBehalfOf` SharePoint connection. The plan's author stays on the receipt. Without a signed-in user nothing changes. See [identity](deployment.md#authentication--identity). |
 | `RequirePlanSnapshot` | `false` | Refuse a `preview_plan`, `apply_plan` or `edit_document` plan without a non-empty `snapshot.eTag`, with `snapshot-required`, before the document is read. `edit_documents` is refused outright, because one plan cannot carry a snapshot for several documents. A plan bound to its snapshot is refused as `stale-snapshot` once the document changes, so a retried call cannot apply the same plan twice - for example, append a table row a second time. Turn it on so that holds even when the model forgets to copy the snapshot. |
+| `RequireSensitivityLabel` | `false` | Make documents only from templates that carry a Microsoft Purview sensitivity label. A label is kept on every save, so the new document carries the template's label; a template without one is refused with `sensitivity-label-required` and nothing is written. Results of `create_document` from a template and `fill_template` name the label the new document carries as `sensitivityLabel` (`{id, name}`, or null). |
+| `ReviewApp` | `true` | Offer the review view to hosts that support MCP Apps: `preview_plan`'s result is shown as a page with Apply and Discard, and Apply saves through `apply_reviewed_plan` only if the document is unchanged since the preview. Full profile only. See [review before it is saved](#review-before-it-is-saved). |
+| `StatelessHttp` | `false` | Serve HTTP with no MCP session, every request on its own, so several instances can run behind a load balancer. Use it with `RegistrationStoreUri` on SharePoint connections. A session connection (`EphemeralConnectionId`) cannot be used with it. See [running for an organization](#running-for-an-organization). |
+| `Receipts:StoreUri` / `Receipts:ManagedIdentityClientId` | empty / empty | An https Azure Blob Storage container URL that every committed receipt is copied to, one blob each, written once. The identity is a user-assigned client id, `system`, or empty for `DefaultAzureCredential`. |
+| `AccessRules[n]:ConnectionId` / `ReadGroups` / `WriteGroups` | empty | Which Entra groups or app roles may read, and which may also write, each connection. Needs `TrustEasyAuthPrincipal`. See [running for an organization](#running-for-an-organization). |
+| `TrustEasyAuthPrincipal` | `false` | Read the signed-in user from the `X-MS-CLIENT-PRINCIPAL` header Container Apps or App Service authentication sets. Only behind authentication that refuses unauthenticated requests, which removes the header from incoming requests. |
 | `FileSystemConnections[n]:ConnectionId` | - | Connection id agents address documents under. |
 | `FileSystemConnections[n]:RootPath` | - | Root directory; registrations must stay under it, and new documents are created in it. |
 | `FileSystemConnections[n]:MaximumBytes` | 100 MB | Size cap per document. |
@@ -312,7 +319,10 @@ A connection whose value cannot be read - a `MaximumBytes` that is not a number,
 | `SharePointConnections[n]:TenantId` / `ClientId` / `ClientSecret` | - | Entra app registration. For `onBehalfOf` this is the middle-tier API app. |
 | `SharePointConnections[n]:OnBehalfOfScope` | Graph `.default` | Downstream Graph scope the OBO exchange requests. |
 | `SharePointConnections[n]:AppOnlyScope` | `https://graph.microsoft.com/.default` | Graph scope requested by `appOnly`. Override together with `GraphBaseUrl` and `LoginAuthority` for a sovereign cloud. |
-| `SharePointConnections[n]:RegistrationIndexPath` | in-memory | JSON file that makes registrations survive restarts. |
+| `SharePointConnections[n]:RegistrationIndexPath` | in-memory | JSON file that makes registrations survive restarts. One server process only. |
+| `SharePointConnections[n]:RegistrationStoreUri` | empty | An https Azure Blob Storage container URL for registrations, shared by every instance of the server. Set it or `RegistrationIndexPath`, not both. |
+| `SharePointConnections[n]:ManagedIdentityClientId` | empty | Prove the app's identity with this managed identity instead of `ClientSecret`: a user-assigned client id, or `system`. The app registration needs a federated credential that trusts the identity. Also the identity for `RegistrationStoreUri`. Set it or `ClientSecret`, not both. |
+| `SharePointConnections[n]:FederatedTokenAudience` | `api://AzureADTokenExchange` | Audience of the managed identity token. `api://AzureADTokenExchangeUSGov` or `api://AzureADTokenExchangeChina` in those clouds. |
 | `SharePointConnections[n]:CreationDriveId` / `CreationFolderItemId` | empty | Optional Graph drive and destination-folder item ids. Set both to allow `create_document` in this connection; registration remains cross-drive. |
 | `SharePointConnections[n]:GraphBaseUrl` / `LoginAuthority` | Graph v1.0 / public Entra | Override for sovereign clouds. |
 | `SharePointConnections[n]:MaximumBytes` / `AllowedExtensions` | 100 MB / `[".docx"]` | Same caps as filesystem connections. |
@@ -320,6 +330,7 @@ A connection whose value cannot be read - a `MaximumBytes` that is not a number,
 | `SharePointConnections[n]:DefaultChangeGranularity` | `Span` | As above, per library. |
 | `SharePointConnections[n]:CalculateFormulas` / `RejectFormulaErrors` | `false` / `false` | As above, per library. |
 | `SharePointConnections[n]:TemplatesFolder` / `TemplateLocation` | empty / empty | A templates folder, as a folder URL or `driveId/itemId` pair, and its kind, as for filesystem connections. Set `Organization` for an organization assets library; it is not found automatically. |
+| `SharePointConnections[n]:OutputFolder` | empty | A folder URL or `driveId/itemId` pair that new copies are saved to, as `Contract (edited).docx`, instead of beside their source as `Contract.v2.docx`. Without a creation folder, new documents are created there too. A read-only connection cannot name one. |
 | `SharePointConnections[n]:ReadOnly` | `false` | Refuse every save and creation with `access-denied` before Graph is called, whatever the identity may write. Registrations still persist. Use it for a templates library people share, beside a writable connection; it cannot also name `CreationDriveId` or `CreationFolderItemId`, and is never offered to `create_document`. |
 | `OfficeTemplates:Enabled` | `false` | Add the Office template folders found on this machine as read-only filesystem connections `office-personal-templates` and `office-workgroup-templates`. See [Office template locations](#office-template-locations). |
 | `IManageConnections[n]:ConnectionId` | - | Connection id for an iManage Work connection. Documents are registered by id (`ACTIVE!12345.1`) or an iManage Work link on `ServerUrl`. |
@@ -462,6 +473,49 @@ Structural validation is not native Office acceptance and neither is visual pari
 [what "it worked" means](getting-started.md#what-it-worked-means-here) before reporting a
 document as verified.
 
+### Running for an organization
+
+The [Azure template](../deploy/azure/README.md) sets all of this up with parameters; these are the
+settings behind it.
+
+- **No secret.** Set `ManagedIdentityClientId` on a SharePoint connection, and add a federated
+  credential to the app registration whose subject is that identity's object id, issuer
+  `https://login.microsoftonline.com/<tenant>/v2.0` and audience `api://AzureADTokenExchange`.
+  The server then gets a token for its managed identity and presents it in place of
+  `ClientSecret` in the On-Behalf-Of exchange.
+- **More than one instance.** Turn on `StatelessHttp` and give each SharePoint connection the same
+  `RegistrationStoreUri`, so a document id one instance hands out resolves on every other. The
+  identity needs Storage Blob Data Contributor on the container.
+- **A record of every write.** `Receipts:StoreUri` copies each committed receipt (the plan, input
+  and output hashes, the signed-in user, the output reference; never document content) to a blob
+  that is written once. Put a time-based retention policy on the container and the record cannot
+  be changed or deleted, by the server or anyone else, until it expires. A failed copy is logged
+  and does not undo the save.
+- **Who may use which connection.** With `AccessRules`, a caller reaches a connection only when the
+  `groups` or `roles` claims of their token name one of its groups. Read groups may read and
+  preview; write groups may also create and save. Once any rule exists, a connection without a
+  rule of its own and without a `*` rule is closed, and `list_connections` leaves out what the
+  caller cannot use. The claims come from Easy Auth, so set `TrustEasyAuthPrincipal` and run behind
+  it. Configure the app registration to emit group claims (or use app roles); users in more than
+  200 groups get no `groups` claim, so prefer groups assigned to the application or app roles.
+
+  ```json
+  {
+    "OfficeAgent": {
+      "TrustEasyAuthPrincipal": true,
+      "AccessRules": [
+        { "ConnectionId": "contracts", "ReadGroups": [ "<legal-readers-group-id>" ], "WriteGroups": [ "<legal-editors-group-id>" ] },
+        { "ConnectionId": "templates", "ReadGroups": [ "Templates.Read" ] }
+      ]
+    }
+  }
+  ```
+- **Traces.** Set `APPLICATIONINSIGHTS_CONNECTION_STRING` and each tool call becomes one span,
+  `tools/call <tool>`, with the tool, connection id, outcome (`done`, `refused`, `unknown`,
+  `error`), error code and the signed-in user's object id once Entra has accepted their token. No
+  arguments other than the connection id, and no names, text or content. Without the setting
+  nothing is exported.
+
 ## Tools
 
 Word assembly adds the read-only `preview_document_merge` and, when `AllowCreation` is
@@ -470,8 +524,8 @@ the destination. See [Word document assembly](document-assembly.md) for the JSON
 
 Every tool carries MCP annotations: a title, and explicit read-only, destructive, idempotent
 and open-world hints. The read-only tools change nothing outside the call. `apply_plan`,
-`edit_document`, `edit_documents` and `refresh_document` are destructive because they save over a document in place; the other writing
-tools only add documents or registrations. The [wire contract](wire-contract.md#tools) lists
+`apply_reviewed_plan`, `edit_document`, `edit_documents` and `refresh_document` are
+destructive because they save over a document in place; the other writing tools only add documents or registrations. The [wire contract](wire-contract.md#tools) lists
 every tool's annotations.
 
 The MCP toolset is the projection of [the agent-integration surface](agent-integration.md): `describe_capabilities`, `inspect_document`, `find_in_document`, `preview_plan`, `apply_plan`, `compare_documents`, and `preview_document_merge`; `AllowRegistration` independently adds `register_document` / `remove_document`, the composites `open_document` / `edit_document` / `edit_documents` / `refresh_document`, and the read-only `list_documents` / `find_templates`, while `AllowCreation` adds `create_document`, the template trio `discover_template` / `preview_template_batch` / `populate_template_batch`, and `merge_documents` when at least one connection allows a creatable extension - `.docx`, `.pptx`, or `.xlsx` (SharePoint, iManage, Google Drive and Box also require their creation folder). Either opt-in adds `list_connections`, which returns `{connectionId, provider, canCreateDocuments, allowedExtensions, defaultChangeMode, defaultChangeGranularity, calculatesFormulas, listable, templatesFolder, templateLocation, readOnly}` entries. `listable` says `list_documents` works on the connection; `templateLocation` is `organization`, `workgroup`, `personal`, `connection` or null; `readOnly` is null where configuration does not say. `provider` is `filesystem`, `sharepoint`, `imanage`, `googledrive`, `box`, `azureblob`, `amazons3` or `session`. `canCreateDocuments` means the connection is configured for at least one creatable format; it is not a permission check or a readiness probe. `register_document` and `open_document` describe only the sources of the providers that are configured. The higher-level workflow contracts and their limits are documented in [template population and comparison](document-workflows.md) and [Word document assembly](document-assembly.md).
@@ -539,6 +593,55 @@ SharePoint, the intersection of delegated app scopes and user access under
 On-Behalf-Of). `create_document` writes only under the filesystem root, the
 configured folder, or the container or bucket prefix, and never overwrites a name;
 `remove_document` drops a registration without deleting content.
+
+### Review before it is saved
+
+Every edit result (`preview_plan`, `apply_plan`, `edit_document` and the others that return a
+change report) carries `summary`, a short Markdown text: what a preview would change, what was
+saved, or why nothing was saved, with at most 20 changes or problems listed. An agent can show it
+to the user as it is.
+
+Hosts that support [MCP Apps](https://github.com/modelcontextprotocol/ext-apps) also get a view.
+`preview_plan` names `ui://officeagent/review` in its `_meta.ui.resourceUri`, and the host shows
+the preview there as a list of changes with **Apply** and **Discard**. Apply calls
+`apply_reviewed_plan` with the previewed plan and the preview receipt's `inputSha256`; the server
+saves only if the document it reads for the save has exactly those bytes, and otherwise refuses
+with `stale-snapshot` and writes nothing. Discard writes nothing. Either way the view tells the
+model what the user chose.
+
+`apply_reviewed_plan` is marked for the view only (`_meta.ui.visibility: ["app"]`), so hosts that
+support MCP Apps keep it from the model; elsewhere it is one more tool that applies a plan with
+that check. The view is a single self-contained page: it loads nothing from elsewhere and shows
+document text as text. Turn it off with `ReviewApp: false`.
+
+### The Copilot profile
+
+Copilot Studio and Microsoft 365 Copilot pick among a few tools by their descriptions and do not
+write plans. `ToolProfile=Copilot` publishes ten tools shaped like the jobs people ask for, with
+flat arguments (strings, numbers, booleans, and arrays of objects whose fields are strings), and
+replaces the server instructions with a short version under 2 KB. Set `StrictToolSchemas=false`
+with it.
+
+| Tool | Does |
+| --- | --- |
+| `list_documents(connectionId, folder, nameContains)` | Lists files, with `source`, `name`, `folder` and `link`. |
+| `find_templates(format, nameContains)` | Finds templates in every template location. |
+| `read_document(connectionId, source)` | Returns the text (up to 40,000 characters), the fields a template can fill, the sheets, and counts of comments and tracked changes. |
+| `revise_document(connectionId, source, changes, tracked, saveAsCopy)` | Each change finds exact text, then replaces it, comments on it, or both. Tracked by default. All or nothing. |
+| `review_document(connectionId, source)` | Lists tracked changes and comments with their authors. |
+| `update_workbook(connectionId, source, cells, saveAsCopy)` | Writes cells by sheet name and address; a value starting with `=` is a formula. All or nothing. |
+| `fill_template(connectionId, templateSource, name, values, templateConnectionId)` | Makes a new document from a template and fills its content controls or named shapes. Reports `filled`, `notFilled` and `unknownFields`. |
+| `build_deck(connectionId, name, slides, templateSource, templateConnectionId)` | Makes a presentation, one slide per entry (title, bullets one per line, notes, layout), from a template when one is named. |
+| `save_attachment(connectionId, name, contentBase64)` | Saves an attached Word, PowerPoint or Excel file of up to 16 MB, so the other tools can open it. |
+| `list_connections` | As in the full profile. |
+
+Every result is short: `done`, a Markdown `summary` a person can read, `link` (the document's
+browser link where storage has one), the document's `connectionId`, `documentId` and `name`, and
+at most 25 `changes` with a count of the rest. A failure has `done: false`, a summary that says
+whether anything was saved, and `errors` with the same codes the full profile returns.
+`AllowRegistration` gates the tools that open a file and `AllowCreation` those that make one;
+access policy, read-only connections and the other settings apply as in the full profile.
+Array arguments sent as JSON text are read as the array.
 
 ## Documents with no storage
 

@@ -11,6 +11,12 @@ container image.
 OfficeAgent collects nothing about you. It has no telemetry, analytics, crash reporting,
 update check, or licence check, and it never contacts the project or its maintainers.
 
+The organization that runs the MCP server can choose to send it to its own Azure resources: a
+trace span per tool call to its own Application Insights (tool, connection, outcome, error code
+and the signed-in user's object id), and a copy of each write's receipt to its own Blob Storage
+container. Neither carries document content, both are off unless that organization turns them
+on, and neither reaches the project.
+
 ## How documents are used and stored
 
 OfficeAgent reads and edits only the documents you, or the host that runs it, point it at:
@@ -26,7 +32,8 @@ OfficeAgent reads and edits only the documents you, or the host that runs it, po
   templates there. It never writes to them.
 - **SharePoint connections**, if a host configures one. OfficeAgent reads and writes the
   documents it is given through Microsoft Graph, using the credentials the host supplies. A
-  host can choose to keep the id-to-document mapping in a file it names.
+  host can choose to keep the id-to-document mapping in a file or an Azure Blob Storage
+  container it names.
 - **iManage Work connections**, if a host configures one. OfficeAgent reads documents and saves
   new versions and documents through the iManage Work REST API, using the credentials the host
   supplies. A host can choose to keep the id-to-document mapping in a file it names.

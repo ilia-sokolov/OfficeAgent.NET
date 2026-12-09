@@ -725,6 +725,16 @@ public class McpStorageProviderTests
         { "drive-read-only-with-folder", new[] { "Google Drive connection 'drive' is ReadOnly", "OfficeAgent__GoogleDriveConnections__0__CreationFolderId" } },
         { "box-read-only-with-folder", new[] { "Box connection 'box' is ReadOnly", "OfficeAgent__BoxConnections__0__CreationFolderId" } },
         { "sharepoint-read-only-with-folder", new[] { "SharePoint connection 'library' is ReadOnly", "OfficeAgent__SharePointConnections__0__CreationDriveId" } },
+        { "sharepoint-read-only-with-output", new[] { "SharePoint connection 'library' is ReadOnly", "OfficeAgent__SharePointConnections__0__OutputFolder" } },
+        { "sharepoint-bad-output", new[] { "SharePoint connection 'library'", "OfficeAgent__SharePointConnections__0__OutputFolder" } },
+        { "sharepoint-secret-and-identity", new[] { "SharePoint connection 'library'", "OfficeAgent__SharePointConnections__0__ClientSecret" } },
+        { "sharepoint-two-registration-stores", new[] { "SharePoint connection 'library'", "OfficeAgent__SharePointConnections__0__RegistrationIndexPath" } },
+        { "sharepoint-bad-registration-store", new[] { "SharePoint connection 'library'", "OfficeAgent__SharePointConnections__0__RegistrationStoreUri" } },
+        { "stateless-with-session", new[] { "StatelessHttp", "EphemeralConnectionId" } },
+        { "access-rules-without-principal", new[] { "AccessRules", "TrustEasyAuthPrincipal" } },
+        { "access-rule-without-connection", new[] { "AccessRules", "ConnectionId" } },
+        { "access-rule-twice", new[] { "AccessRules", "'docs' twice" } },
+        { "bad-receipt-store", new[] { "OfficeAgent:Receipts:StoreUri", "https://" } },
     };
 
     [Theory]
@@ -888,6 +898,57 @@ public class McpStorageProviderTests
                     ConnectionId = "library", TenantId = "t", ClientId = "c", ClientSecret = "s",
                     ReadOnly = true, CreationDriveId = "b!drive", CreationFolderItemId = "01FOLDER"
                 });
+                break;
+            case "sharepoint-read-only-with-output":
+                options.SharePointConnections.Add(new SharePointConnectionOptions
+                {
+                    ConnectionId = "library", TenantId = "t", ClientId = "c", ClientSecret = "s",
+                    ReadOnly = true, OutputFolder = "b!drive/01OUTPUT"
+                });
+                break;
+            case "sharepoint-bad-output":
+                options.SharePointConnections.Add(new SharePointConnectionOptions
+                {
+                    ConnectionId = "library", TenantId = "t", ClientId = "c", ClientSecret = "s", OutputFolder = "Edited"
+                });
+                break;
+            case "sharepoint-secret-and-identity":
+                options.SharePointConnections.Add(new SharePointConnectionOptions
+                {
+                    ConnectionId = "library", TenantId = "t", ClientId = "c", ClientSecret = "s", ManagedIdentityClientId = "system"
+                });
+                break;
+            case "sharepoint-two-registration-stores":
+                options.SharePointConnections.Add(new SharePointConnectionOptions
+                {
+                    ConnectionId = "library", TenantId = "t", ClientId = "c", ClientSecret = "s",
+                    RegistrationIndexPath = "/data/registrations.json", RegistrationStoreUri = "https://account.blob.core.windows.net/registrations"
+                });
+                break;
+            case "sharepoint-bad-registration-store":
+                options.SharePointConnections.Add(new SharePointConnectionOptions
+                {
+                    ConnectionId = "library", TenantId = "t", ClientId = "c", ClientSecret = "s", RegistrationStoreUri = "registrations"
+                });
+                break;
+            case "stateless-with-session":
+                options.StatelessHttp = true;
+                options.EphemeralConnectionId = "session";
+                break;
+            case "access-rules-without-principal":
+                options.AccessRules.Add(new ConnectionAccessRuleOptions { ConnectionId = "docs", ReadGroups = { "readers" } });
+                break;
+            case "access-rule-without-connection":
+                options.TrustEasyAuthPrincipal = true;
+                options.AccessRules.Add(new ConnectionAccessRuleOptions { ReadGroups = { "readers" } });
+                break;
+            case "access-rule-twice":
+                options.TrustEasyAuthPrincipal = true;
+                options.AccessRules.Add(new ConnectionAccessRuleOptions { ConnectionId = "docs", ReadGroups = { "readers" } });
+                options.AccessRules.Add(new ConnectionAccessRuleOptions { ConnectionId = "docs", WriteGroups = { "writers" } });
+                break;
+            case "bad-receipt-store":
+                options.Receipts.StoreUri = "http://account.blob.core.windows.net/receipts";
                 break;
             default: throw new ArgumentOutOfRangeException(nameof(configuration));
         }

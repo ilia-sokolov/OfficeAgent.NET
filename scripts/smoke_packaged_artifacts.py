@@ -641,6 +641,49 @@ def verify_docx_bytes(content: bytes, expected_text: str) -> None:
         raise SmokeError(f"exported document does not contain {expected_text!r}")
 
 
+def verify_cli(executable: Path, workdir: Path, env: dict[str, str]) -> None:
+    """The officeagent command line on the installed executable: fill, find, refusal, usage.
+
+    Each command is checked by its exit code and by the file it wrote or left alone, so a
+    command that printed success without writing fails here.
+    """
+    folder = workdir / "cli"
+    folder.mkdir()
+    source = folder / "quote.docx"
+    source.write_bytes(build_template_docx())
+    original = source.read_bytes()
+    output = folder / "filled.docx"
+
+    def cli(*args: str, stdin: str | None = None) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [str(executable), "cli", *args], input=stdin, capture_output=True, text=True,
+            cwd=folder, env=env, timeout=CALL_TIMEOUT_SECONDS, check=False)
+
+    filled = cli("fill", str(source), "--set", "CustomerName=Contoso Research", "-o", str(output), "--json")
+    if filled.returncode != 0:
+        raise SmokeError(f"cli fill exited {filled.returncode}: {filled.stderr[-800:]}")
+    if json.loads(filled.stdout).get("done") is not True:
+        raise SmokeError(f"cli fill did not report done: {filled.stdout[-800:]}")
+    verify_docx_bytes(output.read_bytes(), "Contoso Research")
+    if source.read_bytes() != original:
+        raise SmokeError("cli fill with -o changed the source file")
+
+    found = cli("find", str(output), "Contoso", "--json")
+    if found.returncode != 0 or "Contoso" not in found.stdout:
+        raise SmokeError(f"cli find exited {found.returncode}: {found.stdout[-400:]} {found.stderr[-400:]}")
+
+    refused = cli("replace", str(source), "Fabrikam", "Contoso", "--in-place")
+    if refused.returncode != 1 or json.loads(refused.stderr).get("code") != "anchor-not-found":
+        raise SmokeError(f"cli replace of absent text exited {refused.returncode}: {refused.stderr[-800:]}")
+    if source.read_bytes() != original:
+        raise SmokeError("a refused cli replace changed the file")
+
+    usage = cli("replace", str(source), "Quote", "Offer")
+    if usage.returncode != 2:
+        raise SmokeError(f"cli write without -o exited {usage.returncode}, expected 2")
+    print("cli=passed")
+
+
 def verify_stdin_eof_exit(command: list[str], cwd: Path, env: dict[str, str]) -> None:
     """Closing stdin must end the process, not leave an orphan holding CI open."""
     with StdioServer(command, cwd, env) as server:
@@ -913,6 +956,7 @@ def smoke(artifacts: Path, version: str, dotnet: str) -> None:
         with StdioServer(command, workdir, env) as server:
             verify_document_workflow(server, version)
         verify_http_health(executable, workdir, env, version)
+        verify_cli(executable, workdir, env)
 
         verify_stdin_eof_exit(command, workdir, env)
         verify_malformed_request(command, workdir, env)

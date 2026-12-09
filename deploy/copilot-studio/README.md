@@ -4,6 +4,18 @@ Connector definitions for a hosted OfficeAgent.NET MCP server. They give an admi
 something to version, review and import. Copilot Studio's MCP onboarding wizard is simpler for
 one agent, and is covered in [deployment and client setup](../../docs/deployment.md).
 
+The quickest path is the [setup script](../azure/README.md#set-up-in-one-command): it deploys
+the server and prints what to paste into Copilot Studio's MCP wizard. Then create an agent from
+one of these, which give its instructions, tools and starter prompts:
+
+| Agent | Job |
+| --- | --- |
+| [Company documents](agents/company-templates.md) | New Word documents and decks from the organization's templates, filled in |
+| [Contract redlining](agents/contract-redlining.md) | Proposed contract changes as tracked changes and comments |
+
+Use the connector files below when an administrator wants a connector to version, review and
+import instead of the wizard.
+
 | File | Use with |
 | --- | --- |
 | `officeagent-oauth.swagger.yaml` | `onBehalfOf`, acting as the signed-in user. This matches the [Azure template](../azure/README.md) |

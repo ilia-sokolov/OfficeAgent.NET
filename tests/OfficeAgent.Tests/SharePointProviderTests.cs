@@ -185,6 +185,72 @@ public class SharePointProviderTests
     }
 
     [Fact]
+    public async Task References_carry_the_browser_link_graph_reports()
+    {
+        using var drive = new FakeGraphDrive();
+        var itemId = drive.Seed("contract.docx", DocxFactory.Contract());
+        var provider = drive.Provider();
+
+        var byId = await provider.RegisterAsync(drive.SourceById(itemId));
+        var byUrl = await provider.RegisterAsync(drive.UrlFor(itemId));
+        using var output = new MemoryStream(DocxFactory.Contract());
+        var saved = await provider.SaveAsync(byId, output, new SaveDocumentOptions { Mode = SaveMode.NewVersion });
+
+        Assert.Equal(FakeGraphDrive.WebUrlFor("contract.docx"), byId.WebUrl);
+        Assert.Equal(FakeGraphDrive.WebUrlFor("contract.docx"), byUrl.WebUrl);
+        Assert.Equal(FakeGraphDrive.WebUrlFor("contract.v2.docx"), saved.WebUrl);
+    }
+
+    [Fact]
+    public async Task An_applied_edit_returns_the_saved_documents_link()
+    {
+        using var drive = new FakeGraphDrive();
+        var provider = drive.Provider();
+        var reference = await provider.RegisterAsync(drive.SourceById(drive.Seed("contract.docx", DocxFactory.Contract())));
+        var tools = new OfficeAgentTools(new OfficeAgentClient(new DocumentProviderRegistry(new IDocumentProvider[] { provider }), new WordModule()));
+        using var hits = JsonDocument.Parse(await tools.FindInDocument("legal", reference.ItemId, "Acme Corp"));
+        var hit = hits.RootElement[0];
+        var plan = "{\"operations\":[{\"op\":\"changeText\",\"target\":{\"paraId\":\"" + hit.GetProperty("paraId").GetString() +
+                   "\",\"expect\":\"Acme Corp\",\"occurrence\":" + hit.GetProperty("occurrence").GetInt32() +
+                   "},\"mode\":\"Direct\",\"with\":\"Contoso\"}]}";
+
+        using var result = JsonDocument.Parse(await tools.ApplyPlan("legal", reference.ItemId, plan, saveMode: "NewDocument", newName: "copy.docx"));
+
+        Assert.True(result.RootElement.GetProperty("committed").GetBoolean());
+        Assert.Equal(FakeGraphDrive.WebUrlFor("copy.docx"), result.RootElement.GetProperty("outputWebUrl").GetString());
+        Assert.Equal(FakeGraphDrive.WebUrlFor("copy.docx"),
+            result.RootElement.GetProperty("receipt").GetProperty("outputDocument").GetProperty("webUrl").GetString());
+    }
+
+    [Fact]
+    public async Task A_teams_file_link_registers_the_file_it_wraps()
+    {
+        using var drive = new FakeGraphDrive();
+        var itemId = drive.Seed("contract.docx", DocxFactory.Contract());
+        var provider = drive.Provider();
+        var teams = "https://teams.microsoft.com/l/file/0D1E2F3A-0000-4000-8000-000000000001?tenantId=t" +
+                    "&fileType=docx&objectUrl=" + Uri.EscapeDataString(drive.UrlFor(itemId)) + "&baseUrl=x&serviceName=teams";
+
+        var added = await provider.RegisterAsync(teams);
+
+        Assert.Equal("contract.docx", added.Name);
+    }
+
+    [Fact]
+    public async Task A_teams_link_without_the_file_address_says_which_link_to_paste()
+    {
+        using var drive = new FakeGraphDrive();
+        var provider = drive.Provider();
+
+        var refused = await Assert.ThrowsAsync<DocumentProviderException>(() =>
+            provider.RegisterAsync("https://teams.microsoft.com/l/message/19:abc/123?tenantId=t"));
+
+        Assert.Equal(ProviderErrorCode.InvalidArgument, refused.Code);
+        Assert.Contains("Copy link", refused.Message);
+        Assert.Equal(0, drive.WriteRequests);
+    }
+
+    [Fact]
     public async Task Register_accepts_the_graph_resource_path_form()
     {
         using var drive = new FakeGraphDrive();
@@ -451,6 +517,90 @@ public class SharePointProviderTests
 
         // Registrations live in the host's store, not in SharePoint, so removing one still works.
         await provider.RemoveAsync(reference);
+    }
+
+    [Fact]
+    public async Task With_an_output_folder_a_new_copy_is_named_as_edited()
+    {
+        using var drive = new FakeGraphDrive();
+        var itemId = drive.Seed("Contract.docx", DocxFactory.Contract());
+        var provider = drive.Provider(outputFolder: $"{FakeGraphDrive.DriveId}/{FakeGraphDrive.FolderId}");
+        var source = await provider.RegisterAsync(drive.SourceById(itemId));
+
+        var first = await provider.SaveAsync(source, new MemoryStream(DocxFactory.Contract()),
+            new SaveDocumentOptions { Mode = SaveMode.NewVersion });
+        var second = await provider.SaveAsync(source, new MemoryStream(DocxFactory.Contract()),
+            new SaveDocumentOptions { Mode = SaveMode.NewDocument });
+        var fromCopy = await provider.SaveAsync(second, new MemoryStream(DocxFactory.Contract()),
+            new SaveDocumentOptions { Mode = SaveMode.NewVersion });
+        var named = await provider.SaveAsync(source, new MemoryStream(DocxFactory.Contract()),
+            new SaveDocumentOptions { Mode = SaveMode.NewDocument, NewName = "Signed.docx" });
+
+        Assert.Equal("Contract (edited).docx", first.Name);
+        Assert.Equal("Contract (edited 2).docx", second.Name);
+        Assert.Equal("Contract (edited 3).docx", fromCopy.Name);
+        Assert.Equal("Signed.docx", named.Name);
+        Assert.Equal(FakeGraphDrive.WebUrlFor("Contract (edited).docx"), first.WebUrl);
+        Assert.False(drive.HasName("Contract.v2.docx"));
+    }
+
+    [Fact]
+    public async Task A_connection_without_a_creation_folder_creates_in_its_output_folder()
+    {
+        using var drive = new FakeGraphDrive();
+        var provider = drive.Provider(configureCreation: false, outputFolder: $"{FakeGraphDrive.DriveId}/{FakeGraphDrive.FolderId}");
+
+        var created = await provider.CreateAsync("Brief.docx", new MemoryStream(DocxFactory.Contract()));
+
+        Assert.Equal("Brief.docx", created.Name);
+        Assert.True(drive.HasName("Brief.docx"));
+    }
+
+    [Fact]
+    public async Task An_output_folder_that_names_a_file_is_a_configuration_error()
+    {
+        using var drive = new FakeGraphDrive();
+        var itemId = drive.Seed("Contract.docx", DocxFactory.Contract());
+        var provider = drive.Provider(outputFolder: drive.SourceById(itemId));
+        var source = await provider.RegisterAsync(drive.SourceById(itemId));
+
+        var error = await Assert.ThrowsAsync<DocumentProviderException>(() => provider.SaveAsync(
+            source, new MemoryStream(DocxFactory.Contract()), new SaveDocumentOptions { Mode = SaveMode.NewVersion }));
+
+        Assert.Equal(ProviderErrorCode.ConfigurationError, error.Code);
+        Assert.Contains("OutputFolder", error.Message, StringComparison.Ordinal);
+        Assert.Equal(0, drive.WriteRequests);
+    }
+
+    [Fact]
+    public async Task A_sign_in_the_token_provider_refuses_names_the_connection_and_sends_nothing()
+    {
+        using var drive = new FakeGraphDrive();
+        var itemId = drive.Seed("Contract.docx", DocxFactory.Contract());
+        var provider = drive.Provider(tokens: new RefusingTokens(ProviderErrorCode.ConsentRequired));
+
+        var error = await Assert.ThrowsAsync<DocumentProviderException>(() => provider.RegisterAsync(drive.SourceById(itemId)));
+
+        Assert.Equal(ProviderErrorCode.ConsentRequired, error.Code);
+        Assert.Equal("legal", error.ConnectionId);
+        Assert.False(drive.SawAuthorizedGraphCall);
+    }
+
+    private sealed class RefusingTokens(ProviderErrorCode code) : IAccessTokenProvider
+    {
+        public Task<string> GetAccessTokenAsync(CancellationToken cancellationToken = default) =>
+            throw new DocumentProviderException(code, "refused");
+    }
+
+    [Fact]
+    public void A_read_only_connection_cannot_also_name_an_output_folder()
+    {
+        using var drive = new FakeGraphDrive();
+
+        var error = Assert.Throws<ArgumentException>(() => drive.Provider(
+            configureCreation: false, readOnly: true, outputFolder: $"{FakeGraphDrive.DriveId}/{FakeGraphDrive.FolderId}"));
+
+        Assert.Contains("OutputFolder", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -995,6 +1145,9 @@ public class SharePointProviderTests
         /// <summary>A sharing-style URL registration source for a seeded item.</summary>
         public string UrlFor(string itemId) => $"{ShareHost}/{itemId}";
 
+        /// <summary>The browser link the fake Graph reports for an item with this name.</summary>
+        public static string WebUrlFor(string name) => Handler.WebUrlFor(name);
+
         public bool HasName(string name) => _byName.ContainsKey(name);
 
         /// <summary>Every request that is not a GET, to Graph or to an upload session.</summary>
@@ -1007,11 +1160,14 @@ public class SharePointProviderTests
             long uploadSessionThresholdBytes = 4 * 1024 * 1024,
             int uploadSessionChunkBytes = 10 * 1024 * 1024,
             bool readOnly = false,
-            string connectionId = "legal") => new(
+            string connectionId = "legal",
+            string? outputFolder = null,
+            IAccessTokenProvider? tokens = null) => new(
             new SharePointDocumentProviderOptions
             {
                 ConnectionId = connectionId,
                 ReadOnly = readOnly,
+                OutputFolder = outputFolder,
                 GraphBaseUrl = GraphBase,
                 MaximumBytes = maximumBytes,
                 UploadSessionThresholdBytes = uploadSessionThresholdBytes,
@@ -1020,7 +1176,7 @@ public class SharePointProviderTests
                 CreationFolderItemId = configureCreation ? FolderId : string.Empty
             },
             _http,
-            new FakeTokens(),
+            tokens ?? new FakeTokens(),
             registrationStore);
 
         public void Dispose() => _http.Dispose();
@@ -1310,6 +1466,17 @@ public class SharePointProviderTests
                     return Item(entry);
                 }
 
+                // GET /items/{folderId} - the one folder every item lives in.
+                if (request.Method == HttpMethod.Get &&
+                    (rest == FolderId || rest.StartsWith(FolderId + "?", StringComparison.Ordinal)))
+                    return Json(new Dictionary<string, object?>
+                    {
+                        ["id"] = FolderId,
+                        ["name"] = "Contracts",
+                        ["folder"] = new Dictionary<string, object?> { ["childCount"] = _drive._byId.Count },
+                        ["parentReference"] = new Dictionary<string, object?> { ["driveId"] = DriveId }
+                    });
+
                 // GET /items/{id}
                 if (request.Method == HttpMethod.Get)
                 {
@@ -1347,8 +1514,13 @@ public class SharePointProviderTests
                 {
                     ["mimeType"] = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                 },
-                ["@microsoft.graph.downloadUrl"] = $"{DownloadHost}/{entry.Id}"
+                ["@microsoft.graph.downloadUrl"] = $"{DownloadHost}/{entry.Id}",
+                ["webUrl"] = WebUrlFor(entry.Name)
             });
+
+            /// <summary>The browser link Graph reports for an item, as SharePoint builds it from the name.</summary>
+            internal static string WebUrlFor(string name) =>
+                $"https://contoso.fake/sites/legal/Shared%20Documents/{Uri.EscapeDataString(name)}";
 
             internal static HttpResponseMessage Json(object payload) => new(HttpStatusCode.OK)
             {

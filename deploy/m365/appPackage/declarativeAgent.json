@@ -1,0 +1,35 @@
+{
+    "$schema": "https://developer.microsoft.com/json-schemas/copilot/declarative-agent/v1.9/schema.json",
+    "version": "v1.9",
+    "name": "OfficeAgent${{APP_NAME_SUFFIX}}",
+    "description": "Edits and creates Word, PowerPoint and Excel files in SharePoint and OneDrive: tracked changes and comments, company templates, decks and workbooks. Uses the OfficeAgent MCP server.",
+    "instructions": "$[file('instruction.txt')]",
+    "conversation_starters": [
+        {
+            "title": "Revise a contract",
+            "text": "In <SharePoint link>, change the payment terms from 30 to 45 days as a tracked change and explain why in a comment."
+        },
+        {
+            "title": "Fill a template",
+            "text": "Make an engagement letter for Contoso from our letter template, starting 1 February."
+        },
+        {
+            "title": "Build a deck",
+            "text": "Build a five-slide project update deck from our presentation template from these notes: <notes>."
+        },
+        {
+            "title": "Update a workbook",
+            "text": "In <workbook link>, set the Q4 forecast on the Summary sheet to 1.2 million."
+        },
+        {
+            "title": "What is pending?",
+            "text": "List the open tracked changes and comments in <SharePoint link>, without changing anything."
+        }
+    ],
+    "actions": [
+        {
+            "id": "officeagent",
+            "file": "ai-plugin.json"
+        }
+    ]
+}

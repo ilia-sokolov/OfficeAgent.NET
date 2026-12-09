@@ -37,7 +37,7 @@ public class McpServerTests
         var tools = OfficeAgentMcpServer.BuildToolset(options);
 
         var names = tools.Select(t => t.ProtocolTool.Name).ToArray();
-        Assert.Equal(16, names.Length);
+        Assert.Equal(17, names.Length);
         Assert.Contains("open_document", names);
         Assert.Contains("list_documents", names);
         Assert.Contains("find_templates", names);
@@ -47,6 +47,7 @@ public class McpServerTests
         Assert.Contains("find_in_document", names);
         Assert.Contains("preview_plan", names);
         Assert.Contains("apply_plan", names);
+        Assert.Contains("apply_reviewed_plan", names);
         Assert.DoesNotContain("populate_template_batch", names);
         Assert.Contains("compare_documents", names);
         Assert.Contains("register_document", names);
@@ -68,7 +69,7 @@ public class McpServerTests
 
         options.AllowCreation = true;
         var names = OfficeAgentMcpServer.BuildToolset(options).Select(t => t.ProtocolTool.Name).ToArray();
-        Assert.Equal(21, names.Length);
+        Assert.Equal(22, names.Length);
         Assert.Contains("create_document", names);
         Assert.Contains("populate_template_batch", names);
 
@@ -88,7 +89,7 @@ public class McpServerTests
 
         var names = OfficeAgentMcpServer.BuildToolset(options).Select(t => t.ProtocolTool.Name).ToArray();
 
-        Assert.Equal(7, names.Length);
+        Assert.Equal(8, names.Length);
         Assert.DoesNotContain("list_documents", names);
         Assert.DoesNotContain("find_templates", names);
         Assert.DoesNotContain("populate_template_batch", names);
@@ -106,7 +107,7 @@ public class McpServerTests
 
         options.AllowCreation = true;
         names = OfficeAgentMcpServer.BuildToolset(options).Select(t => t.ProtocolTool.Name).ToArray();
-        Assert.Equal(13, names.Length);
+        Assert.Equal(14, names.Length);
         Assert.Contains("create_document", names);
         Assert.Contains("populate_template_batch", names);
         Assert.Contains("discover_template", names);
@@ -617,14 +618,62 @@ public class McpServerTests
             Assert.False(annotations.ReadOnlyHint == true && annotations.DestructiveHint == true, $"{tool.Name} is read-only and destructive");
         }
 
-        // Every annotated name is a tool the server really publishes, so the table cannot drift.
-        Assert.Equal(ToolAnnotations.ByName.Keys.OrderBy(name => name), tools.Keys.OrderBy(name => name));
+        // Every annotated name is a tool the server really publishes in one profile or the
+        // other, so the table cannot drift.
+        options.ToolProfile = "Copilot";
+        var copilot = OfficeAgentMcpServer.CreateTools(provider.GetRequiredService<OfficeAgent.AgentFramework.OfficeAgentTools>(), options)
+            .Select(tool => tool.ProtocolTool)
+            .ToList();
+        options.ToolProfile = "Full";
+        Assert.Equal(ToolAnnotations.ByName.Keys.OrderBy(name => name),
+            tools.Keys.Union(copilot.Select(tool => tool.Name)).OrderBy(name => name));
 
         // The tools that save over a document in place are the only destructive ones.
-        Assert.Equal(new[] { "apply_plan", "edit_document", "edit_documents", "refresh_document" },
+        Assert.Equal(new[] { "apply_plan", "apply_reviewed_plan", "edit_document", "edit_documents", "refresh_document" },
             tools.Values.Where(tool => tool.Annotations!.DestructiveHint == true).Select(tool => tool.Name).OrderBy(name => name));
         Assert.True(tools["inspect_document"].Annotations!.ReadOnlyHint);
         Assert.False(tools["remove_document"].Annotations!.ReadOnlyHint);
+    }
+
+    [Fact]
+    public void The_copilot_profile_publishes_ten_tools_and_short_instructions()
+    {
+        using var root = new TemporaryRoot();
+        var services = new ServiceCollection();
+        var options = new OfficeAgentMcpOptions
+        {
+            AllowRegistration = true,
+            AllowCreation = true,
+            ToolProfile = "copilot",
+            StrictToolSchemas = false,
+            FileSystemConnections = { new FileSystemConnectionOptions { ConnectionId = "documents", RootPath = root.Path } }
+        };
+        OfficeAgentMcpServer.AddOfficeAgentMcp(services, options);
+        using var provider = services.BuildServiceProvider();
+
+        var tools = OfficeAgentMcpServer.CreateTools(provider.GetRequiredService<OfficeAgent.AgentFramework.OfficeAgentTools>(), options)
+            .Select(tool => tool.ProtocolTool)
+            .ToList();
+        var instructions = OfficeAgentMcpServer.InstructionsFor(options);
+
+        Assert.Equal(10, tools.Count);
+        Assert.Contains(tools, tool => tool.Name == "list_connections");
+        Assert.All(tools, tool => Assert.True(tool.Description!.Length <= 1000, $"{tool.Name}: {tool.Description!.Length}"));
+        Assert.Equal(new[] { "revise_document", "update_workbook" },
+            tools.Where(tool => tool.Annotations!.DestructiveHint == true).Select(tool => tool.Name).OrderBy(name => name));
+        Assert.True(instructions.Length < 2048, $"{instructions.Length} characters");
+        Assert.Contains("\"documents\"", instructions, StringComparison.Ordinal);
+        Assert.DoesNotContain("register_document", instructions, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void An_unknown_tool_profile_stops_the_server_and_names_the_value()
+    {
+        var options = new OfficeAgentMcpOptions { ToolProfile = "Teams" };
+
+        var error = Assert.Throws<InvalidOperationException>(() => new ServiceCollection().AddOfficeAgentMcp(options));
+
+        Assert.Contains("ToolProfile is 'Teams'", error.Message, StringComparison.Ordinal);
     }
 
     private static OfficeAgentMcpOptions OptionsFor(TemporaryRoot root) => new()

@@ -416,7 +416,9 @@ class RepositoryReleaseInventoryTests(unittest.TestCase):
     def test_inventory_covers_every_packable_source_project_and_framework(self) -> None:
         inventory = release_evidence.load_inventory(release_evidence.DEFAULT_INVENTORY)
         inventoried = {package["project"]: package for package in inventory["packages"]}
-        projects = sorted((ROOT / "src").glob("*/*.csproj"))
+        projects = sorted(
+            project for project in (ROOT / "src").glob("*/*.csproj")
+            if (ET.parse(project).getroot().findtext(".//IsPackable") or "").strip().lower() != "false")
         relative_projects = {project.relative_to(ROOT).as_posix() for project in projects}
         self.assertEqual(relative_projects, set(inventoried))
 

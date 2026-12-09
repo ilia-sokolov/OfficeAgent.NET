@@ -1,10 +1,12 @@
 name: publish python
 
-# Publishes the officeagent-mcp wheels to PyPI for an existing release. The wheels are built
-# from that release's standalone archives, never rebuilt from source: each archive must match
-# the release's SHA256SUMS and carry the build attestation of the publish workflow that made it.
-# Every platform the runners cover installs its wheel and runs the server before anything is
-# uploaded, and PyPI receives the wheels through trusted publishing with its own attestations.
+# Publishes the officeagent-engine platform wheels and the officeagent-mcp launcher wheel to PyPI
+# for an existing release. The engine wheels are built from that release's standalone archives,
+# never rebuilt from source: each archive must match the release's SHA256SUMS and carry the build
+# attestation of the publish workflow that made it. Every platform the runners cover installs the
+# launcher with its pinned engine and runs the server before anything is uploaded, and PyPI
+# receives the wheels through trusted publishing with its own attestations. The engine goes
+# first, so the launcher is never on PyPI without the engine version it pins.
 
 on:
   workflow_dispatch:
@@ -108,7 +110,18 @@ jobs:
           name: wheels
           path: dist
 
-      - name: Publish to PyPI
+      - name: Separate the launcher from the engine wheels
+        run: |
+          mkdir launcher
+          mv dist/officeagent_mcp-*.whl launcher/
+          ls dist launcher
+
+      - name: Publish the engine to PyPI
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           packages-dir: dist
+
+      - name: Publish the launcher to PyPI
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: launcher

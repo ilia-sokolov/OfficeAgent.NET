@@ -137,7 +137,7 @@ public class AiToolsTests
         Assert.Equal("not-found", parsed.RootElement.GetProperty("errors")[0].GetProperty("code").GetString());
     }
 
-    private sealed class ToolsWorkspace : IDisposable
+    internal sealed class ToolsWorkspace : IDisposable
     {
         private readonly ServiceProvider _serviceProvider;
 

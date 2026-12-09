@@ -1,9 +1,13 @@
-// OfficeAgent MCP server. One binary, two transports:
+// OfficeAgent MCP server. One binary, two MCP transports and the library bridge:
 //
 //   officeagent-mcp --stdio       local hosting as a child process of an MCP
 //                                 client (Claude Desktop, VS Code, an agent SDK)
 //   officeagent-mcp               streamable HTTP on ASP.NET Core for cloud or
 //                                 shared hosting; MCP endpoint at /, health at /healthz
+//   officeagent-mcp --bridge      the library protocol the officeagent Python package
+//                                 speaks; not MCP (docs/library-bridge.md)
+//   officeagent-mcp cli ...       the officeagent command line on local files; the
+//                                 officeagent Python package installs it as `officeagent`
 //
 // Configuration comes from appsettings.json, an optional JSON file named by --config or
 // OFFICEAGENT_CONFIG, environment variables prefixed OfficeAgent__, and the command line,
@@ -14,10 +18,28 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Azure.Monitor.OpenTelemetry.AspNetCore;
+using OpenTelemetry.Trace;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using OfficeAgent.Mcp;
 using OfficeAgent.SharePoint;
+
+// The library protocol for the Python package: not MCP, and no configuration, connections or
+// host. Checked first so nothing else writes to stdout. See docs/library-bridge.md.
+if (args.Contains("--bridge", StringComparer.OrdinalIgnoreCase))
+{
+    Environment.ExitCode = await OfficeAgent.Bridge.BridgeHost.RunAsync(
+        Console.OpenStandardInput(), Console.OpenStandardOutput());
+    return;
+}
+
+// The command line, checked as early: it prints to stdout itself and runs no host.
+if (args.Length > 0 && string.Equals(args[0], "cli", StringComparison.OrdinalIgnoreCase))
+{
+    Environment.ExitCode = await OfficeAgent.Bridge.CliHost.RunAsync(args.Skip(1).ToArray(), Console.Out, Console.Error);
+    return;
+}
 
 var serverAssembly = typeof(OfficeAgentMcpServer).Assembly;
 var version = OfficeAgentMcpServer.ReportedVersion(
@@ -41,6 +63,12 @@ if (UseStdio(args, configurationPath))
     if (OfficeAgentMcpServer.StartupNotice(options) is { } notice)
         Console.Error.WriteLine(notice);
 
+    // Access rules check the signed-in user, and a stdio server has none.
+    if (options.AccessRules.Count > 0)
+        throw new InvalidOperationException(
+            "OfficeAgent:AccessRules needs the HTTP transport behind Easy Auth; a stdio server has no signed-in user.");
+    var receipts = OfficeAgentMcpServer.CreateReceiptSink(options, ReceiptLogger());
+
     builder.Services
         .AddMcpServer(o =>
         {
@@ -48,7 +76,13 @@ if (UseStdio(args, configurationPath))
             o.ServerInstructions = OfficeAgentMcpServer.InstructionsFor(options);
         })
         .WithStdioServerTransport()
-        .WithTools(OfficeAgentMcpServer.BuildToolset(options));
+        .WithRequestFilters(filters =>
+        {
+            filters.AddCallToolFilter(ToolTelemetry.Filter);
+            if (receipts is not null) filters.AddCallToolFilter(receipts.Filter);
+        })
+        .WithTools(OfficeAgentMcpServer.BuildToolset(options))
+        .WithResources(OfficeAgentMcpServer.CreateResources(options));
 
     await builder.Build().RunAsync();
 }
@@ -65,15 +99,36 @@ else
     // The session connection keeps each MCP session's documents apart, keyed by the session id
     // on the request, so the tools need the current request.
     builder.Services.AddHttpContextAccessor();
-    var (tools, sessionStore) = OfficeAgentMcpServer.BuildToolsetWithSessionStore(options);
+    var (policy, principal) = OfficeAgentMcpServer.AccessFor(options);
+    var (tools, sessionStore) = OfficeAgentMcpServer.BuildToolsetWithSessionStore(options, policy, principal);
+    var receipts = OfficeAgentMcpServer.CreateReceiptSink(options, ReceiptLogger());
     builder.Services
         .AddMcpServer(o =>
         {
             o.ServerInfo = new() { Name = OfficeAgentMcpServer.ServerName, Version = version };
             o.ServerInstructions = OfficeAgentMcpServer.InstructionsFor(options);
         })
-        .WithHttpTransport(t => OfficeAgentMcpServer.FreeDocumentsWhenSessionEnds(t, sessionStore))
-        .WithTools(tools);
+        .WithHttpTransport(t =>
+        {
+            t.Stateless = options.StatelessHttp;
+            OfficeAgentMcpServer.FreeDocumentsWhenSessionEnds(t, sessionStore);
+        })
+        .WithRequestFilters(filters =>
+        {
+            filters.AddCallToolFilter(ToolTelemetry.Filter);
+            if (receipts is not null) filters.AddCallToolFilter(receipts.Filter);
+        })
+        .WithTools(tools)
+        .WithResources(OfficeAgentMcpServer.CreateResources(options));
+
+    // Traces go to Application Insights only when the host names one. Each tool call is one span
+    // with no document content; see ToolTelemetry.
+    if (!string.IsNullOrWhiteSpace(builder.Configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"]))
+    {
+        builder.Services.AddOpenTelemetry()
+            .UseAzureMonitor()
+            .WithTracing(tracing => tracing.AddSource(ToolTelemetry.SourceName));
+    }
 
     var app = builder.Build();
 
@@ -93,6 +148,11 @@ else
     app.MapGet("/healthz", () => Results.Ok(new { status = "ok", server = OfficeAgentMcpServer.ServerName, version }));
     await app.RunAsync();
 }
+
+// Logs to stderr, which is safe in both transports: stdout carries JSON-RPC under stdio.
+static ILogger ReceiptLogger() =>
+    LoggerFactory.Create(b => b.AddConsole(o => o.LogToStandardErrorThreshold = LogLevel.Trace))
+        .CreateLogger("OfficeAgent.Receipts");
 
 static bool UsesOnBehalfOf(OfficeAgentMcpOptions options) =>
     options.SharePointConnections.Any(c =>

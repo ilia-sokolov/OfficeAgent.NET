@@ -120,6 +120,44 @@ public sealed class CreateFromTemplateTests
         Assert.Equal(templateBytes, File.ReadAllBytes(Path.Combine(workspace.Root, "copy.docx")));
     }
 
+    // ── Content the caller holds ─────────────────────────────────────────
+
+    [Fact]
+    public async Task Held_content_is_saved_as_a_new_document_and_a_dotx_becomes_a_docx()
+    {
+        using var workspace = new Workspace();
+        var attachment = DocxFactory.Contract();
+        var dotx = Retyped(DocxFactory.Contract(), WordprocessingDocumentType.Template);
+
+        var saved = await workspace.Client.CreateFromContentAsync("workspace", "attachment.docx", new MemoryStream(attachment));
+        var retyped = await workspace.Client.CreateFromContentAsync("workspace", "from-template.docx", new MemoryStream(dotx));
+
+        Assert.True(saved.Committed);
+        Assert.Equal("attachment.docx", saved.Document!.Name);
+        Assert.Equal(attachment, File.ReadAllBytes(Path.Combine(workspace.Root, "attachment.docx")));
+        Assert.Equal(WordDocument, MainContentType(File.ReadAllBytes(Path.Combine(workspace.Root, "from-template.docx"))));
+        Assert.True(retyped.Committed);
+    }
+
+    [Fact]
+    public async Task Held_content_is_refused_when_unreadable_mismatched_or_macro_enabled()
+    {
+        using var workspace = new Workspace();
+
+        var mismatch = await Assert.ThrowsAsync<DocumentProviderException>(() =>
+            workspace.Client.CreateFromContentAsync("workspace", "deck.pptx", new MemoryStream(DocxFactory.Contract())));
+        await Assert.ThrowsAsync<MacroEnabledDocumentException>(() =>
+            workspace.Client.CreateFromContentAsync("workspace", "macro.docx",
+                new MemoryStream(Retyped(DocxFactory.Contract(), WordprocessingDocumentType.MacroEnabledDocument))));
+        await Assert.ThrowsAnyAsync<Exception>(() =>
+            workspace.Client.CreateFromContentAsync("workspace", "junk.docx", new MemoryStream(new byte[] { 1, 2, 3, 4 })));
+
+        Assert.Equal(ProviderErrorCode.InvalidArgument, mismatch.Code);
+        Assert.False(File.Exists(Path.Combine(workspace.Root, "deck.pptx")));
+        Assert.False(File.Exists(Path.Combine(workspace.Root, "macro.docx")));
+        Assert.False(File.Exists(Path.Combine(workspace.Root, "junk.docx")));
+    }
+
     [Fact]
     public async Task A_pptx_template_takes_the_plan()
     {
@@ -267,6 +305,51 @@ public sealed class CreateFromTemplateTests
         Assert.True(created.RootElement.GetProperty("committed").GetBoolean(), created.RootElement.ToString());
         Assert.Equal("letter.docx", created.RootElement.GetProperty("outputName").GetString());
         Assert.Equal(WordDocument, MainContentType(File.ReadAllBytes(Path.Combine(workspace.Root, "letter.docx"))));
+    }
+
+    [Fact]
+    public async Task A_document_made_from_a_labelled_template_keeps_and_reports_the_label()
+    {
+        using var workspace = new Workspace();
+        var template = ProtectedContentTests.WithProperties(Retyped(DocxFactory.Contract(), WordprocessingDocumentType.Template), "true");
+        File.WriteAllBytes(Path.Combine(workspace.Root, "labelled.dotx"), template);
+        var tools = new OfficeAgentTools(workspace.Client) { RequireSensitivityLabel = true };
+
+        using var created = JsonDocument.Parse(await tools.CreateDocument(
+            "workspace", "letter.docx", "", templateSource: Path.Combine(workspace.Root, "labelled.dotx")));
+
+        Assert.True(created.RootElement.GetProperty("committed").GetBoolean(), created.RootElement.ToString());
+        var label = created.RootElement.GetProperty("sensitivityLabel");
+        Assert.Equal("11111111-2222-3333-4444-555555555555", label.GetProperty("id").GetString());
+        Assert.Equal("Confidential", label.GetProperty("name").GetString());
+        var inspected = await workspace.Client.InspectAsync("workspace", created.RootElement.GetProperty("outputDocumentId").GetString()!);
+        Assert.Contains(inspected.Nodes, n => n.Kind == "sensitivityLabel" && n.Name == "Confidential");
+    }
+
+    [Fact]
+    public async Task An_unlabelled_template_is_refused_when_a_label_is_required_and_nothing_is_written()
+    {
+        using var workspace = new Workspace();
+        File.WriteAllBytes(Path.Combine(workspace.Root, "plain.dotx"), Retyped(DocxFactory.Contract(), WordprocessingDocumentType.Template));
+
+        var strict = new OfficeAgentTools(workspace.Client) { RequireSensitivityLabel = true };
+        using var refused = JsonDocument.Parse(await strict.CreateDocument(
+            "workspace", "letter.docx", "", templateSource: Path.Combine(workspace.Root, "plain.dotx")));
+        Assert.Equal("sensitivity-label-required", refused.RootElement.GetProperty("errors")[0].GetProperty("code").GetString());
+        Assert.False(File.Exists(Path.Combine(workspace.Root, "letter.docx")));
+
+        // A label that was removed does not count.
+        File.WriteAllBytes(Path.Combine(workspace.Root, "removed.dotx"),
+            ProtectedContentTests.WithProperties(Retyped(DocxFactory.Contract(), WordprocessingDocumentType.Template), "false"));
+        using var removed = JsonDocument.Parse(await strict.CreateDocument(
+            "workspace", "memo.docx", "", templateSource: Path.Combine(workspace.Root, "removed.dotx")));
+        Assert.Equal("sensitivity-label-required", removed.RootElement.GetProperty("errors")[0].GetProperty("code").GetString());
+
+        // Off by default: the document is made and reports no label.
+        using var made = JsonDocument.Parse(await new OfficeAgentTools(workspace.Client).CreateDocument(
+            "workspace", "letter.docx", "", templateSource: Path.Combine(workspace.Root, "plain.dotx")));
+        Assert.True(made.RootElement.GetProperty("committed").GetBoolean(), made.RootElement.ToString());
+        Assert.Equal(JsonValueKind.Null, made.RootElement.GetProperty("sensitivityLabel").ValueKind);
     }
 
     [Fact]

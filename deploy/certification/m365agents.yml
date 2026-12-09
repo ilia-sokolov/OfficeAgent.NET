@@ -1,0 +1,34 @@
+# yaml-language-server: $schema=https://aka.ms/m365-agents-toolkits/v1.13/yaml.schema.json
+# Builds and validates the OfficeAgent listing package: an agent connector for a hosted server.
+version: v1.13
+
+environmentFolderPath: ./env
+
+provision:
+  - uses: teamsApp/create
+    with:
+      name: OfficeAgent
+    writeToEnvironmentFile:
+      teamsAppId: TEAMS_APP_ID
+
+  # Registers Microsoft Entra sign-in for the server. The connector's authorization names it.
+  - uses: oauth/register
+    with:
+      name: officeagent
+      appId: ${{TEAMS_APP_ID}}
+      flow: authorizationCode
+      identityProvider: MicrosoftEntra
+      baseUrl: ${{OFFICEAGENT_MCP_URL}}
+      clientId: ${{OFFICEAGENT_API_CLIENT_ID}}
+    writeToEnvironmentFile:
+      configurationId: MCP_AUTH_ID_OFFICEAGENT
+
+  - uses: teamsApp/zipAppPackage
+    with:
+      manifestPath: ./manifest.json
+      outputZipPath: ./build/officeagent.${{TEAMSFX_ENV}}.zip
+      outputFolder: ./build
+
+  - uses: teamsApp/validateAppPackage
+    with:
+      appPackagePath: ./build/officeagent.${{TEAMSFX_ENV}}.zip

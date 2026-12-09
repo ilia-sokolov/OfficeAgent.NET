@@ -1,0 +1,39 @@
+{
+    "$schema": "https://developer.microsoft.com/json-schemas/teams/v1.30/MicrosoftTeams.schema.json",
+    "manifestVersion": "1.30",
+    "version": "1.0.0",
+    "id": "${{TEAMS_APP_ID}}",
+    "developer": {
+        "name": "OfficeAgent.NET",
+        "websiteUrl": "https://github.com/ilia-sokolov/OfficeAgent.NET",
+        "privacyUrl": "https://github.com/ilia-sokolov/OfficeAgent.NET/blob/main/PRIVACY.md",
+        "termsOfUseUrl": "https://github.com/ilia-sokolov/OfficeAgent.NET/blob/main/LICENSE"
+    },
+    "icons": {
+        "color": "color.png",
+        "outline": "outline.png"
+    },
+    "name": {
+        "short": "OfficeAgent${{APP_NAME_SUFFIX}}",
+        "full": "OfficeAgent for Word, PowerPoint and Excel"
+    },
+    "description": {
+        "short": "Edit and create Word, PowerPoint and Excel files in SharePoint.",
+        "full": "Revises Word documents with tracked changes and comments, fills the organization's templates, builds decks from them and updates workbooks, all in SharePoint and OneDrive. Every change is checked before it is saved, and each answer links to the saved file. It works through your organization's hosted OfficeAgent MCP server, acting as the signed-in user."
+    },
+    "accentColor": "#FFFFFF",
+    "composeExtensions": [],
+    "copilotAgents": {
+        "declarativeAgents": [
+            {
+                "id": "declarativeAgent",
+                "file": "declarativeAgent.json"
+            }
+        ]
+    },
+    "permissions": [
+        "identity",
+        "messageTeamMembers"
+    ],
+    "validDomains": []
+}

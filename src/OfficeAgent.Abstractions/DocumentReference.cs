@@ -28,6 +28,13 @@ public sealed class DocumentReference
     public string? ContentType { get; init; }
 
     /// <summary>
+    /// Gets a link that opens the document in a browser, such as a SharePoint or OneDrive item's
+    /// web URL, when the provider has one. It carries no credential: opening it still needs the
+    /// user's own access. <see langword="null"/> for providers without a web view.
+    /// </summary>
+    public string? WebUrl { get; init; }
+
+    /// <summary>
     /// Creates a reference to a document inside a filesystem provider connection.
     /// </summary>
     public static DocumentReference ForFileSystem(string connectionId, string itemId, string? version = null) => new()
@@ -102,4 +109,12 @@ public sealed class SaveDocumentOptions
     /// omitted, <c>OfficeAgentClient</c> asks its registered audit actor provider.
     /// </summary>
     public AuditActor? Actor { get; init; }
+
+    /// <summary>
+    /// Gets the SHA-256 (lowercase hex) of the document bytes the caller previewed, from that
+    /// preview's receipt. When set, the save is refused with <c>stale-snapshot</c> unless the
+    /// document read for this save has exactly those bytes, so what is written is what was
+    /// reviewed. The comparison and the save use the same read.
+    /// </summary>
+    public string? ExpectedInputSha256 { get; init; }
 }

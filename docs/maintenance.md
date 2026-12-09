@@ -20,7 +20,8 @@ is best-effort.
 | GitHub repository `ilia-sokolov/OfficeAgent.NET` | Ilia Sokolov (owner and sole collaborator) | Source, issues, private vulnerability reports, CI, releases, the `nuget` environment (Ilia Sokolov is its required reviewer) |
 | NuGet.org account `ilia-sokolov` | Ilia Sokolov | Owns every `OfficeAgent.*` package ID; Trusted Publishing policy for `publish.yml` in environment `nuget` |
 | GitHub Container Registry `ghcr.io/ilia-sokolov/officeagent-mcp` | Ilia Sokolov's GitHub account | The MCP server image, published by the release workflow |
-| PyPI project `officeagent-mcp` | Ilia Sokolov | The Python wheels; a trusted publisher for `publish-python.yml` in environment `pypi` |
+| PyPI project `officeagent-mcp` | Ilia Sokolov | The Python launcher wheel; a trusted publisher for `publish-python.yml` in environment `pypi` |
+| PyPI project `officeagent-engine` | Ilia Sokolov | The engine's platform wheels; the same trusted publisher |
 | MCP Registry namespace `io.github.ilia-sokolov` | Ilia Sokolov's GitHub account | The `officeagent` server entry |
 | Anthropic plugin directory | Not listed | The Claude plugin in `plugins/officeagent`; submission is held until Anthropic grants Verified organization status |
 | `contact@dotaction.io` | dotaction | Fallback security reporting route and commercial enquiries |
@@ -98,8 +99,8 @@ Every package reference in `src`, from its project file. There is no central
 
 Projects that are not packages add their own: the fuzz target uses `SharpFuzz` 2.3.0, and the
 samples use Microsoft Agent Framework, Semantic Kernel, Azure OpenAI and ClosedXML. The PyPI
-wheels and the Claude plugin's launcher carry no Python dependencies beyond `officeagent-mcp`
-itself.
+wheels carry no Python dependencies beyond `officeagent-mcp` pinning `officeagent-engine`, and
+the Claude plugin's launcher none beyond `officeagent-mcp`.
 
 ## Releases and recovery
 
@@ -119,4 +120,6 @@ checks. It also covers recovery:
 [CONTRIBUTING](../CONTRIBUTING.md) covers local development, what changes need discussion first,
 and style. The [compatibility policy](compatibility.md) is the rule for anything public: a change
 that alters `docs/csharp-api.md` or `docs/wire-contract.md` is a contract change, which CI makes
-visible on every pull request.
+visible on every pull request. `docs/library-contract.json` is checked the same way; a change to
+it raises the [library bridge](library-bridge.md) contract version, and the Python package
+regenerates its types from the new file.

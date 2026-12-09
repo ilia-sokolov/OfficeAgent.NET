@@ -157,11 +157,14 @@ and optimistic-concurrency conflicts instead of guessing.
 - [Generated C# API reference](csharp-api.md) - public types and members from every library package.
 - [Document plans](document-plans.md) — operation JSON and validation codes.
 - [MCP server](mcp-server.md) — transports, settings, tools, and response contracts.
+- [Command line](cli.md) — `officeagent` commands for editing files from a terminal, a script or an agent's shell, with exit codes.
+- [Library bridge](library-bridge.md) — the line protocol the Python library uses, saving safely, and the generated contract.
 
 ### Maintainer and historical evidence
 
 - [Maintenance and continuity](maintenance.md) - ownership, release accounts, runtime lifecycle, and repository continuity.
 - [Releasing](releasing.md) — the maintainer steps for NuGet, PyPI, the MCP Registry, GitHub releases, and repository metadata.
+- [Conformance checks](conformance.md) — each external format OfficeAgent publishes to and the CI check that holds it.
 - [Fuzz target](../tests/OfficeAgent.Fuzz/README.md) - feed arbitrary bytes to inspection locally with SharpFuzz and libFuzzer.
 - [Adoption validation](adoption-validation.md) — fresh-user trials required before broad promotion; blank rows are not evidence.
 - [v0.9.0 agent selection evaluation](../evaluations/agent-selection/v0.9.0/README.md) - historical controlled protocol with explicit live-evidence limits.

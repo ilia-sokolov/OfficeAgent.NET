@@ -30,17 +30,25 @@
     <ProjectReference Include="..\OfficeAgent.PowerPoint\OfficeAgent.PowerPoint.csproj" />
     <ProjectReference Include="..\OfficeAgent.Excel\OfficeAgent.Excel.csproj" />
     <ProjectReference Include="..\OfficeAgent.Excel.Calculation\OfficeAgent.Excel.Calculation.csproj" />
+    <ProjectReference Include="..\OfficeAgent.Bridge\OfficeAgent.Bridge.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="ModelContextProtocol.AspNetCore" Version="1.4.1" />
     <PackageReference Include="Microsoft.Extensions.AI" Version="10.11.0" />
+    <!-- Exports one trace per tool call to Application Insights, only when APPLICATIONINSIGHTS_CONNECTION_STRING is set. -->
+    <PackageReference Include="Azure.Monitor.OpenTelemetry.AspNetCore" Version="1.6.0" />
   </ItemGroup>
 
   <ItemGroup>
     <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" Pack="false" />
     <!-- NuGet.org builds the MCP tab of the package page from this file. -->
     <None Include="..\..\server.json" Pack="true" PackagePath=".mcp\server.json" Visible="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The review view (MCP Apps), served as ui://officeagent/review. -->
+    <EmbeddedResource Include="ReviewApp.html" LogicalName="OfficeAgent.Mcp.ReviewApp.html" />
   </ItemGroup>
 
 </Project>

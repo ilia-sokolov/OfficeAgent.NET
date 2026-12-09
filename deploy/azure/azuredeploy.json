@@ -5,7 +5,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.46.1.21595",
-      "templateHash": "15812883588955743878"
+      "templateHash": "9690538812994101629"
     }
   },
   "parameters": {
@@ -45,10 +45,29 @@
         "description": "Application (client) id of the middle-tier API app registration."
       }
     },
+    "credentialType": {
+      "type": "string",
+      "defaultValue": "ClientSecret",
+      "allowedValues": [
+        "ClientSecret",
+        "ManagedIdentity"
+      ],
+      "metadata": {
+        "description": "How the server proves it is the API app in the On-Behalf-Of exchange. ClientSecret: a secret, from apiClientSecret or Key Vault. ManagedIdentity: a federated credential on the app registration that trusts this deployment's managed identity, so there is no secret (see the federatedCredential outputs)."
+      }
+    },
     "apiClientSecret": {
       "type": "securestring",
+      "defaultValue": "",
       "metadata": {
-        "description": "Client secret of that app registration, used for the On-Behalf-Of exchange."
+        "description": "Client secret of that app registration, used for the On-Behalf-Of exchange. Leave empty with keyVaultSecretUri or credentialType ManagedIdentity."
+      }
+    },
+    "keyVaultSecretUri": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Key Vault secret URI holding the client secret, such as https://myvault.vault.azure.net/secrets/officeagent-api. The vault must use Azure RBAC and be in this resource group; the server identity is given Key Vault Secrets User on it, which needs Owner or User Access Administrator. Used instead of apiClientSecret."
       }
     },
     "connectionId": {
@@ -62,9 +81,69 @@
       "type": "int",
       "defaultValue": 1,
       "minValue": 0,
-      "maxValue": 1,
+      "maxValue": 10,
       "metadata": {
         "description": "Instances kept running. 0 saves money, and the first call after idle starts slowly."
+      }
+    },
+    "maxReplicas": {
+      "type": "int",
+      "defaultValue": 1,
+      "minValue": 1,
+      "maxValue": 10,
+      "metadata": {
+        "description": "Most instances to run. Above 1, the server runs stateless and keeps registrations in Blob Storage so every instance resolves the same ids. Granting the identity access to that storage needs Owner or User Access Administrator on the resource group."
+      }
+    },
+    "keepReceipts": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "Copy every committed receipt into a Blob container with a time-based retention policy, so the record of each write cannot be changed or deleted for receiptRetentionDays. Needs Owner or User Access Administrator on the resource group."
+      }
+    },
+    "receiptRetentionDays": {
+      "type": "int",
+      "defaultValue": 365,
+      "minValue": 1,
+      "maxValue": 146000,
+      "metadata": {
+        "description": "Days each receipt is kept unchangeable. The policy starts unlocked; lock it in the portal once agreed."
+      }
+    },
+    "applicationInsights": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "Send one trace span per tool call (tool, connection, outcome, user object id; no document content) to a new Application Insights resource."
+      }
+    },
+    "infrastructureSubnetId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Subnet for the Container Apps environment, to run inside your virtual network: a resource id of an empty /23 or larger subnet. Empty: no virtual network."
+      }
+    },
+    "internalOnly": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "With a subnet: reach the server only from inside the virtual network."
+      }
+    },
+    "accessRules": {
+      "type": "array",
+      "defaultValue": [],
+      "metadata": {
+        "description": "Who may use which connection, by Entra group object id or app role: [ { connectionId, readGroups: [], writeGroups: [] } ]. Read groups read and preview; write groups also save and create. Once any rule is set, a connection without one is closed. Empty: every signed-in user may use every connection, as themselves."
+      }
+    },
+    "requireSensitivityLabel": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "Refuse to make documents from templates that carry no Microsoft Purview sensitivity label."
       }
     },
     "revisionAuthorFromActor": {
@@ -73,14 +152,148 @@
       "metadata": {
         "description": "Author tracked changes and comments with the signed-in user's display name."
       }
+    },
+    "toolProfile": {
+      "type": "string",
+      "defaultValue": "Copilot",
+      "allowedValues": [
+        "Copilot",
+        "Full"
+      ],
+      "metadata": {
+        "description": "Tools to publish. Copilot: ten job-shaped tools for Copilot Studio and Microsoft 365 Copilot. Full: every tool, for coding agents and custom hosts."
+      }
+    },
+    "outputFolder": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "SharePoint folder for new copies and new documents, as a folder URL or a driveId/itemId pair. Empty: new copies are saved beside the source and nothing new is created."
+      }
+    },
+    "templatesFolder": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "SharePoint folder holding the organization's templates, as a folder URL or a driveId/itemId pair. Added as a read-only connection named templates. Empty: no templates connection."
+      }
+    },
+    "allowedExtensions": {
+      "type": "array",
+      "defaultValue": [
+        ".docx",
+        ".pptx",
+        ".xlsx"
+      ],
+      "metadata": {
+        "description": "File extensions agents may open and save on the documents connection."
+      }
+    },
+    "extraAudiences": {
+      "type": "array",
+      "defaultValue": [],
+      "metadata": {
+        "description": "More token audiences to accept, such as the application id of a Microsoft 365 Copilot agent that calls the server directly."
+      }
+    },
+    "graphBaseUrl": {
+      "type": "string",
+      "defaultValue": "https://graph.microsoft.com/v1.0",
+      "metadata": {
+        "description": "Microsoft Graph base URL. Change for a sovereign cloud, for example https://graph.microsoft.us/v1.0."
+      }
+    },
+    "federatedTokenAudience": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Audience of the managed identity token the federated credential accepts. Empty: the one for this cloud (api://AzureADTokenExchange, or the USGov or China variant)."
+      }
     }
   },
   "variables": {
+    "copy": [
+      {
+        "name": "documentExtensions",
+        "count": "[length(parameters('allowedExtensions'))]",
+        "input": {
+          "name": "[format('OfficeAgent__SharePointConnections__0__AllowedExtensions__{0}', copyIndex('documentExtensions'))]",
+          "value": "[parameters('allowedExtensions')[copyIndex('documentExtensions')]]"
+        }
+      },
+      {
+        "name": "templateExtensionSettings",
+        "count": "[length(variables('templateExtensions'))]",
+        "input": {
+          "name": "[format('OfficeAgent__SharePointConnections__1__AllowedExtensions__{0}', copyIndex('templateExtensionSettings'))]",
+          "value": "[variables('templateExtensions')[copyIndex('templateExtensionSettings')]]"
+        }
+      }
+    ],
     "suffix": "[uniqueString(resourceGroup().id, parameters('name'))]",
     "share": "officeagent-data",
-    "issuer": "[format('{0}{1}/v2.0', environment().authentication.loginEndpoint, parameters('tenantId'))]"
+    "loginEndpoint": "[environment().authentication.loginEndpoint]",
+    "loginAuthority": "[if(endsWith(variables('loginEndpoint'), '/'), take(variables('loginEndpoint'), sub(length(variables('loginEndpoint')), 1)), variables('loginEndpoint'))]",
+    "issuer": "[format('{0}{1}/v2.0', variables('loginEndpoint'), parameters('tenantId'))]",
+    "graphScope": "[format('{0}/.default', replace(parameters('graphBaseUrl'), '/v1.0', ''))]",
+    "useManagedIdentity": "[equals(parameters('credentialType'), 'ManagedIdentity')]",
+    "useBlob": "[or(greater(parameters('maxReplicas'), 1), parameters('keepReceipts'))]",
+    "tokenExchangeAudience": "[if(not(empty(parameters('federatedTokenAudience'))), parameters('federatedTokenAudience'), if(equals(environment().name, 'AzureUSGovernment'), 'api://AzureADTokenExchangeUSGov', if(equals(environment().name, 'AzureChinaCloud'), 'api://AzureADTokenExchangeChina', 'api://AzureADTokenExchange')))]",
+    "storageBlobDataContributor": "ba92f5b4-2d11-453d-a403-e96b0029c9fe",
+    "keyVaultSecretsUser": "4633458b-17de-408a-b874-0445c86b69e6",
+    "useKeyVault": "[and(not(variables('useManagedIdentity')), not(empty(parameters('keyVaultSecretUri'))))]",
+    "keyVaultName": "[if(variables('useKeyVault'), split(split(parameters('keyVaultSecretUri'), '//')[1], '.')[0], 'none')]",
+    "documentsConnection": [
+      {
+        "name": "OfficeAgent__SharePointConnections__0__ConnectionId",
+        "value": "[parameters('connectionId')]"
+      },
+      {
+        "name": "OfficeAgent__SharePointConnections__0__AuthMode",
+        "value": "onBehalfOf"
+      },
+      {
+        "name": "OfficeAgent__SharePointConnections__0__TenantId",
+        "value": "[parameters('tenantId')]"
+      },
+      {
+        "name": "OfficeAgent__SharePointConnections__0__ClientId",
+        "value": "[parameters('apiClientId')]"
+      },
+      {
+        "name": "OfficeAgent__SharePointConnections__0__GraphBaseUrl",
+        "value": "[parameters('graphBaseUrl')]"
+      },
+      {
+        "name": "OfficeAgent__SharePointConnections__0__LoginAuthority",
+        "value": "[variables('loginAuthority')]"
+      },
+      {
+        "name": "OfficeAgent__SharePointConnections__0__OnBehalfOfScope",
+        "value": "[variables('graphScope')]"
+      }
+    ],
+    "outputSettings": "[if(empty(parameters('outputFolder')), createArray(), createArray(createObject('name', 'OfficeAgent__AllowCreation', 'value', 'true'), createObject('name', 'OfficeAgent__SharePointConnections__0__OutputFolder', 'value', parameters('outputFolder'))))]",
+    "templateExtensions": [
+      ".dotx",
+      ".potx",
+      ".xltx",
+      ".docx",
+      ".pptx",
+      ".xlsx"
+    ],
+    "accessSettings": "[flatten(map(range(0, length(parameters('accessRules'))), lambda('i', concat(createArray(createObject('name', format('OfficeAgent__AccessRules__{0}__ConnectionId', lambdaVariables('i')), 'value', parameters('accessRules')[lambdaVariables('i')].connectionId)), map(range(0, length(coalesce(tryGet(parameters('accessRules')[lambdaVariables('i')], 'readGroups'), createArray()))), lambda('j', createObject('name', format('OfficeAgent__AccessRules__{0}__ReadGroups__{1}', lambdaVariables('i'), lambdaVariables('j')), 'value', parameters('accessRules')[lambdaVariables('i')].readGroups[lambdaVariables('j')]))), map(range(0, length(coalesce(tryGet(parameters('accessRules')[lambdaVariables('i')], 'writeGroups'), createArray()))), lambda('j', createObject('name', format('OfficeAgent__AccessRules__{0}__WriteGroups__{1}', lambdaVariables('i'), lambdaVariables('j')), 'value', parameters('accessRules')[lambdaVariables('i')].writeGroups[lambdaVariables('j')])))))))]",
+    "scaleSettings": "[if(greater(parameters('maxReplicas'), 1), createArray(createObject('name', 'OfficeAgent__StatelessHttp', 'value', 'true')), createArray())]",
+    "telemetrySettings": "[if(parameters('applicationInsights'), createArray(createObject('name', 'APPLICATIONINSIGHTS_CONNECTION_STRING', 'secretRef', 'appinsights-connection-string')), createArray())]",
+    "clientSecret": "[if(variables('useManagedIdentity'), createArray(), if(variables('useKeyVault'), createArray(createObject('name', 'api-client-secret', 'keyVaultUrl', parameters('keyVaultSecretUri'), 'identity', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-id-{1}', parameters('name'), variables('suffix'))))), createArray(createObject('name', 'api-client-secret', 'value', parameters('apiClientSecret')))))]"
   },
   "resources": [
+    {
+      "type": "Microsoft.ManagedIdentity/userAssignedIdentities",
+      "apiVersion": "2023-01-31",
+      "name": "[format('{0}-id-{1}', parameters('name'), variables('suffix'))]",
+      "location": "[parameters('location')]"
+    },
     {
       "type": "Microsoft.OperationalInsights/workspaces",
       "apiVersion": "2023-09-01",
@@ -109,6 +322,92 @@
       }
     },
     {
+      "condition": "[variables('useBlob')]",
+      "type": "Microsoft.Storage/storageAccounts/blobServices",
+      "apiVersion": "2023-05-01",
+      "name": "[format('{0}/{1}', take(format('oa{0}', variables('suffix')), 24), 'default')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.Storage/storageAccounts', take(format('oa{0}', variables('suffix')), 24))]"
+      ]
+    },
+    {
+      "condition": "[greater(parameters('maxReplicas'), 1)]",
+      "type": "Microsoft.Storage/storageAccounts/blobServices/containers",
+      "apiVersion": "2023-05-01",
+      "name": "[format('{0}/{1}/{2}', take(format('oa{0}', variables('suffix')), 24), 'default', 'registrations')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.Storage/storageAccounts/blobServices', take(format('oa{0}', variables('suffix')), 24), 'default')]"
+      ]
+    },
+    {
+      "condition": "[parameters('keepReceipts')]",
+      "type": "Microsoft.Storage/storageAccounts/blobServices/containers",
+      "apiVersion": "2023-05-01",
+      "name": "[format('{0}/{1}/{2}', take(format('oa{0}', variables('suffix')), 24), 'default', 'receipts')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.Storage/storageAccounts/blobServices', take(format('oa{0}', variables('suffix')), 24), 'default')]"
+      ]
+    },
+    {
+      "condition": "[parameters('keepReceipts')]",
+      "type": "Microsoft.Storage/storageAccounts/blobServices/containers/immutabilityPolicies",
+      "apiVersion": "2023-05-01",
+      "name": "[format('{0}/{1}/{2}/{3}', take(format('oa{0}', variables('suffix')), 24), 'default', 'receipts', 'default')]",
+      "properties": {
+        "immutabilityPeriodSinceCreationInDays": "[parameters('receiptRetentionDays')]",
+        "allowProtectedAppendWrites": false
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Storage/storageAccounts/blobServices/containers', take(format('oa{0}', variables('suffix')), 24), 'default', 'receipts')]"
+      ]
+    },
+    {
+      "condition": "[variables('useBlob')]",
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "scope": "[resourceId('Microsoft.Storage/storageAccounts', take(format('oa{0}', variables('suffix')), 24))]",
+      "name": "[guid(resourceId('Microsoft.Storage/storageAccounts', take(format('oa{0}', variables('suffix')), 24)), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-id-{1}', parameters('name'), variables('suffix'))), variables('storageBlobDataContributor'))]",
+      "properties": {
+        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('storageBlobDataContributor'))]",
+        "principalId": "[reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-id-{1}', parameters('name'), variables('suffix'))), '2023-01-31').principalId]",
+        "principalType": "ServicePrincipal"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-id-{1}', parameters('name'), variables('suffix')))]",
+        "[resourceId('Microsoft.Storage/storageAccounts', take(format('oa{0}', variables('suffix')), 24))]"
+      ]
+    },
+    {
+      "condition": "[variables('useKeyVault')]",
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "scope": "[resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName'))]",
+      "name": "[guid(resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName')), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-id-{1}', parameters('name'), variables('suffix'))), variables('keyVaultSecretsUser'))]",
+      "properties": {
+        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('keyVaultSecretsUser'))]",
+        "principalId": "[reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-id-{1}', parameters('name'), variables('suffix'))), '2023-01-31').principalId]",
+        "principalType": "ServicePrincipal"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-id-{1}', parameters('name'), variables('suffix')))]"
+      ]
+    },
+    {
+      "condition": "[parameters('applicationInsights')]",
+      "type": "Microsoft.Insights/components",
+      "apiVersion": "2020-02-02",
+      "name": "[format('{0}-insights-{1}', parameters('name'), variables('suffix'))]",
+      "location": "[parameters('location')]",
+      "kind": "web",
+      "properties": {
+        "Application_Type": "web",
+        "WorkspaceResourceId": "[resourceId('Microsoft.OperationalInsights/workspaces', format('{0}-logs-{1}', parameters('name'), variables('suffix')))]"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.OperationalInsights/workspaces', format('{0}-logs-{1}', parameters('name'), variables('suffix')))]"
+      ]
+    },
+    {
       "type": "Microsoft.Storage/storageAccounts/fileServices",
       "apiVersion": "2023-05-01",
       "name": "[format('{0}/{1}', take(format('oa{0}', variables('suffix')), 24), 'default')]",
@@ -133,6 +432,7 @@
       "name": "[format('{0}-env-{1}', parameters('name'), variables('suffix'))]",
       "location": "[parameters('location')]",
       "properties": {
+        "vnetConfiguration": "[if(empty(parameters('infrastructureSubnetId')), null(), createObject('infrastructureSubnetId', parameters('infrastructureSubnetId'), 'internal', parameters('internalOnly')))]",
         "appLogsConfiguration": {
           "destination": "log-analytics",
           "logAnalyticsConfiguration": {
@@ -168,6 +468,12 @@
       "apiVersion": "2024-03-01",
       "name": "[parameters('name')]",
       "location": "[parameters('location')]",
+      "identity": {
+        "type": "UserAssigned",
+        "userAssignedIdentities": {
+          "[format('{0}', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-id-{1}', parameters('name'), variables('suffix'))))]": {}
+        }
+      },
       "properties": {
         "managedEnvironmentId": "[resourceId('Microsoft.App/managedEnvironments', format('{0}-env-{1}', parameters('name'), variables('suffix')))]",
         "configuration": {
@@ -176,12 +482,7 @@
             "targetPort": 8080,
             "allowInsecure": false
           },
-          "secrets": [
-            {
-              "name": "api-client-secret",
-              "value": "[parameters('apiClientSecret')]"
-            }
-          ]
+          "secrets": "[concat(variables('clientSecret'), if(parameters('applicationInsights'), createArray(createObject('name', 'appinsights-connection-string', 'value', reference(resourceId('Microsoft.Insights/components', format('{0}-insights-{1}', parameters('name'), variables('suffix'))), '2020-02-02').ConnectionString)), createArray()))]"
         },
         "template": {
           "containers": [
@@ -192,56 +493,7 @@
                 "cpu": "[json('0.5')]",
                 "memory": "1Gi"
               },
-              "env": [
-                {
-                  "name": "OfficeAgent__StrictToolSchemas",
-                  "value": "false"
-                },
-                {
-                  "name": "OfficeAgent__RequirePlanSnapshot",
-                  "value": "true"
-                },
-                {
-                  "name": "OfficeAgent__RevisionAuthorFromActor",
-                  "value": "[string(parameters('revisionAuthorFromActor'))]"
-                },
-                {
-                  "name": "OfficeAgent__SharePointConnections__0__ConnectionId",
-                  "value": "[parameters('connectionId')]"
-                },
-                {
-                  "name": "OfficeAgent__SharePointConnections__0__AuthMode",
-                  "value": "onBehalfOf"
-                },
-                {
-                  "name": "OfficeAgent__SharePointConnections__0__TenantId",
-                  "value": "[parameters('tenantId')]"
-                },
-                {
-                  "name": "OfficeAgent__SharePointConnections__0__ClientId",
-                  "value": "[parameters('apiClientId')]"
-                },
-                {
-                  "name": "OfficeAgent__SharePointConnections__0__ClientSecret",
-                  "secretRef": "api-client-secret"
-                },
-                {
-                  "name": "OfficeAgent__SharePointConnections__0__RegistrationIndexPath",
-                  "value": "/data/registrations.json"
-                },
-                {
-                  "name": "OfficeAgent__SharePointConnections__0__AllowedExtensions__0",
-                  "value": ".docx"
-                },
-                {
-                  "name": "OfficeAgent__SharePointConnections__0__AllowedExtensions__1",
-                  "value": ".pptx"
-                },
-                {
-                  "name": "OfficeAgent__SharePointConnections__0__AllowedExtensions__2",
-                  "value": ".xlsx"
-                }
-              ],
+              "env": "[concat(createArray(createObject('name', 'OfficeAgent__StrictToolSchemas', 'value', 'false'), createObject('name', 'OfficeAgent__RequirePlanSnapshot', 'value', 'true'), createObject('name', 'OfficeAgent__RevisionAuthorFromActor', 'value', string(parameters('revisionAuthorFromActor'))), createObject('name', 'OfficeAgent__ToolProfile', 'value', parameters('toolProfile')), createObject('name', 'OfficeAgent__RequireSensitivityLabel', 'value', string(parameters('requireSensitivityLabel'))), createObject('name', 'OfficeAgent__TrustEasyAuthPrincipal', 'value', 'true'), createObject('name', 'AZURE_CLIENT_ID', 'value', reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-id-{1}', parameters('name'), variables('suffix'))), '2023-01-31').clientId)), variables('accessSettings'), variables('scaleSettings'), if(parameters('keepReceipts'), createArray(createObject('name', 'OfficeAgent__Receipts__StoreUri', 'value', format('{0}receipts', reference(resourceId('Microsoft.Storage/storageAccounts', take(format('oa{0}', variables('suffix')), 24)), '2023-05-01').primaryEndpoints.blob)), createObject('name', 'OfficeAgent__Receipts__ManagedIdentityClientId', 'value', reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-id-{1}', parameters('name'), variables('suffix'))), '2023-01-31').clientId)), createArray()), variables('telemetrySettings'), variables('documentsConnection'), createArray(if(variables('useManagedIdentity'), createArray(createObject('name', 'OfficeAgent__SharePointConnections__0__ManagedIdentityClientId', 'value', reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-id-{1}', parameters('name'), variables('suffix'))), '2023-01-31').clientId), createObject('name', 'OfficeAgent__SharePointConnections__0__FederatedTokenAudience', 'value', variables('tokenExchangeAudience'))), createArray(createObject('name', 'OfficeAgent__SharePointConnections__0__ClientSecret', 'secretRef', 'api-client-secret'))), if(variables('useManagedIdentity'), createArray(createObject('name', 'OfficeAgent__SharePointConnections__1__ManagedIdentityClientId', 'value', reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-id-{1}', parameters('name'), variables('suffix'))), '2023-01-31').clientId), createObject('name', 'OfficeAgent__SharePointConnections__1__FederatedTokenAudience', 'value', variables('tokenExchangeAudience'))), createArray(createObject('name', 'OfficeAgent__SharePointConnections__1__ClientSecret', 'secretRef', 'api-client-secret'))))[0], createArray(if(greater(parameters('maxReplicas'), 1), createArray(createObject('name', 'OfficeAgent__SharePointConnections__0__RegistrationStoreUri', 'value', format('{0}registrations', reference(resourceId('Microsoft.Storage/storageAccounts', take(format('oa{0}', variables('suffix')), 24)), '2023-05-01').primaryEndpoints.blob))), createArray(createObject('name', 'OfficeAgent__SharePointConnections__0__RegistrationIndexPath', 'value', '/data/registrations.json'))), if(greater(parameters('maxReplicas'), 1), createArray(createObject('name', 'OfficeAgent__SharePointConnections__1__RegistrationStoreUri', 'value', format('{0}registrations', reference(resourceId('Microsoft.Storage/storageAccounts', take(format('oa{0}', variables('suffix')), 24)), '2023-05-01').primaryEndpoints.blob))), createArray(createObject('name', 'OfficeAgent__SharePointConnections__1__RegistrationIndexPath', 'value', '/data/template-registrations.json'))))[0], variables('documentExtensions'), variables('outputSettings'), if(empty(parameters('templatesFolder')), createArray(), concat(createArray(createObject('name', 'OfficeAgent__SharePointConnections__1__ConnectionId', 'value', 'templates'), createObject('name', 'OfficeAgent__SharePointConnections__1__ReadOnly', 'value', 'true'), createObject('name', 'OfficeAgent__SharePointConnections__1__TemplatesFolder', 'value', parameters('templatesFolder')), createObject('name', 'OfficeAgent__SharePointConnections__1__TemplateLocation', 'value', 'Organization'), createObject('name', 'OfficeAgent__SharePointConnections__1__AuthMode', 'value', 'onBehalfOf'), createObject('name', 'OfficeAgent__SharePointConnections__1__TenantId', 'value', parameters('tenantId')), createObject('name', 'OfficeAgent__SharePointConnections__1__ClientId', 'value', parameters('apiClientId')), createObject('name', 'OfficeAgent__SharePointConnections__1__GraphBaseUrl', 'value', parameters('graphBaseUrl')), createObject('name', 'OfficeAgent__SharePointConnections__1__LoginAuthority', 'value', variables('loginAuthority')), createObject('name', 'OfficeAgent__SharePointConnections__1__OnBehalfOfScope', 'value', variables('graphScope'))), variables('templateExtensionSettings'), createArray(if(variables('useManagedIdentity'), createArray(createObject('name', 'OfficeAgent__SharePointConnections__0__ManagedIdentityClientId', 'value', reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-id-{1}', parameters('name'), variables('suffix'))), '2023-01-31').clientId), createObject('name', 'OfficeAgent__SharePointConnections__0__FederatedTokenAudience', 'value', variables('tokenExchangeAudience'))), createArray(createObject('name', 'OfficeAgent__SharePointConnections__0__ClientSecret', 'secretRef', 'api-client-secret'))), if(variables('useManagedIdentity'), createArray(createObject('name', 'OfficeAgent__SharePointConnections__1__ManagedIdentityClientId', 'value', reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-id-{1}', parameters('name'), variables('suffix'))), '2023-01-31').clientId), createObject('name', 'OfficeAgent__SharePointConnections__1__FederatedTokenAudience', 'value', variables('tokenExchangeAudience'))), createArray(createObject('name', 'OfficeAgent__SharePointConnections__1__ClientSecret', 'secretRef', 'api-client-secret'))))[1], createArray(if(greater(parameters('maxReplicas'), 1), createArray(createObject('name', 'OfficeAgent__SharePointConnections__0__RegistrationStoreUri', 'value', format('{0}registrations', reference(resourceId('Microsoft.Storage/storageAccounts', take(format('oa{0}', variables('suffix')), 24)), '2023-05-01').primaryEndpoints.blob))), createArray(createObject('name', 'OfficeAgent__SharePointConnections__0__RegistrationIndexPath', 'value', '/data/registrations.json'))), if(greater(parameters('maxReplicas'), 1), createArray(createObject('name', 'OfficeAgent__SharePointConnections__1__RegistrationStoreUri', 'value', format('{0}registrations', reference(resourceId('Microsoft.Storage/storageAccounts', take(format('oa{0}', variables('suffix')), 24)), '2023-05-01').primaryEndpoints.blob))), createArray(createObject('name', 'OfficeAgent__SharePointConnections__1__RegistrationIndexPath', 'value', '/data/template-registrations.json'))))[1])))]",
               "volumeMounts": [
                 {
                   "volumeName": "data",
@@ -262,8 +514,8 @@
             }
           ],
           "scale": {
-            "minReplicas": "[parameters('minReplicas')]",
-            "maxReplicas": 1
+            "minReplicas": "[min(parameters('minReplicas'), parameters('maxReplicas'))]",
+            "maxReplicas": "[parameters('maxReplicas')]"
           },
           "volumes": [
             {
@@ -275,8 +527,15 @@
         }
       },
       "dependsOn": [
+        "[extensionResourceId(resourceId('Microsoft.Storage/storageAccounts', take(format('oa{0}', variables('suffix')), 24)), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.Storage/storageAccounts', take(format('oa{0}', variables('suffix')), 24)), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-id-{1}', parameters('name'), variables('suffix'))), variables('storageBlobDataContributor')))]",
         "[resourceId('Microsoft.App/managedEnvironments/storages', format('{0}-env-{1}', parameters('name'), variables('suffix')), 'data')]",
-        "[resourceId('Microsoft.App/managedEnvironments', format('{0}-env-{1}', parameters('name'), variables('suffix')))]"
+        "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-id-{1}', parameters('name'), variables('suffix')))]",
+        "[resourceId('Microsoft.Insights/components', format('{0}-insights-{1}', parameters('name'), variables('suffix')))]",
+        "[resourceId('Microsoft.App/managedEnvironments', format('{0}-env-{1}', parameters('name'), variables('suffix')))]",
+        "[resourceId('Microsoft.Storage/storageAccounts/blobServices/containers/immutabilityPolicies', take(format('oa{0}', variables('suffix')), 24), 'default', 'receipts', 'default')]",
+        "[resourceId('Microsoft.Storage/storageAccounts/blobServices/containers', take(format('oa{0}', variables('suffix')), 24), 'default', 'registrations')]",
+        "[resourceId('Microsoft.Storage/storageAccounts', take(format('oa{0}', variables('suffix')), 24))]",
+        "[extensionResourceId(resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName')), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName')), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-id-{1}', parameters('name'), variables('suffix'))), variables('keyVaultSecretsUser')))]"
       ]
     },
     {
@@ -301,10 +560,7 @@
               "openIdIssuer": "[variables('issuer')]"
             },
             "validation": {
-              "allowedAudiences": [
-                "[parameters('apiClientId')]",
-                "[format('api://{0}', parameters('apiClientId'))]"
-              ]
+              "allowedAudiences": "[concat(createArray(parameters('apiClientId'), format('api://{0}', parameters('apiClientId'))), parameters('extraAudiences'))]"
             }
           }
         }
@@ -321,6 +577,62 @@
         "description": "MCP endpoint to give a client."
       },
       "value": "[format('https://{0}/', reference(resourceId('Microsoft.App/containerApps', parameters('name')), '2024-03-01').configuration.ingress.fqdn)]"
+    },
+    "authorizationUrl": {
+      "type": "string",
+      "metadata": {
+        "description": "Copilot Studio MCP wizard, Manual OAuth: authorization URL."
+      },
+      "value": "[format('{0}{1}/oauth2/v2.0/authorize', variables('loginEndpoint'), parameters('tenantId'))]"
+    },
+    "tokenUrl": {
+      "type": "string",
+      "metadata": {
+        "description": "Copilot Studio MCP wizard, Manual OAuth: token URL and refresh URL."
+      },
+      "value": "[format('{0}{1}/oauth2/v2.0/token', variables('loginEndpoint'), parameters('tenantId'))]"
+    },
+    "scopes": {
+      "type": "string",
+      "metadata": {
+        "description": "Copilot Studio MCP wizard, Manual OAuth: scopes to request."
+      },
+      "value": "[format('api://{0}/access_as_user openid profile offline_access', parameters('apiClientId'))]"
+    },
+    "managedIdentityClientId": {
+      "type": "string",
+      "metadata": {
+        "description": "Client id of the server's managed identity."
+      },
+      "value": "[reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-id-{1}', parameters('name'), variables('suffix'))), '2023-01-31').clientId]"
+    },
+    "managedIdentityPrincipalId": {
+      "type": "string",
+      "metadata": {
+        "description": "Object id of the server managed identity."
+      },
+      "value": "[reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-id-{1}', parameters('name'), variables('suffix'))), '2023-01-31').principalId]"
+    },
+    "federatedCredentialIssuer": {
+      "type": "string",
+      "metadata": {
+        "description": "credentialType ManagedIdentity: add a federated credential to the API app registration with this issuer, ..."
+      },
+      "value": "[format('{0}{1}/v2.0', variables('loginEndpoint'), parameters('tenantId'))]"
+    },
+    "federatedCredentialSubject": {
+      "type": "string",
+      "metadata": {
+        "description": "... this subject (the managed identity's object id) ..."
+      },
+      "value": "[reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-id-{1}', parameters('name'), variables('suffix'))), '2023-01-31').principalId]"
+    },
+    "federatedCredentialAudience": {
+      "type": "string",
+      "metadata": {
+        "description": "... and this audience."
+      },
+      "value": "[variables('tokenExchangeAudience')]"
     }
   }
 }

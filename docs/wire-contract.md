@@ -1511,6 +1511,47 @@ MCP annotations: title "Remove a document registration"; readOnly false, destruc
 }
 ```
 
+### `apply_reviewed_plan` (MCP server only)
+
+MCP annotations: title "Apply a reviewed edit plan"; readOnly false, destructive true, idempotent false, openWorld false.
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "connectionId": {
+      "type": "string"
+    },
+    "documentId": {
+      "type": "string"
+    },
+    "inputSha256": {
+      "type": "string"
+    },
+    "newName": {
+      "default": "",
+      "type": "string"
+    },
+    "planJson": {
+      "type": "string"
+    },
+    "saveMode": {
+      "default": "Replace",
+      "type": "string"
+    }
+  },
+  "required": [
+    "connectionId",
+    "documentId",
+    "planJson",
+    "inputSha256",
+    "saveMode",
+    "newName"
+  ],
+  "type": "object"
+}
+```
+
 ### `list_connections` (MCP server only)
 
 MCP annotations: title "List connections"; readOnly true, destructive false, idempotent true, openWorld false.
@@ -1518,6 +1559,329 @@ MCP annotations: title "List connections"; readOnly true, destructive false, ide
 ```json
 {
   "properties": {},
+  "type": "object"
+}
+```
+
+### Copilot profile
+
+With `ToolProfile=Copilot` the server publishes these tools instead, plus `list_connections`.
+`list_documents` and `find_templates` share their names with the full profile's tools but take fewer
+arguments. Shown with `StrictToolSchemas=false`, the setting Copilot Studio needs.
+
+### `build_deck` (Copilot profile)
+
+MCP annotations: title "Build a presentation"; readOnly false, destructive false, idempotent false, openWorld false.
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "connectionId": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "slides": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "bullets": {
+            "type": "string"
+          },
+          "layout": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "templateConnectionId": {
+      "default": "",
+      "type": "string"
+    },
+    "templateSource": {
+      "default": "",
+      "type": "string"
+    }
+  },
+  "required": [
+    "connectionId",
+    "name",
+    "slides"
+  ],
+  "type": "object"
+}
+```
+
+### `fill_template` (Copilot profile)
+
+MCP annotations: title "Fill a template"; readOnly false, destructive false, idempotent false, openWorld false.
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "connectionId": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "templateConnectionId": {
+      "default": "",
+      "type": "string"
+    },
+    "templateSource": {
+      "type": "string"
+    },
+    "values": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "connectionId",
+    "templateSource",
+    "name",
+    "values"
+  ],
+  "type": "object"
+}
+```
+
+### `find_templates` (Copilot profile)
+
+MCP annotations: title "Find templates"; readOnly true, destructive false, idempotent true, openWorld false.
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "default": "",
+      "type": "string"
+    },
+    "nameContains": {
+      "default": "",
+      "type": "string"
+    }
+  },
+  "type": "object"
+}
+```
+
+### `list_documents` (Copilot profile)
+
+MCP annotations: title "List documents in a connection"; readOnly true, destructive false, idempotent true, openWorld false.
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "connectionId": {
+      "type": "string"
+    },
+    "folder": {
+      "default": "",
+      "type": "string"
+    },
+    "nameContains": {
+      "default": "",
+      "type": "string"
+    }
+  },
+  "required": [
+    "connectionId"
+  ],
+  "type": "object"
+}
+```
+
+### `read_document` (Copilot profile)
+
+MCP annotations: title "Read a document"; readOnly false, destructive false, idempotent false, openWorld false.
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "connectionId": {
+      "type": "string"
+    },
+    "source": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "connectionId",
+    "source"
+  ],
+  "type": "object"
+}
+```
+
+### `review_document` (Copilot profile)
+
+MCP annotations: title "List tracked changes and comments"; readOnly false, destructive false, idempotent false, openWorld false.
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "connectionId": {
+      "type": "string"
+    },
+    "source": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "connectionId",
+    "source"
+  ],
+  "type": "object"
+}
+```
+
+### `revise_document` (Copilot profile)
+
+MCP annotations: title "Revise a document"; readOnly false, destructive true, idempotent false, openWorld false.
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "changes": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "comment": {
+            "type": "string"
+          },
+          "find": {
+            "type": "string"
+          },
+          "replaceWith": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "connectionId": {
+      "type": "string"
+    },
+    "saveAsCopy": {
+      "default": false,
+      "type": "boolean"
+    },
+    "source": {
+      "type": "string"
+    },
+    "tracked": {
+      "default": true,
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "connectionId",
+    "source",
+    "changes"
+  ],
+  "type": "object"
+}
+```
+
+### `save_attachment` (Copilot profile)
+
+MCP annotations: title "Save an attachment"; readOnly false, destructive false, idempotent false, openWorld false.
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "connectionId": {
+      "type": "string"
+    },
+    "contentBase64": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "connectionId",
+    "name",
+    "contentBase64"
+  ],
+  "type": "object"
+}
+```
+
+### `update_workbook` (Copilot profile)
+
+MCP annotations: title "Update cells in a workbook"; readOnly false, destructive true, idempotent false, openWorld false.
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "cells": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "cell": {
+            "type": "string"
+          },
+          "sheet": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "connectionId": {
+      "type": "string"
+    },
+    "saveAsCopy": {
+      "default": false,
+      "type": "boolean"
+    },
+    "source": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "connectionId",
+    "source",
+    "cells"
+  ],
   "type": "object"
 }
 ```
@@ -2034,6 +2398,12 @@ Type: `OfficeAgent.Abstractions.DocumentMergeResult`
             "string",
             "null"
           ]
+        },
+        "webUrl": {
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "type": [
@@ -2101,6 +2471,12 @@ Type: `OfficeAgent.Abstractions.DocumentMergeResult`
                       "string",
                       "null"
                     ]
+                  },
+                  "webUrl": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   }
                 },
                 "type": [
@@ -2144,6 +2520,12 @@ Type: `OfficeAgent.Abstractions.DocumentMergeResult`
               "type": "string"
             },
             "version": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "webUrl": {
               "type": [
                 "string",
                 "null"
@@ -2247,6 +2629,12 @@ Type: `OfficeAgent.Abstractions.TemplateBatchResult`
                   "string",
                   "null"
                 ]
+              },
+              "webUrl": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "type": [
@@ -2330,6 +2718,12 @@ Type: `OfficeAgent.Abstractions.TemplateBatchResult`
                     "type": "string"
                   },
                   "version": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "webUrl": {
                     "type": [
                       "string",
                       "null"
@@ -2617,6 +3011,12 @@ Type: `OfficeAgent.Abstractions.DocumentMergePreview`
                     "type": "string"
                   },
                   "version": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "webUrl": {
                     "type": [
                       "string",
                       "null"
@@ -2927,6 +3327,7 @@ $.outputDocument.itemId: string
 $.outputDocument.name: string
 $.outputDocument.provider: string
 $.outputDocument.version: string
+$.outputDocument.webUrl: null
 $.outputSha256: string
 $.planSha256: string
 $.receiptVersion: string
@@ -2967,6 +3368,7 @@ $.outputContentType: string
 $.outputDocumentId: string
 $.outputName: string
 $.outputVersion: string
+$.outputWebUrl: null
 $.possibleOutput: null
 $.receipt: object
 $.receipt.actor: null
@@ -2979,6 +3381,7 @@ $.receipt.outputDocument.itemId: string
 $.receipt.outputDocument.name: string
 $.receipt.outputDocument.provider: string
 $.receipt.outputDocument.version: string
+$.receipt.outputDocument.webUrl: null
 $.receipt.outputSha256: string
 $.receipt.planSha256: string
 $.receipt.receiptVersion: string
@@ -2987,6 +3390,7 @@ $.receipt.revision.author: string
 $.receipt.revision.timestampUtc: string
 $.receipt.timestampUtc: string
 $.sourceDocumentId: null
+$.summary: string
 $.writeOutcome: string
 ```
 
@@ -3017,6 +3421,7 @@ $.outputContentType: string
 $.outputDocumentId: string
 $.outputName: string
 $.outputVersion: string
+$.outputWebUrl: null
 $.possibleOutput: null
 $.receipt: object
 $.receipt.actor: object
@@ -3032,6 +3437,7 @@ $.receipt.outputDocument.itemId: string
 $.receipt.outputDocument.name: string
 $.receipt.outputDocument.provider: string
 $.receipt.outputDocument.version: string
+$.receipt.outputDocument.webUrl: null
 $.receipt.outputSha256: string
 $.receipt.planSha256: string
 $.receipt.receiptVersion: string
@@ -3040,6 +3446,7 @@ $.receipt.revision.author: string
 $.receipt.revision.timestampUtc: string
 $.receipt.timestampUtc: string
 $.sourceDocumentId: null
+$.summary: string
 $.writeOutcome: string
 ```
 
@@ -3065,6 +3472,7 @@ $.outputContentType: null
 $.outputDocumentId: null
 $.outputName: null
 $.outputVersion: null
+$.outputWebUrl: null
 $.possibleOutput: null
 $.receipt: object
 $.receipt.actor: null
@@ -3079,6 +3487,7 @@ $.receipt.revision.author: string
 $.receipt.revision.timestampUtc: string
 $.receipt.timestampUtc: string
 $.sourceDocumentId: null
+$.summary: string
 $.writeOutcome: string
 ```
 
@@ -3103,6 +3512,7 @@ $.outputContentType: null
 $.outputDocumentId: null
 $.outputName: null
 $.outputVersion: null
+$.outputWebUrl: null
 $.possibleOutput: null
 $.receipt: null
 $.sourceDocumentId: null
@@ -3130,6 +3540,7 @@ $.outputContentType: null
 $.outputDocumentId: null
 $.outputName: null
 $.outputVersion: null
+$.outputWebUrl: null
 $.possibleOutput: null
 $.receipt: null
 $.sourceDocumentId: null
@@ -3156,6 +3567,7 @@ $.outputContentType: null
 $.outputDocumentId: null
 $.outputName: null
 $.outputVersion: null
+$.outputWebUrl: null
 $.possibleOutput: null
 $.receipt: null
 $.sourceDocumentId: string
@@ -3183,6 +3595,7 @@ $.outputContentType: null
 $.outputDocumentId: null
 $.outputName: null
 $.outputVersion: null
+$.outputWebUrl: null
 $.possibleOutput: null
 $.receipt: null
 $.sourceDocumentId: null
@@ -3210,6 +3623,7 @@ $.outputContentType: null
 $.outputDocumentId: null
 $.outputName: null
 $.outputVersion: null
+$.outputWebUrl: null
 $.possibleOutput: null
 $.receipt: null
 $.sourceDocumentId: null
@@ -3237,6 +3651,7 @@ $.outputContentType: null
 $.outputDocumentId: null
 $.outputName: null
 $.outputVersion: null
+$.outputWebUrl: null
 $.possibleOutput: object
 $.possibleOutput.connectionId: string
 $.possibleOutput.expectedSha256: string
@@ -3268,6 +3683,7 @@ $.outputContentType: null
 $.outputDocumentId: null
 $.outputName: null
 $.outputVersion: null
+$.outputWebUrl: null
 $.possibleOutput: object
 $.possibleOutput.connectionId: string
 $.possibleOutput.expectedSha256: string
@@ -3299,6 +3715,7 @@ $.outputContentType: null
 $.outputDocumentId: null
 $.outputName: null
 $.outputVersion: null
+$.outputWebUrl: null
 $.possibleOutput: object
 $.possibleOutput.connectionId: string
 $.possibleOutput.expectedSha256: string
@@ -3330,6 +3747,7 @@ $.outputContentType: null
 $.outputDocumentId: null
 $.outputName: null
 $.outputVersion: null
+$.outputWebUrl: null
 $.possibleOutput: object
 $.possibleOutput.connectionId: string
 $.possibleOutput.expectedSha256: string
@@ -3433,6 +3851,7 @@ $.outputContentType: null
 $.outputDocumentId: null
 $.outputName: null
 $.outputVersion: null
+$.outputWebUrl: null
 $.possibleOutput: null
 $.receipt: null
 $.sourceDocumentId: null
@@ -3455,9 +3874,11 @@ $.outputContentType: string
 $.outputDocumentId: string
 $.outputName: string
 $.outputVersion: string
+$.outputWebUrl: null
 $.possibleOutput: null
 $.receipt: null
 $.sourceDocumentId: null
+$.summary: string
 $.writeOutcome: string
 ```
 
@@ -3488,6 +3909,7 @@ $.outputContentType: string
 $.outputDocumentId: string
 $.outputName: string
 $.outputVersion: string
+$.outputWebUrl: null
 $.possibleOutput: null
 $.receipt: object
 $.receipt.actor: null
@@ -3500,6 +3922,7 @@ $.receipt.outputDocument.itemId: string
 $.receipt.outputDocument.name: string
 $.receipt.outputDocument.provider: string
 $.receipt.outputDocument.version: string
+$.receipt.outputDocument.webUrl: null
 $.receipt.outputSha256: string
 $.receipt.planSha256: string
 $.receipt.receiptVersion: string
@@ -3508,6 +3931,7 @@ $.receipt.revision.author: string
 $.receipt.revision.timestampUtc: string
 $.receipt.timestampUtc: string
 $.sourceDocumentId: null
+$.summary: string
 $.writeOutcome: string
 ```
 
@@ -3533,6 +3957,7 @@ $.outputContentType: null
 $.outputDocumentId: null
 $.outputName: null
 $.outputVersion: null
+$.outputWebUrl: null
 $.possibleOutput: null
 $.receipt: object
 $.receipt.actor: null
@@ -3547,6 +3972,7 @@ $.receipt.revision.author: string
 $.receipt.revision.timestampUtc: string
 $.receipt.timestampUtc: string
 $.sourceDocumentId: null
+$.summary: string
 $.writeOutcome: string
 ```
 
@@ -3571,6 +3997,7 @@ $.outputContentType: null
 $.outputDocumentId: null
 $.outputName: null
 $.outputVersion: null
+$.outputWebUrl: null
 $.possibleOutput: null
 $.receipt: null
 $.sourceDocumentId: null
@@ -3598,6 +4025,7 @@ $.outputContentType: null
 $.outputDocumentId: null
 $.outputName: null
 $.outputVersion: null
+$.outputWebUrl: null
 $.possibleOutput: object
 $.possibleOutput.connectionId: string
 $.possibleOutput.expectedSha256: string
@@ -3826,6 +4254,7 @@ $.outputContentType: string
 $.outputDocumentId: string
 $.outputName: string
 $.outputVersion: string
+$.outputWebUrl: null
 $.possibleOutput: null
 $.receipt: object
 $.receipt.actor: null
@@ -3838,6 +4267,7 @@ $.receipt.outputDocument.itemId: string
 $.receipt.outputDocument.name: string
 $.receipt.outputDocument.provider: string
 $.receipt.outputDocument.version: string
+$.receipt.outputDocument.webUrl: null
 $.receipt.outputSha256: string
 $.receipt.planSha256: string
 $.receipt.receiptVersion: string
@@ -3846,6 +4276,7 @@ $.receipt.revision.author: string
 $.receipt.revision.timestampUtc: string
 $.receipt.timestampUtc: string
 $.sourceDocumentId: string
+$.summary: string
 $.writeOutcome: string
 ```
 
@@ -3871,6 +4302,7 @@ $.outputContentType: null
 $.outputDocumentId: null
 $.outputName: null
 $.outputVersion: null
+$.outputWebUrl: null
 $.possibleOutput: null
 $.receipt: object
 $.receipt.actor: null
@@ -3885,6 +4317,7 @@ $.receipt.revision.author: string
 $.receipt.revision.timestampUtc: string
 $.receipt.timestampUtc: string
 $.sourceDocumentId: string
+$.summary: string
 $.writeOutcome: string
 ```
 
@@ -3908,6 +4341,7 @@ $.outputContentType: null
 $.outputDocumentId: null
 $.outputName: null
 $.outputVersion: null
+$.outputWebUrl: null
 $.possibleOutput: null
 $.receipt: null
 $.sourceDocumentId: string
@@ -3934,6 +4368,7 @@ $.outputContentType: null
 $.outputDocumentId: null
 $.outputName: null
 $.outputVersion: null
+$.outputWebUrl: null
 $.possibleOutput: null
 $.receipt: null
 $.sourceDocumentId: null
@@ -4092,6 +4527,7 @@ $.items[].outputContentType: null
 $.items[].outputDocumentId: null
 $.items[].outputName: null
 $.items[].outputVersion: null
+$.items[].outputWebUrl: null
 $.items[].possibleOutput: null
 $.items[].receipt: null | object
 $.items[].receipt.actor: null
@@ -4108,6 +4544,7 @@ $.items[].receipt.timestampUtc: string
 $.items[].source: string
 $.items[].sourceDocumentId: string
 $.items[].status: string
+$.items[].summary: string
 $.items[].writeOutcome: string
 $.preview: boolean
 $.summary: object
@@ -4155,6 +4592,7 @@ $.items[].outputContentType: null | string
 $.items[].outputDocumentId: null | string
 $.items[].outputName: null | string
 $.items[].outputVersion: null | string
+$.items[].outputWebUrl: null
 $.items[].possibleOutput: null
 $.items[].receipt: null | object
 $.items[].receipt.actor: null
@@ -4167,6 +4605,7 @@ $.items[].receipt.outputDocument.itemId: string
 $.items[].receipt.outputDocument.name: string
 $.items[].receipt.outputDocument.provider: string
 $.items[].receipt.outputDocument.version: string
+$.items[].receipt.outputDocument.webUrl: null
 $.items[].receipt.outputSha256: string
 $.items[].receipt.planSha256: string
 $.items[].receipt.receiptVersion: string
@@ -4177,6 +4616,7 @@ $.items[].receipt.timestampUtc: string
 $.items[].source: string
 $.items[].sourceDocumentId: string
 $.items[].status: string
+$.items[].summary: string
 $.items[].writeOutcome: string
 $.preview: boolean
 $.summary: object
@@ -4212,6 +4652,7 @@ $.items[].outputContentType: null
 $.items[].outputDocumentId: null
 $.items[].outputName: null
 $.items[].outputVersion: null
+$.items[].outputWebUrl: null
 $.items[].possibleOutput: null
 $.items[].receipt: null
 $.items[].source: string
@@ -4249,6 +4690,7 @@ $.outputContentType: null
 $.outputDocumentId: null
 $.outputName: null
 $.outputVersion: null
+$.outputWebUrl: null
 $.possibleOutput: null
 $.receipt: null
 $.sourceDocumentId: null
@@ -4275,6 +4717,7 @@ $.outputContentType: null
 $.outputDocumentId: null
 $.outputName: null
 $.outputVersion: null
+$.outputWebUrl: null
 $.possibleOutput: null
 $.receipt: null
 $.sourceDocumentId: null
@@ -4316,6 +4759,7 @@ $.outputContentType: null
 $.outputDocumentId: null
 $.outputName: null
 $.outputVersion: null
+$.outputWebUrl: null
 $.possibleOutput: null
 $.receipt: null
 $.sourceDocumentId: null
@@ -4365,6 +4809,7 @@ $.outputContentType: null
 $.outputDocumentId: null
 $.outputName: null
 $.outputVersion: null
+$.outputWebUrl: null
 $.possibleOutput: null
 $.receipt: null
 $.sourceDocumentId: null
@@ -4391,6 +4836,7 @@ $.templates[].format: string
 $.templates[].location: string
 $.templates[].name: string
 $.templates[].source: string
+$.templates[].webUrl: null
 ```
 
 State: no connection visible to the caller
@@ -4413,6 +4859,7 @@ $.contentType: string
 $.documentId: string
 $.name: string
 $.version: string
+$.webUrl: null
 ```
 
 State: content is not a package
@@ -4436,6 +4883,7 @@ $.outputContentType: null
 $.outputDocumentId: null
 $.outputName: null
 $.outputVersion: null
+$.outputWebUrl: null
 $.possibleOutput: null
 $.receipt: null
 $.sourceDocumentId: null
@@ -4607,6 +5055,7 @@ $.outputContentType: null
 $.outputDocumentId: null
 $.outputName: null
 $.outputVersion: null
+$.outputWebUrl: null
 $.possibleOutput: null
 $.receipt: null
 $.sourceDocumentId: null
@@ -4634,6 +5083,7 @@ $.outputContentType: null
 $.outputDocumentId: null
 $.outputName: null
 $.outputVersion: null
+$.outputWebUrl: null
 $.possibleOutput: null
 $.receipt: null
 $.sourceDocumentId: null
@@ -4661,6 +5111,7 @@ $.outputContentType: null
 $.outputDocumentId: null
 $.outputName: null
 $.outputVersion: null
+$.outputWebUrl: null
 $.possibleOutput: null
 $.receipt: null
 $.sourceDocumentId: null
@@ -4766,6 +5217,7 @@ $.items[].lastModified: string
 $.items[].length: number
 $.items[].name: string
 $.items[].source: string
+$.items[].webUrl: null
 ```
 
 State: more pages
@@ -4783,6 +5235,7 @@ $.items[].lastModified: string
 $.items[].length: number
 $.items[].name: string
 $.items[].source: string
+$.items[].webUrl: null
 ```
 
 State: connection cannot list
@@ -4806,6 +5259,7 @@ $.outputContentType: null
 $.outputDocumentId: null
 $.outputName: null
 $.outputVersion: null
+$.outputWebUrl: null
 $.possibleOutput: null
 $.receipt: null
 $.sourceDocumentId: null
@@ -4833,6 +5287,7 @@ $.outputContentType: null
 $.outputDocumentId: null
 $.outputName: null
 $.outputVersion: null
+$.outputWebUrl: null
 $.possibleOutput: null
 $.receipt: null
 $.sourceDocumentId: null
@@ -4855,6 +5310,7 @@ $.document.itemId: string
 $.document.name: string
 $.document.provider: string
 $.document.version: string
+$.document.webUrl: null
 $.receipt: object
 $.receipt.actor: null
 $.receipt.inputs: array
@@ -4866,6 +5322,7 @@ $.receipt.inputs[].document.itemId: string
 $.receipt.inputs[].document.name: string
 $.receipt.inputs[].document.provider: string
 $.receipt.inputs[].document.version: string
+$.receipt.inputs[].document.webUrl: null
 $.receipt.inputs[].index: number
 $.receipt.inputs[].sha256: string
 $.receipt.outputDocument: object
@@ -4875,6 +5332,7 @@ $.receipt.outputDocument.itemId: string
 $.receipt.outputDocument.name: string
 $.receipt.outputDocument.provider: string
 $.receipt.outputDocument.version: string
+$.receipt.outputDocument.webUrl: null
 $.receipt.outputSha256: string
 $.receipt.planSha256: string
 $.receipt.receiptVersion: string
@@ -4902,6 +5360,7 @@ $.outputContentType: null
 $.outputDocumentId: null
 $.outputName: null
 $.outputVersion: null
+$.outputWebUrl: null
 $.possibleOutput: object
 $.possibleOutput.connectionId: string
 $.possibleOutput.expectedSha256: string
@@ -4965,6 +5424,7 @@ $.styles[].id: string
 $.styles[].inUseCount: number
 $.styles[].name: string
 $.version: string
+$.webUrl: null
 $.worksheets: array
 ```
 
@@ -4989,6 +5449,7 @@ $.outputContentType: null
 $.outputDocumentId: null
 $.outputName: null
 $.outputVersion: null
+$.outputWebUrl: null
 $.possibleOutput: null
 $.receipt: null
 $.sourceDocumentId: null
@@ -5013,6 +5474,7 @@ $.items[].document.itemId: string
 $.items[].document.name: string
 $.items[].document.provider: string
 $.items[].document.version: string
+$.items[].document.webUrl: null
 $.items[].outcome: string
 $.items[].outputName: string
 $.items[].receipt: object
@@ -5026,6 +5488,7 @@ $.items[].receipt.outputDocument.itemId: string
 $.items[].receipt.outputDocument.name: string
 $.items[].receipt.outputDocument.provider: string
 $.items[].receipt.outputDocument.version: string
+$.items[].receipt.outputDocument.webUrl: null
 $.items[].receipt.outputSha256: string
 $.items[].receipt.planSha256: string
 $.items[].receipt.receiptVersion: string
@@ -5093,6 +5556,7 @@ $.items[].document.itemId: string
 $.items[].document.name: string
 $.items[].document.provider: string
 $.items[].document.version: string
+$.items[].document.webUrl: null
 $.items[].outcome: string
 $.items[].outputName: string
 $.items[].receipt: null | object
@@ -5106,6 +5570,7 @@ $.items[].receipt.outputDocument.itemId: string
 $.items[].receipt.outputDocument.name: string
 $.items[].receipt.outputDocument.provider: string
 $.items[].receipt.outputDocument.version: string
+$.items[].receipt.outputDocument.webUrl: null
 $.items[].receipt.outputSha256: string
 $.items[].receipt.planSha256: string
 $.items[].receipt.receiptVersion: string
@@ -5171,6 +5636,7 @@ $.plan.inputs[].document.itemId: string
 $.plan.inputs[].document.name: string
 $.plan.inputs[].document.provider: string
 $.plan.inputs[].document.version: string
+$.plan.inputs[].document.webUrl: null
 $.plan.inputs[].index: number
 $.plan.inputs[].sha256: string
 $.plan.options: object
@@ -5232,6 +5698,7 @@ $.outputContentType: null
 $.outputDocumentId: null
 $.outputName: null
 $.outputVersion: null
+$.outputWebUrl: null
 $.possibleOutput: null
 $.receipt: object
 $.receipt.actor: null
@@ -5246,6 +5713,7 @@ $.receipt.revision.author: string
 $.receipt.revision.timestampUtc: string
 $.receipt.timestampUtc: string
 $.sourceDocumentId: null
+$.summary: string
 $.writeOutcome: string
 ```
 
@@ -5263,6 +5731,7 @@ $.outputContentType: null
 $.outputDocumentId: null
 $.outputName: null
 $.outputVersion: null
+$.outputWebUrl: null
 $.possibleOutput: null
 $.receipt: object
 $.receipt.actor: null
@@ -5277,6 +5746,7 @@ $.receipt.revision.author: string
 $.receipt.revision.timestampUtc: string
 $.receipt.timestampUtc: string
 $.sourceDocumentId: null
+$.summary: string
 $.writeOutcome: string
 ```
 
@@ -5302,6 +5772,7 @@ $.outputContentType: null
 $.outputDocumentId: null
 $.outputName: null
 $.outputVersion: null
+$.outputWebUrl: null
 $.possibleOutput: null
 $.receipt: object
 $.receipt.actor: null
@@ -5316,6 +5787,7 @@ $.receipt.revision.author: string
 $.receipt.revision.timestampUtc: string
 $.receipt.timestampUtc: string
 $.sourceDocumentId: null
+$.summary: string
 $.writeOutcome: string
 ```
 
@@ -5340,6 +5812,7 @@ $.outputContentType: null
 $.outputDocumentId: null
 $.outputName: null
 $.outputVersion: null
+$.outputWebUrl: null
 $.possibleOutput: null
 $.receipt: null
 $.sourceDocumentId: null
@@ -5366,6 +5839,7 @@ $.outputContentType: null
 $.outputDocumentId: null
 $.outputName: null
 $.outputVersion: null
+$.outputWebUrl: null
 $.possibleOutput: null
 $.receipt: null
 $.sourceDocumentId: string
@@ -5487,6 +5961,7 @@ $.outputContentType: null
 $.outputDocumentId: null
 $.outputName: null
 $.outputVersion: null
+$.outputWebUrl: null
 $.possibleOutput: null
 $.receipt: object
 $.receipt.actor: null
@@ -5501,6 +5976,7 @@ $.receipt.revision.author: string
 $.receipt.revision.timestampUtc: string
 $.receipt.timestampUtc: string
 $.sourceDocumentId: string
+$.summary: string
 $.writeOutcome: string
 ```
 
@@ -5543,6 +6019,7 @@ $.outputContentType: string
 $.outputDocumentId: string
 $.outputName: string
 $.outputVersion: string
+$.outputWebUrl: null
 $.possibleOutput: null
 $.receipt: object
 $.receipt.actor: null
@@ -5555,6 +6032,7 @@ $.receipt.outputDocument.itemId: string
 $.receipt.outputDocument.name: string
 $.receipt.outputDocument.provider: string
 $.receipt.outputDocument.version: string
+$.receipt.outputDocument.webUrl: null
 $.receipt.outputSha256: string
 $.receipt.planSha256: string
 $.receipt.receiptVersion: string
@@ -5563,6 +6041,7 @@ $.receipt.revision.author: string
 $.receipt.revision.timestampUtc: string
 $.receipt.timestampUtc: string
 $.sourceDocumentId: string
+$.summary: string
 $.writeOutcome: string
 ```
 
@@ -5599,6 +6078,7 @@ $.outputContentType: null
 $.outputDocumentId: null
 $.outputName: null
 $.outputVersion: null
+$.outputWebUrl: null
 $.possibleOutput: null
 $.receipt: null
 $.sourceDocumentId: string
@@ -5626,6 +6106,7 @@ $.outputContentType: null
 $.outputDocumentId: null
 $.outputName: null
 $.outputVersion: null
+$.outputWebUrl: null
 $.possibleOutput: null
 $.receipt: null
 $.sourceDocumentId: string
@@ -5643,6 +6124,7 @@ $.contentType: string
 $.documentId: string
 $.name: string
 $.version: string
+$.webUrl: null
 ```
 
 State: file not found
@@ -5666,6 +6148,7 @@ $.outputContentType: null
 $.outputDocumentId: null
 $.outputName: null
 $.outputVersion: null
+$.outputWebUrl: null
 $.possibleOutput: null
 $.receipt: null
 $.sourceDocumentId: null
@@ -5693,6 +6176,7 @@ $.outputContentType: null
 $.outputDocumentId: null
 $.outputName: null
 $.outputVersion: null
+$.outputWebUrl: null
 $.possibleOutput: null
 $.receipt: null
 $.sourceDocumentId: null
@@ -5731,6 +6215,7 @@ $.outputContentType: null
 $.outputDocumentId: null
 $.outputName: null
 $.outputVersion: null
+$.outputWebUrl: null
 $.possibleOutput: null
 $.receipt: null
 $.sourceDocumentId: null
@@ -5744,6 +6229,9 @@ The MCP server binds the `OfficeAgent` section. A configuration file is named by
 their defaults as constructed; `[]` marks a list whose elements take the keys beneath it.
 
 ```text
+OfficeAgent:AccessRules[]:ConnectionId: String = ""
+OfficeAgent:AccessRules[]:ReadGroups: IList<String> = []
+OfficeAgent:AccessRules[]:WriteGroups: IList<String> = []
 OfficeAgent:AllowCreation: Boolean = false
 OfficeAgent:AllowInlineContent: Boolean = false
 OfficeAgent:AllowRegistration: Boolean = true
@@ -5856,7 +6344,10 @@ OfficeAgent:IManageConnections[]:TemplatesFolder: String = ""
 OfficeAgent:IManageConnections[]:TokenPath: String = "/auth/oauth2/token"
 OfficeAgent:IManageConnections[]:Username: String = ""
 OfficeAgent:OfficeTemplates: OfficeTemplateOptions = {"Enabled":false}
+OfficeAgent:Receipts: ReceiptStoreOptions = {"StoreUri":"","ManagedIdentityClientId":""}
 OfficeAgent:RequirePlanSnapshot: Boolean = false
+OfficeAgent:RequireSensitivityLabel: Boolean = false
+OfficeAgent:ReviewApp: Boolean = true
 OfficeAgent:RevisionAuthorFromActor: Boolean = false
 OfficeAgent:SharePointConnections[]:AllowedExtensions: IList<String> = [".docx"]
 OfficeAgent:SharePointConnections[]:AppOnlyScope: String = "https://graph.microsoft.com/.default"
@@ -5869,18 +6360,25 @@ OfficeAgent:SharePointConnections[]:CreationDriveId: String = ""
 OfficeAgent:SharePointConnections[]:CreationFolderItemId: String = ""
 OfficeAgent:SharePointConnections[]:DefaultChangeGranularity: String = "Span"
 OfficeAgent:SharePointConnections[]:DefaultChangeMode: String = "Tracked"
+OfficeAgent:SharePointConnections[]:FederatedTokenAudience: String = "api://AzureADTokenExchange"
 OfficeAgent:SharePointConnections[]:GraphBaseUrl: String = "https://graph.microsoft.com/v1.0"
 OfficeAgent:SharePointConnections[]:LoginAuthority: String = "https://login.microsoftonline.com"
+OfficeAgent:SharePointConnections[]:ManagedIdentityClientId: String = ""
 OfficeAgent:SharePointConnections[]:MaximumBytes: Int64 = 104857600
 OfficeAgent:SharePointConnections[]:OnBehalfOfScope: String = "https://graph.microsoft.com/.default"
+OfficeAgent:SharePointConnections[]:OutputFolder: String = ""
 OfficeAgent:SharePointConnections[]:ReadOnly: Boolean = false
 OfficeAgent:SharePointConnections[]:RegistrationIndexPath: String = ""
+OfficeAgent:SharePointConnections[]:RegistrationStoreUri: String = ""
 OfficeAgent:SharePointConnections[]:RejectFormulaErrors: Boolean = false
 OfficeAgent:SharePointConnections[]:TemplateLocation: String = ""
 OfficeAgent:SharePointConnections[]:TemplatesFolder: String = ""
 OfficeAgent:SharePointConnections[]:TenantId: String = ""
+OfficeAgent:StatelessHttp: Boolean = false
 OfficeAgent:StrictToolSchemas: Boolean = true
+OfficeAgent:ToolProfile: String = "Full"
 OfficeAgent:Transport: String = "http"
+OfficeAgent:TrustEasyAuthPrincipal: Boolean = false
 ```
 
 ## Defaults
@@ -6822,11 +7320,44 @@ Name = ""
 Tables = []
 ```
 
+### `OfficeAgent.AgentFramework.CellValue`
+
+```text
+Cell = ""
+Sheet = ""
+Value = ""
+```
+
+### `OfficeAgent.AgentFramework.FieldValue`
+
+```text
+Field = ""
+Value = ""
+```
+
 ### `OfficeAgent.AgentFramework.OfficeAgentToolsOptions`
 
 ```text
 AllowConnectionAddressing = true
+Profile = Full
 StrictToolSchemas = true
+```
+
+### `OfficeAgent.AgentFramework.RevisionRequest`
+
+```text
+Comment = ""
+Find = ""
+ReplaceWith = ""
+```
+
+### `OfficeAgent.AgentFramework.SlideContent`
+
+```text
+Bullets = ""
+Layout = ""
+Notes = ""
+Title = ""
 ```
 
 ### `OfficeAgent.AmazonS3.AmazonS3DocumentProviderOptions`

@@ -94,6 +94,18 @@ public sealed class SharePointDocumentProviderOptions
     public TemplateLocationKind TemplateLocation { get; set; }
 
     /// <summary>
+    /// Gets or sets the folder new copies are saved to: a SharePoint/OneDrive folder URL or a
+    /// <c>driveId/itemId</c> pair naming the folder. When set, a save with
+    /// <see cref="SaveMode.NewVersion"/> or <see cref="SaveMode.NewDocument"/> writes the copy
+    /// there, named <c>Contract (edited).docx</c>, then <c>Contract (edited 2).docx</c>, and so
+    /// on, unless the save names the copy; and a connection without
+    /// <see cref="CreationDriveId"/> and <see cref="CreationFolderItemId"/> creates new
+    /// documents there. Empty, a copy is saved beside its source as <c>Contract.v2.docx</c>. A
+    /// read-only connection cannot name one.
+    /// </summary>
+    public string? OutputFolder { get; set; }
+
+    /// <summary>
     /// Gets or sets whether the connection refuses every save and creation with
     /// <see cref="ProviderErrorCode.AccessDenied"/> before any request reaches Graph, whatever
     /// the configured identity may write. Registering, opening, listing and using a document as
@@ -165,6 +177,7 @@ public sealed class SharePointDocumentProvider : IDocumentProvider, IDocumentCre
     private readonly HashSet<string> _allowedExtensions;
     private readonly string? _creationDriveId;
     private readonly string? _creationFolderItemId;
+    private ListingFolder? _outputFolder;
 
     /// <summary>Initializes a provider over one tenant's Graph drives.</summary>
     public SharePointDocumentProvider(
@@ -224,7 +237,24 @@ public sealed class SharePointDocumentProvider : IDocumentProvider, IDocumentCre
         TemplateLocation = options.TemplateLocation == TemplateLocationKind.None && TemplatesFolder is not null
             ? TemplateLocationKind.Connection
             : options.TemplateLocation;
+
+        OutputFolder = string.IsNullOrWhiteSpace(options.OutputFolder) ? null : options.OutputFolder!.Trim();
+        if (OutputFolder is not null && !IsUrl(OutputFolder) && !IsAnyDriveItemPair(OutputFolder))
+            throw new ArgumentException(
+                "OutputFolder must be a SharePoint/OneDrive folder URL or a 'driveId/itemId' pair naming the folder.",
+                nameof(options));
+        if (OutputFolder is not null && options.ReadOnly)
+            throw new ArgumentException(
+                ReadOnlyConnections.CreationDestinationNamed("OutputFolder"),
+                nameof(options));
     }
+
+    /// <summary>
+    /// Gets the folder new copies are saved to, as the host configured it, or
+    /// <see langword="null"/> to save them beside their source; see
+    /// <see cref="SharePointDocumentProviderOptions.OutputFolder"/>.
+    /// </summary>
+    public string? OutputFolder { get; }
 
     /// <inheritdoc />
     public string Provider => ProviderName;
@@ -284,15 +314,18 @@ public sealed class SharePointDocumentProvider : IDocumentProvider, IDocumentCre
     {
         if (content is null) throw new ArgumentNullException(nameof(content));
         RefuseWhenReadOnly(itemId: null);
-        if (_creationDriveId is null || _creationFolderItemId is null)
+        if ((_creationDriveId is null || _creationFolderItemId is null) && OutputFolder is null)
             throw Error(
                 ProviderErrorCode.ConfigurationError,
                 "This SharePoint connection has no creation destination. Configure both " +
-                "CreationDriveId and CreationFolderItemId, or register an existing document instead.");
+                "CreationDriveId and CreationFolderItemId, or OutputFolder, or register an existing document instead.");
 
         var fileName = ValidateCreateName(name);
         var payload = await PrepareContentAsync(content, itemId: null, cancellationToken).ConfigureAwait(false);
-        var destination = $"{ItemUrl(_creationDriveId, _creationFolderItemId)}:/{Uri.EscapeDataString(fileName)}:";
+        var (creationDriveId, creationFolderId) = _creationDriveId is not null && _creationFolderItemId is not null
+            ? (_creationDriveId, _creationFolderItemId)
+            : await OutputFolderAsync(cancellationToken).ConfigureAwait(false);
+        var destination = $"{ItemUrl(creationDriveId, creationFolderId)}:/{Uri.EscapeDataString(fileName)}:";
         UploadResult upload;
         try
         {
@@ -328,7 +361,7 @@ public sealed class SharePointDocumentProvider : IDocumentProvider, IDocumentCre
         }
 
         var created = upload.Item;
-        var driveId = string.IsNullOrEmpty(created.DriveId) ? _creationDriveId : created.DriveId;
+        var driveId = string.IsNullOrEmpty(created.DriveId) ? creationDriveId : created.DriveId;
         string registrationId;
         try
         {
@@ -364,9 +397,9 @@ public sealed class SharePointDocumentProvider : IDocumentProvider, IDocumentCre
         if (trimmed.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
             trimmed.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
         {
-            var shareId = EncodeShareUrl(trimmed);
+            var shareId = EncodeShareUrl(FileUrlFromLink(trimmed));
             return await GetItemAsync(
-                $"{_graphBaseUrl}/shares/{shareId}/driveItem?$select=id,name,eTag,size,file,parentReference",
+                $"{_graphBaseUrl}/shares/{shareId}/driveItem?$select=id,name,eTag,size,file,parentReference,webUrl",
                 cancellationToken).ConfigureAwait(false);
         }
 
@@ -411,6 +444,35 @@ public sealed class SharePointDocumentProvider : IDocumentProvider, IDocumentCre
             throw Error(ProviderErrorCode.InvalidArgument,
                 "A 'driveId/itemId' source needs both a non-empty drive id and a single item id.");
         return (driveId, itemId);
+    }
+
+    /// <summary>
+    /// The file address inside a link a user pastes. A Teams file link
+    /// (<c>https://teams.microsoft.com/l/file/...?objectUrl=...</c>) wraps the SharePoint address
+    /// in its <c>objectUrl</c> parameter; every other link (a sharing link, the address of a file
+    /// in its library, a OneDrive link) goes to Graph as it is.
+    /// </summary>
+    internal static string FileUrlFromLink(string link)
+    {
+        if (!Uri.TryCreate(link, UriKind.Absolute, out var uri) ||
+            !(uri.Host.Equals("teams.microsoft.com", StringComparison.OrdinalIgnoreCase) ||
+              uri.Host.EndsWith(".teams.microsoft.com", StringComparison.OrdinalIgnoreCase) ||
+              uri.Host.Equals("teams.cloud.microsoft", StringComparison.OrdinalIgnoreCase)))
+            return link;
+
+        foreach (var pair in uri.Query.TrimStart('?').Split('&'))
+        {
+            var equals = pair.IndexOf('=');
+            if (equals <= 0 || !pair.Substring(0, equals).Equals("objectUrl", StringComparison.OrdinalIgnoreCase))
+                continue;
+            var target = Uri.UnescapeDataString(pair.Substring(equals + 1).Replace('+', ' '));
+            if (Uri.TryCreate(target, UriKind.Absolute, out var file) && file.Scheme == Uri.UriSchemeHttps)
+                return file.AbsoluteUri;
+        }
+        throw new DocumentProviderException(ProviderErrorCode.InvalidArgument,
+            "This Teams link does not say which file it opens. In Teams, choose the file's \"Open in browser\" " +
+            "or \"Copy link\" from SharePoint, and paste that link instead.",
+            ProviderName);
     }
 
     /// <summary>Encodes a sharing or web URL into a Graph <c>shares</c> id (the <c>u!</c> form).</summary>
@@ -485,10 +547,15 @@ public sealed class SharePointDocumentProvider : IDocumentProvider, IDocumentCre
             return CreateReference(source.ItemId, replaced.Item);
         }
 
-        var destinationName = string.IsNullOrWhiteSpace(options.NewName)
-            ? await NextVersionedNameAsync(driveId, item, cancellationToken).ConfigureAwait(false)
-            : ValidateName(options.NewName!);
-        var destination = $"{ItemUrl(driveId, item.ParentId)}:/{Uri.EscapeDataString(destinationName)}:";
+        var (destinationDriveId, destinationFolderId) = OutputFolder is null
+            ? (driveId, item.ParentId)
+            : await OutputFolderAsync(cancellationToken).ConfigureAwait(false);
+        var destinationName = !string.IsNullOrWhiteSpace(options.NewName)
+            ? ValidateName(options.NewName!)
+            : OutputFolder is null
+                ? await NextVersionedNameAsync(driveId, item, cancellationToken).ConfigureAwait(false)
+                : await NextEditedNameAsync(destinationDriveId, destinationFolderId, item, cancellationToken).ConfigureAwait(false);
+        var destination = $"{ItemUrl(destinationDriveId, destinationFolderId)}:/{Uri.EscapeDataString(destinationName)}:";
         var upload = await UploadContentAsync(
             simpleUrl: $"{destination}/content?@microsoft.graph.conflictBehavior=fail",
             sessionUrl: $"{destination}/createUploadSession",
@@ -500,7 +567,7 @@ public sealed class SharePointDocumentProvider : IDocumentProvider, IDocumentCre
             conflictCode: ProviderErrorCode.AlreadyExists).ConfigureAwait(false);
         var saved = upload.Item;
 
-        var savedDriveId = string.IsNullOrEmpty(saved.DriveId) ? driveId : saved.DriveId;
+        var savedDriveId = string.IsNullOrEmpty(saved.DriveId) ? destinationDriveId : saved.DriveId;
         string newId;
         try
         {
@@ -610,6 +677,7 @@ public sealed class SharePointDocumentProvider : IDocumentProvider, IDocumentCre
                     ContentType = child.MimeType ?? ContentTypeFor(child.Name),
                     Length = child.Size,
                     LastModified = child.LastModified,
+                    WebUrl = child.WebUrl,
                     IsTemplate = query.Templates || DocumentListingRules.IsTemplateName(child.Name)
                 });
             }
@@ -704,7 +772,7 @@ public sealed class SharePointDocumentProvider : IDocumentProvider, IDocumentCre
 
     private string ChildrenUrl(ListingFolder folder) =>
         $"{ItemUrl(folder.DriveId, folder.ItemId)}/children" +
-        $"?$select=id,name,size,file,folder,lastModifiedDateTime,parentReference&$top={ListingPageSize}";
+        $"?$select=id,name,size,file,folder,lastModifiedDateTime,parentReference,webUrl&$top={ListingPageSize}";
 
     private async Task<ListingItem> GetListingItemAsync(string url, CancellationToken cancellationToken)
     {
@@ -795,9 +863,11 @@ public sealed class SharePointDocumentProvider : IDocumentProvider, IDocumentCre
         public long Size { get; private init; }
         public string? MimeType { get; private init; }
         public DateTimeOffset? LastModified { get; private init; }
+        public string? WebUrl { get; private init; }
 
         public static ListingItem Parse(JsonElement item) => new()
         {
+            WebUrl = WebUrlOf(item),
             Id = item.GetProperty("id").GetString() ?? string.Empty,
             Name = item.TryGetProperty("name", out var name) ? name.GetString() ?? string.Empty : string.Empty,
             DriveId = item.TryGetProperty("parentReference", out var parent) &&
@@ -1407,7 +1477,18 @@ public sealed class SharePointDocumentProvider : IDocumentProvider, IDocumentCre
     private async Task<HttpResponseMessage> SendAsync(
         HttpMethod method, string url, HttpContent? content, string? ifMatch, CancellationToken cancellationToken)
     {
-        var token = await _tokens.GetAccessTokenAsync(cancellationToken).ConfigureAwait(false);
+        string token;
+        try
+        {
+            token = await _tokens.GetAccessTokenAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (DocumentProviderException ex) when (
+            ex.Code is ProviderErrorCode.SignInRequired or ProviderErrorCode.ConsentRequired &&
+            string.IsNullOrEmpty(ex.ConnectionId))
+        {
+            // The token provider does not know the connection; name it so the caller can say which sign-in failed.
+            throw new DocumentProviderException(ex.Code, ex.Message, ProviderName, ConnectionId, itemId: null, ex);
+        }
         using var request = new HttpRequestMessage(method, url);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         if (ifMatch is not null)
@@ -1524,7 +1605,8 @@ public sealed class SharePointDocumentProvider : IDocumentProvider, IDocumentCre
                     : null,
                 DownloadUrl = root.TryGetProperty("@microsoft.graph.downloadUrl", out var download)
                     ? download.GetString()
-                    : null
+                    : null,
+                WebUrl = WebUrlOf(root)
             };
         }
         catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException)
@@ -1626,6 +1708,67 @@ public sealed class SharePointDocumentProvider : IDocumentProvider, IDocumentCre
         throw Error(ProviderErrorCode.IO, "Exhausted version suffixes for the source file.", source.Id);
     }
 
+    /// <summary>
+    /// Picks the first unused friendly copy name in the output folder:
+    /// <c>Contract.docx</c> → <c>Contract (edited).docx</c>, <c>Contract (edited 2).docx</c>, ….
+    /// A source already named that way counts on from its own number.
+    /// </summary>
+    private async Task<string> NextEditedNameAsync(
+        string driveId, string folderId, GraphItem source, CancellationToken cancellationToken)
+    {
+        var extension = Path.GetExtension(source.Name);
+        var (baseStem, start) = ParseEditedStem(Path.GetFileNameWithoutExtension(source.Name));
+        for (var n = start; n < start + 1000; n++)
+        {
+            var candidate = n == 1 ? $"{baseStem} (edited){extension}" : $"{baseStem} (edited {n}){extension}";
+            var probeUrl = $"{ItemUrl(driveId, folderId)}:/{Uri.EscapeDataString(candidate)}";
+            using var response = await SendAsync(HttpMethod.Get, probeUrl, content: null, ifMatch: null, cancellationToken).ConfigureAwait(false);
+            if (response.StatusCode == HttpStatusCode.NotFound)
+                return candidate;
+            await ThrowOnFailureAsync(response, source.Id).ConfigureAwait(false);
+        }
+        throw Error(ProviderErrorCode.IO, "Exhausted copy names in the output folder.", source.Id);
+    }
+
+    /// <summary>Splits <c>Contract (edited 3)</c> into <c>Contract</c> and the next number, 4.</summary>
+    private static (string Stem, int Next) ParseEditedStem(string stem)
+    {
+        const string marker = " (edited";
+        if (!stem.EndsWith(")", StringComparison.Ordinal)) return (stem, 1);
+        var at = stem.LastIndexOf(marker, StringComparison.Ordinal);
+        if (at <= 0) return (stem, 1);
+        var inner = stem.Substring(at + marker.Length, stem.Length - at - marker.Length - 1);
+        if (inner.Length == 0) return (stem.Substring(0, at), 2);
+        if (inner[0] == ' ' && int.TryParse(inner.Substring(1), System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture, out var n) && n >= 2)
+            return (stem.Substring(0, at), n + 1);
+        return (stem, 1);
+    }
+
+    /// <summary>
+    /// Resolves <see cref="OutputFolder"/> to its drive and item id once; a failure is not kept,
+    /// so the next save tries again.
+    /// </summary>
+    private async Task<(string DriveId, string ItemId)> OutputFolderAsync(CancellationToken cancellationToken)
+    {
+        var folder = _outputFolder;
+        if (folder is null)
+        {
+            try
+            {
+                folder = await ResolveFolderAsync(OutputFolder!, cancellationToken).ConfigureAwait(false);
+            }
+            catch (DocumentProviderException ex) when (ex.Code is ProviderErrorCode.NotFound or ProviderErrorCode.InvalidArgument)
+            {
+                throw Error(ProviderErrorCode.ConfigurationError,
+                    "This connection's output folder could not be found, or is not a folder. Ask the host to check OutputFolder.",
+                    itemId: null, ex);
+            }
+            _outputFolder = folder;
+        }
+        return (folder.DriveId, folder.ItemId);
+    }
+
     private static (string Stem, int Version) ParseVersionedStem(string stem)
     {
         var dot = stem.LastIndexOf('.');
@@ -1647,8 +1790,16 @@ public sealed class SharePointDocumentProvider : IDocumentProvider, IDocumentCre
         ItemId = registrationId,
         Version = item.ETag,
         Name = item.Name,
-        ContentType = item.MimeType ?? ContentTypeFor(item.Name)
+        ContentType = item.MimeType ?? ContentTypeFor(item.Name),
+        WebUrl = item.WebUrl
     };
+
+    /// <summary>An item's browser link, when Graph returned an absolute https one.</summary>
+    private static string? WebUrlOf(JsonElement item) =>
+        item.TryGetProperty("webUrl", out var web) && web.ValueKind == JsonValueKind.String &&
+        Uri.TryCreate(web.GetString(), UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps
+            ? uri.AbsoluteUri
+            : null;
 
     private static string ContentTypeFor(string name) => OfficeContentTypes.ForName(name);
 
@@ -1714,6 +1865,7 @@ public sealed class SharePointDocumentProvider : IDocumentProvider, IDocumentCre
         public string DriveId { get; init; } = string.Empty;
         public string? MimeType { get; init; }
         public string? DownloadUrl { get; init; }
+        public string? WebUrl { get; init; }
     }
 
     /// <summary>

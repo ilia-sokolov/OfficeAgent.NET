@@ -34,6 +34,7 @@ Access, each held by the account that owns it:
 | NuGet.org account `ilia-sokolov` | Owner of every `OfficeAgent.*` package, with a Trusted Publishing policy for this repository, workflow `publish.yml` and environment `nuget` | NuGet.org account settings. The workflow logs in as `ilia-sokolov` (`NuGet/login`), so a new owner must change that `user` input and the policy together |
 | GitHub Container Registry `ghcr.io/ilia-sokolov/officeagent-mcp` | Package write from the workflow's `GITHUB_TOKEN` | Package settings: this repository's Actions must keep write access (the 0.9.0 image was published this way) |
 | PyPI project `officeagent-mcp` | A trusted publisher for this repository, workflow `publish-python.yml` and environment `pypi`, and approval of the `pypi` environment | PyPI project settings (Publishing) and the repository's `pypi` environment |
+| PyPI project `officeagent-engine` | The same trusted publisher as `officeagent-mcp`. Before its first release it is a pending publisher, registered under the account's Publishing settings | PyPI project settings (Publishing) |
 | MCP Registry namespace `io.github.ilia-sokolov` | `mcp-publisher login github` as the owner of that GitHub namespace | Derived from the GitHub account; no separate secret |
 
 No long-lived publishing secret is stored: NuGet uses a short-lived key from Trusted Publishing,
@@ -122,7 +123,8 @@ passes. The run's summary lists the artifacts it built.
 Update the supported-versions table in [`SECURITY.md`](../SECURITY.md#supported-versions) so its
 supported row names this minor version; `tests/test_support_policy.py` fails until it does.
 
-Move the deployment definitions to the release. No check enforces these, so do each one:
+Move the deployment definitions to the release. `scripts/check_deployment_definitions.py`
+fails the build until each names the release version and `azuredeploy.json` is rebuilt:
 
 - `param image` in [`deploy/azure/main.bicep`](../deploy/azure/main.bicep) to
   `ghcr.io/ilia-sokolov/officeagent-mcp:$VERSION`;
@@ -401,22 +403,26 @@ Update them there when the SDK or the server's target frameworks change.
 
 ### Publish the Python wheels
 
-Once the GitHub release has its assets, publish the `officeagent-mcp` wheels to PyPI from
-those archives:
+Once the GitHub release has its assets, publish the `officeagent-engine` platform wheels and
+the `officeagent-mcp` launcher wheel to PyPI from those archives:
 
 ```bash
 gh workflow run publish-python.yml --ref main -f version="$VERSION" -f publish=true
 ```
 
 The workflow checks every standalone archive against `SHA256SUMS` and its build attestation,
-builds one wheel per platform, installs and runs the server through each wheel on Linux,
-Windows and macOS, and only then uploads through PyPI trusted publishing. It waits for the
+builds one engine wheel per platform and the launcher wheel, installs the launcher with its
+pinned engine and runs the server and the library bridge through it on Linux, Windows and
+macOS, and only then uploads through PyPI trusted publishing, the engine before the launcher.
+It waits for the
 `pypi` environment's approval. Run it with `publish=false` first to build and test without
 uploading. PyPI never accepts the same version twice, so a published wheel cannot be replaced;
 fix a broken one in the next release.
 
-Then check that [pypi.org/project/officeagent-mcp](https://pypi.org/project/officeagent-mcp/)
-shows the release version with one wheel per platform, and that
+Then check that [pypi.org/project/officeagent-engine](https://pypi.org/project/officeagent-engine/)
+shows the release version with one wheel per platform,
+[pypi.org/project/officeagent-mcp](https://pypi.org/project/officeagent-mcp/) shows it with one
+wheel for every platform, and that
 `uvx officeagent-mcp@$VERSION --stdio` starts the server on a machine without .NET.
 
 ### The Claude plugin is held

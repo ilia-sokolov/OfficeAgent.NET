@@ -55,6 +55,8 @@ with a line on stderr rather than stopping the server. See
 | `content-too-large` | The connection's `MaximumBytes` is high enough. SharePoint uploads large files in chunks, so `MaximumBytes` is its only limit. |
 | `configuration-error` | The connection id is unique and all required provider settings are present. |
 | `encrypted-document` | The file is protected by a sensitivity label or a password. OfficeAgent does not decrypt; remove the protection in Office, or use a copy without it. |
+| `sign-in-required` | Under On-Behalf-Of, the user's token was missing, expired or needs another step such as multi-factor authentication. The user signs in again in the client. Over stdio there is no user token at all; use app-only access there. |
+| `consent-required` | The app registration lacks consent for the delegated Graph permission. An administrator grants admin consent in Microsoft Entra (Enterprise applications, the app, Permissions). |
 
 For SharePoint app-only access with `Sites.Selected`, confirm both tenant admin
 consent and an explicit application permission assignment on the intended site.

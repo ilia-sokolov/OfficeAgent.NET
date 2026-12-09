@@ -43,13 +43,24 @@ jobs:
 
       - name: Test skill packaging, agent evaluation, and release inventory
         if: matrix.os == 'ubuntu-latest'
-        run: python -m unittest tests/test_agent_evaluation.py tests/test_package_samples.py tests/test_package_skills.py tests/test_package_standalone.py tests/test_package_wheels.py tests/test_claude_plugin.py tests/test_release_evidence.py tests/test_smoke_packaged_artifacts.py tests/test_benchmark_report.py tests/test_byte_exact_fixtures.py tests/test_support_policy.py tests/test_verify_candidate_consumer.py -v
+        run: python -m unittest tests/test_agent_evaluation.py tests/test_package_samples.py tests/test_package_skills.py tests/test_package_standalone.py tests/test_package_wheels.py tests/test_claude_plugin.py tests/test_release_evidence.py tests/test_smoke_packaged_artifacts.py tests/test_benchmark_report.py tests/test_byte_exact_fixtures.py tests/test_support_policy.py tests/test_verify_candidate_consumer.py tests/test_check_deployment_definitions.py -v
 
       - name: Validate MCP Registry manifest
         if: matrix.os == 'ubuntu-latest'
         run: |
           python -m pip install --disable-pip-version-check --require-hashes -r scripts/requirements-ci.txt
           python scripts/validate_server_manifest.py
+
+      # The image, the connector versions and the Deploy to Azure template follow the product
+      # version, and azuredeploy.json is what main.bicep builds.
+      - name: Check deployment definitions
+        if: matrix.os == 'ubuntu-latest'
+        run: python scripts/check_deployment_definitions.py
+
+      # The Microsoft 365 agent and listing packages against the schemas they declare.
+      - name: Validate Microsoft 365 packages
+        if: matrix.os == 'ubuntu-latest'
+        run: python scripts/validate_m365_packages.py
 
       - name: Restore
         run: dotnet restore OfficeAgent.NET.sln --locked-mode
@@ -63,7 +74,7 @@ jobs:
 
       - name: Verify generated C# API reference
         if: matrix.os == 'ubuntu-latest'
-        run: dotnet run --project tools/OfficeAgent.ApiDocs --configuration Release --no-build -- --check docs/csharp-api.md docs/wire-contract.md
+        run: dotnet run --project tools/OfficeAgent.ApiDocs --configuration Release --no-build -- --check docs/csharp-api.md docs/wire-contract.md docs/library-contract.json
 
       - name: Test
         run: dotnet test OfficeAgent.NET.sln --no-build --configuration Release --logger "trx" --results-directory ./TestResults

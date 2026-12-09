@@ -43,6 +43,18 @@ public static class ToolErrorCodes
     /// <summary>The storage definitely refused the write; nothing was changed.</summary>
     public const string WriteRejected = "write-rejected";
 
+    /// <summary>
+    /// The user's sign-in could not be used for the storage call: it is missing, expired, or
+    /// needs another step. Nothing was sent; the user signs in again.
+    /// </summary>
+    public const string SignInRequired = "sign-in-required";
+
+    /// <summary>
+    /// The app lacks the permission (admin consent) the storage call needs. Nothing was sent;
+    /// an administrator grants consent.
+    /// </summary>
+    public const string ConsentRequired = "consent-required";
+
     /// <summary>The document or supplied content exceeds a size limit.</summary>
     public const string ContentTooLarge = "content-too-large";
 
@@ -88,6 +100,12 @@ public static class TemplateDiagnosticCodes
 {
     /// <summary>A template slot occurs more than once, so a binding to it is ambiguous.</summary>
     public const string AmbiguousTemplateSlot = "ambiguous-template-slot";
+
+    /// <summary>
+    /// The host requires every template to carry a Microsoft Purview sensitivity label, so the
+    /// documents made from it inherit one, and this template has none. Nothing was written.
+    /// </summary>
+    public const string SensitivityLabelRequired = "sensitivity-label-required";
 
     /// <summary>The batch requests more outputs than the effective limit.</summary>
     public const string BatchTooLarge = "batch-too-large";

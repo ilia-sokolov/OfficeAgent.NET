@@ -119,6 +119,33 @@ public sealed class OfficeAgentMcpOptions
     public bool StrictToolSchemas { get; set; } = true;
 
     /// <summary>
+    /// Gets or sets which tools the server publishes: <c>Full</c> (the default), every tool,
+    /// or <c>Copilot</c>, a short list of job-shaped tools with flat arguments and short
+    /// instructions for Microsoft Copilot Studio and Microsoft 365 Copilot: list_documents,
+    /// find_templates, read_document, revise_document, review_document, update_workbook,
+    /// fill_template, build_deck, save_attachment and list_connections. Bound as a string, so
+    /// a typo names the bad value at startup.
+    /// </summary>
+    public string ToolProfile { get; set; } = "Full";
+
+    /// <summary>
+    /// Gets or sets whether the HTTP transport is stateless: no MCP session, every request on
+    /// its own. Turn it on to run more than one replica behind a load balancer, together with a
+    /// shared registration store (<c>RegistrationStoreUri</c> on SharePoint connections). A
+    /// session connection (<see cref="EphemeralConnectionId"/>) cannot be used with it.
+    /// </summary>
+    public bool StatelessHttp { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether the server offers its review view (MCP Apps): hosts that support it
+    /// show <c>preview_plan</c>'s result as a page with Apply and Discard, and Apply saves
+    /// through <c>apply_reviewed_plan</c> only if the document is unchanged since the preview.
+    /// Hosts without MCP Apps show the text result as before. On by default; the full tool
+    /// profile only.
+    /// </summary>
+    public bool ReviewApp { get; set; } = true;
+
+    /// <summary>
     /// Gets or sets whether tracked changes and comments carry the signed-in user's display
     /// name on a SharePoint connection using On-Behalf-Of. The plan's author stays on the
     /// receipt. Off by default, because <c>OfficeAgent</c> is the documented default author
@@ -138,6 +165,39 @@ public sealed class OfficeAgentMcpOptions
     /// agent edits documents people rely on. See <c>OfficeAgentTools.RequirePlanSnapshot</c>.
     /// </remarks>
     public bool RequirePlanSnapshot { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether documents may be made only from templates that carry a Microsoft
+    /// Purview sensitivity label, which the new document keeps. A template without one is
+    /// refused with <c>sensitivity-label-required</c> and nothing is written. Off by default.
+    /// See <c>OfficeAgentTools.RequireSensitivityLabel</c>.
+    /// </summary>
+    public bool RequireSensitivityLabel { get; set; }
+
+    /// <summary>
+    /// Gets or sets where each committed receipt is copied: an Azure Blob Storage container
+    /// that keeps a record of every write outside the chat. Off when empty.
+    /// </summary>
+    public ReceiptStoreOptions Receipts { get; set; } = new();
+
+    /// <summary>
+    /// Gets or sets which Entra groups or app roles may read and write each connection. Empty
+    /// (the default) leaves every connection open to every caller the host lets in. Once any
+    /// rule is set, a connection without a rule (and with no <c>*</c> rule) is closed to
+    /// everyone. Needs <see cref="TrustEasyAuthPrincipal"/>, since the rules are checked
+    /// against the signed-in user's claims.
+    /// </summary>
+    public IList<ConnectionAccessRuleOptions> AccessRules { get; set; } =
+        new List<ConnectionAccessRuleOptions>();
+
+    /// <summary>
+    /// Gets or sets whether the server reads the signed-in user from the
+    /// <c>X-MS-CLIENT-PRINCIPAL</c> header that Azure Container Apps and App Service
+    /// authentication (Easy Auth) set after validating the caller's token. Turn it on only
+    /// behind Easy Auth that refuses unauthenticated requests, which strips the header from
+    /// incoming requests; anywhere else a caller could forge it. Off by default.
+    /// </summary>
+    public bool TrustEasyAuthPrincipal { get; set; }
 
     /// <summary>
     /// Gets or sets the Office template locations: the personal and workgroup template folders
@@ -609,6 +669,30 @@ public sealed class SharePointConnectionOptions
     public string ClientSecret { get; set; } = string.Empty;
 
     /// <summary>
+    /// Gets or sets the managed identity that authenticates the app registration instead of
+    /// <see cref="ClientSecret"/>: a user-assigned identity's client id, or <c>system</c> for the
+    /// host's system-assigned identity. The app registration needs a federated identity
+    /// credential for that identity. Set this or <see cref="ClientSecret"/>, not both.
+    /// </summary>
+    public string ManagedIdentityClientId { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets an Azure Blob Storage container URL, such as
+    /// <c>https://account.blob.core.windows.net/registrations</c>, to keep registrations in, so
+    /// every replica of the server resolves the same ids. Authenticates with
+    /// <see cref="ManagedIdentityClientId"/> when set, else the host's default Azure credential.
+    /// Set this or <see cref="RegistrationIndexPath"/>, not both.
+    /// </summary>
+    public string RegistrationStoreUri { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets the audience of the managed identity token presented as the client
+    /// assertion. Change it with <see cref="LoginAuthority"/> for a sovereign cloud, for example
+    /// <c>api://AzureADTokenExchangeUSGov</c>.
+    /// </summary>
+    public string FederatedTokenAudience { get; set; } = "api://AzureADTokenExchange";
+
+    /// <summary>
     /// Gets or sets the downstream Graph scope requested by the On-Behalf-Of exchange.
     /// The default is the Graph application scope, which resolves the user's consented
     /// delegated permissions.
@@ -692,6 +776,15 @@ public sealed class SharePointConnectionOptions
     public string TemplateLocation { get; set; } = string.Empty;
 
     /// <summary>
+    /// Gets or sets the folder new copies are saved to: a SharePoint/OneDrive folder URL or a
+    /// <c>driveId/itemId</c> pair. When set, an edit saved as a new copy lands there as
+    /// <c>Contract (edited).docx</c> (then <c>(edited 2)</c>, and so on) instead of beside its
+    /// source as <c>Contract.v2.docx</c>, and a connection without a creation folder creates
+    /// new documents there. A read-only connection cannot name one. Empty for none.
+    /// </summary>
+    public string OutputFolder { get; set; } = string.Empty;
+
+    /// <summary>
     /// Gets or sets whether the connection refuses every save and creation before Graph is
     /// called, whatever the configured identity may write. Registrations still work and persist
     /// as usual. Use it for a templates library people share, beside a writable connection for
@@ -699,4 +792,39 @@ public sealed class SharePointConnectionOptions
     /// <see cref="CreationFolderItemId"/>. Defaults to <see langword="false"/>.
     /// </summary>
     public bool ReadOnly { get; set; }
+}
+
+/// <summary>Where committed receipts are copied.</summary>
+public sealed class ReceiptStoreOptions
+{
+    /// <summary>
+    /// Gets or sets the https:// URL of an Azure Blob Storage container. Each committed receipt
+    /// becomes one blob, written once and never overwritten; give the container a time-based
+    /// retention (immutability) policy to make the record append-only. Empty turns it off.
+    /// </summary>
+    public string StoreUri { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets the client id of the user-assigned managed identity that writes the blobs,
+    /// or <c>system</c> for the system-assigned identity. Empty uses
+    /// <c>DefaultAzureCredential</c>.
+    /// </summary>
+    public string ManagedIdentityClientId { get; set; } = string.Empty;
+}
+
+/// <summary>
+/// Who may use one connection: members of a read group may read and preview, members of a
+/// write group may also create and save. Groups are Entra group object ids or app role values,
+/// matched against the <c>groups</c> and <c>roles</c> claims.
+/// </summary>
+public sealed class ConnectionAccessRuleOptions
+{
+    /// <summary>Gets or sets the connection the rule covers, or <c>*</c> for every connection without its own rule.</summary>
+    public string ConnectionId { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the groups or app roles that may read and preview.</summary>
+    public IList<string> ReadGroups { get; set; } = new List<string>();
+
+    /// <summary>Gets or sets the groups or app roles that may read, create and save.</summary>
+    public IList<string> WriteGroups { get; set; } = new List<string>();
 }

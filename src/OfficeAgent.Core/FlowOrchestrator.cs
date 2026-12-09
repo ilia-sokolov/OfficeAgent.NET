@@ -192,8 +192,9 @@ internal sealed class FlowOrchestrator
         var outcome = _transaction.ApplyAtomic(context, plan, commitModule, cancellationToken);
         if (!outcome.Success)
         {
-            _logger.LogWarning("Apply aborted mid-plan: {Code}: {Message}",
-                outcome.Error!.Code, outcome.Error.Message);
+            // The message can quote document text, so it stays at Debug.
+            _logger.LogWarning("Apply aborted mid-plan: {Code}", outcome.Error!.Code);
+            _logger.LogDebug("Apply aborted mid-plan: {Code}: {Message}", outcome.Error.Code, outcome.Error.Message);
             activity?.SetStatus(ActivityStatusCode.Error, outcome.Error.Code);
             return new ApplyResult
             {

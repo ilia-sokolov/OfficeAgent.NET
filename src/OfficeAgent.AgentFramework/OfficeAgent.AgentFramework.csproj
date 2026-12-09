@@ -20,6 +20,8 @@
   <ItemGroup>
     <!-- Lets the wire-contract baseline read the canonical plan serializer options. -->
     <InternalsVisibleTo Include="OfficeAgent.ApiDocs" />
+    <InternalsVisibleTo Include="OfficeAgent.Bridge" />
+    <InternalsVisibleTo Include="OfficeAgent.Mcp" />
     <InternalsVisibleTo Include="OfficeAgent.Tests" />
   </ItemGroup>
 

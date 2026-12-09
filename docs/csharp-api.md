@@ -667,6 +667,7 @@ public string ItemId { get; init; }
 public string? Name { get; init; }
 public string Provider { get; init; }
 public string? Version { get; init; }
+public string? WebUrl { get; init; }
 public static DocumentReference For(string provider, string connectionId, string itemId, string? version = null);
 public static DocumentReference ForFileSystem(string connectionId, string itemId, string? version = null);
 ```
@@ -1581,6 +1582,7 @@ public sealed class SaveDocumentOptions
 public SaveDocumentOptions();
 public AuditActor? Actor { get; init; }
 public string? DestinationItemId { get; init; }
+public string? ExpectedInputSha256 { get; init; }
 public string? ExpectedVersion { get; init; }
 public SaveMode Mode { get; init; }
 public string? NewName { get; init; }
@@ -1929,6 +1931,7 @@ public const string MissingAltText = "missing-alt-text";
 public const string MissingOutputName = "missing-output-name";
 public const string MissingTemplateValue = "missing-template-value";
 public const string OutputFormatMismatch = "output-format-mismatch";
+public const string SensitivityLabelRequired = "sensitivity-label-required";
 public const string StaleBatchPreview = "stale-batch-preview";
 public const string TemplateAnchorNotFound = "template-anchor-not-found";
 public const string TemplateTableNotFound = "template-table-not-found";
@@ -2064,6 +2067,7 @@ public const string AlreadyExists = "already-exists";
 public const string Cancelled = "cancelled";
 public const string ConfigurationError = "configuration-error";
 public const string ConnectionForbidden = "connection-forbidden";
+public const string ConsentRequired = "consent-required";
 public const string ContentTooLarge = "content-too-large";
 public const string ExtensionNotAllowed = "extension-not-allowed";
 public const string IOError = "io-error";
@@ -2075,6 +2079,7 @@ public const string OutcomeUnknown = "outcome-unknown";
 public const string ProviderError = "provider-error";
 public const string RegexTimeout = "regex-timeout";
 public const string RegistrationFailed = "registration-failed";
+public const string SignInRequired = "sign-in-required";
 public const string SnapshotRequired = "snapshot-required";
 public const string VersionConflict = "version-conflict";
 public const string WriteRejected = "write-rejected";
@@ -2194,6 +2199,16 @@ public AnonymousPrincipalAccessor();
 public ClaimsPrincipal Principal { get; }
 ```
 
+### `OfficeAgent.AgentFramework.CellValue`
+
+```csharp
+public sealed class CellValue
+public CellValue();
+public string Cell { get; init; }
+public string Sheet { get; init; }
+public string Value { get; init; }
+```
+
 ### `OfficeAgent.AgentFramework.ConnectionCapability`
 
 ```csharp
@@ -2203,6 +2218,15 @@ Register = 1
 Create = 2
 Edit = 3
 Delete = 4
+```
+
+### `OfficeAgent.AgentFramework.FieldValue`
+
+```csharp
+public sealed class FieldValue
+public FieldValue();
+public string Field { get; init; }
+public string Value { get; init; }
 ```
 
 ### `OfficeAgent.AgentFramework.IConnectionAccessPolicy`
@@ -2219,11 +2243,28 @@ public interface ITrustedPrincipalAccessor
 public ClaimsPrincipal Principal { get; }
 ```
 
+### `OfficeAgent.AgentFramework.OfficeAgentToolProfile`
+
+```csharp
+public enum OfficeAgentToolProfile : System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable
+Full = 0
+Copilot = 1
+```
+
 ### `OfficeAgent.AgentFramework.OfficeAgentTools`
 
 ```csharp
 public sealed class OfficeAgentTools
 public OfficeAgentTools(OfficeAgentClient client, IConnectionAccessPolicy? connectionAccess = null, ITrustedPrincipalAccessor? principalAccessor = null);
+public const string CopilotPromptGuidance = "You edit the user's existing Word, PowerPoint and Excel files and make new ones from the company's templates.
+- Find a file with list_documents or a template with find_templates, unless the user gave you a link. A link from SharePoint, OneDrive or Teams works as source.
+- read_document before you change a file you have not seen, so you quote its text exactly.
+- revise_document changes wording and adds comments, as tracked changes by default. Quote the text to change exactly as it appears.
+- fill_template makes a new document from a template; read the template first for its fields.
+- build_deck makes a presentation, from a template when there is one.
+- update_workbook writes cells; review_document lists tracked changes and comments.
+- save_attachment stores a file the user attached so the other tools can open it.
+- Every result has summary and link. Show the summary and give the user the link. If done is false, tell the user what errors says; nothing was saved.";
 public const string CreationPromptGuidance = "
 Creating a document
 - create_document(connectionId, name, planJson) creates and registers a new document and returns outputDocumentId. name is a bare file name, never a path; an existing name is not overwritten. The extension picks the format: .docx makes Word, .pptx PowerPoint, and .xlsx Excel.
@@ -2259,6 +2300,7 @@ Working on documents passed in as content
 - preview=true on edit_document_content validates a plan and returns contentBase64 null. Use it when a plan is speculative; on a plan you are confident of, skip it, because a preview costs another full copy of the file.
 - contentBase64 comes back null whenever there is no document to hand back - a preview, or a plan that failed. Null means nothing was produced: report the errors rather than looking for a document.
 - Tell the user the document is ready and let the host deliver it. Do not paste contentBase64 into your reply to the user; it is for the host, not for reading.";
+public const int MaximumAttachmentBytes = 16777216;
 public const int MaximumBatchDocuments = 100;
 public const string PlanOperations = "Each operation is one object. Concrete examples:
 
@@ -2436,12 +2478,17 @@ Working with an Excel workbook
 - appendTableRows targets a spreadsheetTable node from inspection and requires one value per table column. It refuses to overwrite populated cells below the table and preserves other worksheet content.
 - Excel comments are legacy cell notes. Add one with a cell target and action Add; remove one with the cellComment node returned by inspection and action Remove.";
 public bool RequirePlanSnapshot { get; init; }
+public bool RequireSensitivityLabel { get; init; }
 public AIFunction[] AsAIFunctions();
 public AIFunction[] AsAIFunctions(OfficeAgentToolsOptions options);
 public IReadOnlyList<ConnectionListing> DescribeListings();
 public Task<EngineCapabilities> DescribeCapabilitiesAsync(CancellationToken cancellationToken = default);
 public Task<string> ApplyPlan(string connectionId, string documentId, string planJson, string saveMode = "Replace", string newName = "", CancellationToken cancellationToken = default);
+public Task<string> ApplyReviewedPlan(string connectionId, string documentId, string planJson, string inputSha256, string saveMode = "Replace", string newName = "", CancellationToken cancellationToken = default);
+public Task<string> BuildDeck(string connectionId, string name, SlideContent[] slides, string templateSource = "", string templateConnectionId = "", CancellationToken cancellationToken = default);
 public Task<string> CompareDocuments(string originalConnectionId, string originalDocumentId, string revisedConnectionId, string revisedDocumentId, string revisionAuthor = "OfficeAgent Compare", CancellationToken cancellationToken = default);
+public Task<string> CopilotFindTemplates(string format = "", string nameContains = "", CancellationToken cancellationToken = default);
+public Task<string> CopilotListDocuments(string connectionId, string folder = "", string nameContains = "", CancellationToken cancellationToken = default);
 public Task<string> CreateDocument(string connectionId, string name, string planJson = "", string templateConnectionId = "", string templateSource = "", CancellationToken cancellationToken = default);
 public Task<string> CreateDocumentContent(string name, string planJson = "", CancellationToken cancellationToken = default);
 public Task<string> DescribeCapabilities(CancellationToken cancellationToken = default);
@@ -2450,6 +2497,7 @@ public Task<string> EditDocument(string connectionId, string source, string plan
 public Task<string> EditDocumentContent(string contentBase64, string planJson, bool preview = false, CancellationToken cancellationToken = default);
 public Task<string> EditDocuments(string connectionId, string[] sources, string planJson, bool preview = false, string saveMode = "Replace", CancellationToken cancellationToken = default);
 public Task<string> ExportDocumentContent(string connectionId, string documentId, CancellationToken cancellationToken = default);
+public Task<string> FillTemplate(string connectionId, string templateSource, string name, FieldValue[] values, string templateConnectionId = "", CancellationToken cancellationToken = default);
 public Task<string> FindInDocument(string connectionId, string documentId, string pattern, bool regex = false, bool wholeWord = false, bool caseSensitive = false, string spreadsheetValueView = "both", CancellationToken cancellationToken = default);
 public Task<string> FindTemplates(string format = "", string nameContains = "", int maximumResults = 50, CancellationToken cancellationToken = default);
 public Task<string> ImportDocumentContent(string connectionId, string name, string contentBase64, CancellationToken cancellationToken = default);
@@ -2462,9 +2510,14 @@ public Task<string> PopulateTemplateBatch(string connectionId, string documentId
 public Task<string> PreviewDocumentMerge(string requestJson, CancellationToken cancellationToken = default);
 public Task<string> PreviewPlan(string connectionId, string documentId, string planJson, CancellationToken cancellationToken = default);
 public Task<string> PreviewTemplateBatch(string connectionId, string documentId, string requestJson, CancellationToken cancellationToken = default);
+public Task<string> ReadDocument(string connectionId, string source, CancellationToken cancellationToken = default);
 public Task<string> RefreshDocument(string connectionId, string source, string workbookSource, bool preview = false, string saveMode = "Replace", string newName = "", string workbookConnectionId = "", CancellationToken cancellationToken = default);
 public Task<string> RegisterDocument(string connectionId, string source, CancellationToken cancellationToken = default);
 public Task<string> RemoveDocument(string connectionId, string documentId, CancellationToken cancellationToken = default);
+public Task<string> ReviewDocument(string connectionId, string source, CancellationToken cancellationToken = default);
+public Task<string> ReviseDocument(string connectionId, string source, RevisionRequest[] changes, bool tracked = true, bool saveAsCopy = false, CancellationToken cancellationToken = default);
+public Task<string> SaveAttachment(string connectionId, string name, string contentBase64, CancellationToken cancellationToken = default);
+public Task<string> UpdateWorkbook(string connectionId, string source, CellValue[] cells, bool saveAsCopy = false, CancellationToken cancellationToken = default);
 public ValueTask<bool> CanAccessConnectionAsync(string connectionId, ConnectionCapability capability, CancellationToken cancellationToken = default);
 ```
 
@@ -2478,8 +2531,30 @@ public bool AllowCreation { get; init; }
 public bool AllowEphemeralDocuments { get; init; }
 public bool AllowInlineContent { get; init; }
 public bool AllowRegistration { get; init; }
+public OfficeAgentToolProfile Profile { get; init; }
 public string? SourceDescription { get; init; }
 public bool StrictToolSchemas { get; init; }
+```
+
+### `OfficeAgent.AgentFramework.RevisionRequest`
+
+```csharp
+public sealed class RevisionRequest
+public RevisionRequest();
+public string Comment { get; init; }
+public string Find { get; init; }
+public string ReplaceWith { get; init; }
+```
+
+### `OfficeAgent.AgentFramework.SlideContent`
+
+```csharp
+public sealed class SlideContent
+public SlideContent();
+public string Bullets { get; init; }
+public string Layout { get; init; }
+public string Notes { get; init; }
+public string Title { get; init; }
 ```
 
 ## OfficeAgent.AmazonS3
@@ -2816,6 +2891,7 @@ public DateTimeOffset? LastModified { get; init; }
 public long? Length { get; init; }
 public string Name { get; init; }
 public string Source { get; init; }
+public string? WebUrl { get; init; }
 ```
 
 ### `OfficeAgent.Core.DocumentProviders.DocumentListPage`
@@ -3070,6 +3146,8 @@ AlreadyExists = 9
 WriteRejected = 10
 OutcomeUnknown = 11
 RegistrationFailed = 12
+SignInRequired = 13
+ConsentRequired = 14
 ```
 
 ### `OfficeAgent.Core.DocumentProviders.ServiceCollectionExtensions`
@@ -3277,6 +3355,7 @@ public Task<InspectResult> InspectAsync(string connectionId, string documentId, 
 public Task<ProviderApplyResult> CommitAsync(DocumentReference reference, DocumentPlan plan, SaveDocumentOptions? options = null, CancellationToken cancellationToken = default);
 public Task<ProviderApplyResult> CommitAsync(string connectionId, string documentId, DocumentPlan plan, SaveDocumentOptions? options = null, CancellationToken cancellationToken = default);
 public Task<ProviderApplyResult> CreateAsync(string connectionId, string name, DocumentPlan? plan = null, CancellationToken cancellationToken = default);
+public Task<ProviderApplyResult> CreateFromContentAsync(string connectionId, string name, Stream content, DocumentPlan? plan = null, CancellationToken cancellationToken = default);
 public Task<ProviderApplyResult> CreateFromTemplateAsync(string connectionId, string name, DocumentReference template, DocumentPlan? plan = null, CancellationToken cancellationToken = default);
 public Task<TemplateBatchPreview> PreviewTemplateBatchAsync(DocumentReference template, TemplateBatchRequest request, CancellationToken cancellationToken = default);
 public Task<TemplateBatchPreview> PreviewTemplateBatchAsync(string connectionId, string documentId, TemplateBatchRequest request, CancellationToken cancellationToken = default);
@@ -3777,6 +3856,7 @@ public Task<string> GetAccessTokenAsync(CancellationToken cancellationToken = de
 public sealed class AppOnlyOptions
 public AppOnlyOptions();
 public string Authority { get; set; }
+public Func<CancellationToken, Task<string>>? ClientAssertionProvider { get; set; }
 public string ClientId { get; set; }
 public string ClientSecret { get; set; }
 public string Scope { get; set; }
@@ -3851,6 +3931,7 @@ public AuditActor? GetCurrentActor();
 public sealed class OnBehalfOfOptions
 public OnBehalfOfOptions();
 public string Authority { get; set; }
+public Func<CancellationToken, Task<string>>? ClientAssertionProvider { get; set; }
 public string ClientId { get; set; }
 public string ClientSecret { get; set; }
 public string Scope { get; set; }
@@ -3878,6 +3959,7 @@ public bool CalculateFormulas { get; }
 public string ConnectionId { get; }
 public ChangeGranularity DefaultChangeGranularity { get; }
 public ChangeMode DefaultChangeMode { get; }
+public string? OutputFolder { get; }
 public string Provider { get; }
 public bool ReadOnly { get; }
 public bool RejectFormulaErrors { get; }
@@ -3905,6 +3987,7 @@ public ChangeGranularity DefaultChangeGranularity { get; set; }
 public ChangeMode DefaultChangeMode { get; set; }
 public string GraphBaseUrl { get; set; }
 public long MaximumBytes { get; set; }
+public string? OutputFolder { get; set; }
 public bool ReadOnly { get; set; }
 public bool RejectFormulaErrors { get; set; }
 public TemplateLocationKind TemplateLocation { get; set; }

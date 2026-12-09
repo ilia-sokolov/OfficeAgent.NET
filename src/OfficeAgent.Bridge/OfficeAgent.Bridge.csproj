@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The library protocol the Python package (officeagent) speaks to the engine over
+       stdin/stdout. Hosted by the officeagent-mcp executable in bridge mode; not a NuGet
+       package of its own. See docs/library-bridge.md. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\OfficeAgent.Abstractions\OfficeAgent.Abstractions.csproj" />
+    <ProjectReference Include="..\OfficeAgent.Core\OfficeAgent.Core.csproj" />
+    <ProjectReference Include="..\OfficeAgent.Word\OfficeAgent.Word.csproj" />
+    <ProjectReference Include="..\OfficeAgent.PowerPoint\OfficeAgent.PowerPoint.csproj" />
+    <ProjectReference Include="..\OfficeAgent.Excel\OfficeAgent.Excel.csproj" />
+    <ProjectReference Include="..\OfficeAgent.AgentFramework\OfficeAgent.AgentFramework.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="OfficeAgent.Mcp" />
+    <InternalsVisibleTo Include="OfficeAgent.ApiDocs" />
+    <InternalsVisibleTo Include="OfficeAgent.Tests" />
+  </ItemGroup>
+
+</Project>

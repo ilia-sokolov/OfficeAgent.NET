@@ -90,9 +90,11 @@ services.AddSharePointDocumentProvider(
 
 The same boundary rules apply, over Microsoft Graph:
 
-- **A document is registered by a URL or a `driveId/itemId` pair.** A registration source is either the document's SharePoint/OneDrive URL (`https://contoso.sharepoint.com/:w:/s/…`) - resolved through Graph's `/shares` endpoint - or a `driveId/itemId` pair (`b!9a3f…/01ABCDEF`). The connection is **not** pinned to a single drive: any drive the configured identity (or, under On-Behalf-Of, the signed-in user) can reach is registrable, bounded only by that identity's Graph permissions. Disallowed extensions and oversized files are still rejected.
+- **A document is registered by a URL or a `driveId/itemId` pair.** A registration source is either the document's SharePoint/OneDrive URL (`https://contoso.sharepoint.com/:w:/s/…`) - resolved through Graph's `/shares` endpoint - or a `driveId/itemId` pair (`b!9a3f…/01ABCDEF`). A Teams file link (`https://teams.microsoft.com/l/file/…?objectUrl=…`) is accepted too: the provider reads the SharePoint address it carries. A Teams link without one is refused with a message that asks for the file's own link. The connection is **not** pinned to a single drive: any drive the configured identity (or, under On-Behalf-Of, the signed-in user) can reach is registrable, bounded only by that identity's Graph permissions. Disallowed extensions and oversized files are still rejected.
 - **Versions are ETags.** Opens and saves check the drive item's ETag; `Replace` sends `If-Match`, and a mismatch raises `DocumentVersionConflictException` instead of overwriting newer content.
 - **Save modes match the filesystem provider**: `NewVersion`/`NewDocument` upload a versioned sibling (`contract.v2.docx`, …) with `conflictBehavior=fail` and mint a fresh id; `Replace` overwrites in place.
+- **An output folder collects new copies.** Set `OutputFolder` (a folder URL or `driveId/itemId` pair) and a `NewVersion` or `NewDocument` save writes the copy there as `Contract (edited).docx`, then `Contract (edited 2).docx`, instead of beside the source. A save that names the copy keeps its name. A connection without `CreationDriveId` and `CreationFolderItemId` also creates new documents, attachments and template outputs there. A read-only connection cannot name one.
+- **Every reference carries its browser link.** `DocumentReference.WebUrl` and `DocumentListEntry.WebUrl` hold the `webUrl` Graph reports, so a tool result can give the user a link to open the saved file. It is the item's ordinary SharePoint address; it grants no access on its own.
 - **Tokens stay out of references and tool results.** Authentication is an `IAccessTokenProvider` - two are included (see below). Content downloads use Graph's pre-authenticated URL, so the bearer token never travels to the storage endpoint.
 - **Registrations are pluggable.** `InMemoryRegistrationStore` is the default; `JsonFileRegistrationStore` survives restarts; implement `ISharePointRegistrationStore` over shared storage for multi-instance hosts.
 - **Creation has one explicit destination.** Set both `CreationDriveId` and `CreationFolderItemId` to allow new documents in that folder. Existing-document registration remains cross-drive. Uploads use `conflictBehavior=fail`, so creation never overwrites an existing SharePoint item.
@@ -130,7 +132,21 @@ services.AddSharePointOnBehalfOfAuthentication(o =>
 services.AddSharePointDocumentProvider("legal");
 ```
 
-On a stdio host there is no inbound user token, so On-Behalf-Of is a hosted-HTTP concern; a call with no captured token fails with a clear error rather than silently falling back to an app identity. The inbound token must target the middle-tier API, and the edge must validate it and forward it unchanged. The bundled provider does not complete Conditional Access claims-challenge round trips.
+Without a secret, set `ClientAssertionProvider` instead of `ClientSecret` (on `OnBehalfOfOptions`
+or `AppOnlyOptions`): a function that returns a signed assertion, sent as `client_assertion`.
+For a managed identity behind a federated credential, it returns the identity's token for
+`api://AzureADTokenExchange/.default`:
+
+```csharp
+var identity = new ManagedIdentityCredential(ManagedIdentityId.FromUserAssignedClientId(identityClientId));
+o.ClientAssertionProvider = async ct => (await identity.GetTokenAsync(
+    new TokenRequestContext(new[] { "api://AzureADTokenExchange/.default" }), ct)).Token;
+```
+
+The MCP server does this when a SharePoint connection sets `ManagedIdentityClientId`; see
+[running for an organization](mcp-server.md#running-for-an-organization).
+
+On a stdio host there is no inbound user token, so On-Behalf-Of is a hosted-HTTP concern; a call with no captured token fails with `sign-in-required` rather than silently falling back to an app identity. An exchange Entra refuses for missing consent (AADSTS65001 and its kin) fails with `consent-required`; one that needs the user to sign in again (an expired assertion, `interaction_required`) fails with `sign-in-required`. Neither sends anything to Graph. Any other refusal, such as a wrong client secret, stays an internal error for the host. The inbound token must target the middle-tier API, and the edge must validate it and forward it unchanged. The bundled provider does not complete Conditional Access claims-challenge round trips.
 
 `Sites.Selected` admin consent alone grants no site access. An administrator must
 create an application permission assignment on every intended site and grant

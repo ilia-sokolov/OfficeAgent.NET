@@ -24,6 +24,7 @@ public sealed class ErrorCodeCatalogTests
         typeof(AssemblyDiagnosticCodes),
         typeof(RenderFailureCodes),
         typeof(DataRefreshErrorCodes),
+        typeof(OfficeAgent.Bridge.BridgeErrorCodes),   // frozen by docs/library-contract.json
     };
 
     /// <summary>
@@ -45,6 +46,9 @@ public sealed class ErrorCodeCatalogTests
         "officeagent-write-id", // the S3 metadata entry a write carries to recognise a retry
         "office-personal-templates",  // connection ids of the Office template folders
         "office-workgroup-templates",
+        "before-notice",        // the bridge's fault-injection points (OFFICEAGENT_BRIDGE_FAULT)
+        "after-notice",
+        "after-write",
     };
 
     private static IEnumerable<(string Catalogue, string Name, string Value)> Codes() =>
@@ -78,7 +82,7 @@ public sealed class ErrorCodeCatalogTests
     public void No_code_is_emitted_as_a_bare_string_literal()
     {
         var catalogued = Codes().Select(code => code.Value).ToHashSet(StringComparer.Ordinal);
-        var catalogueFiles = new[] { "ChangeReport.cs", "DiagnosticCodes.cs", "OpenXmlIngestionLimits.cs" };
+        var catalogueFiles = new[] { "ChangeReport.cs", "DiagnosticCodes.cs", "OpenXmlIngestionLimits.cs", "BridgeErrorCodes.cs" };
 
         var escaped = new List<string>();
         var source = Path.Combine(RepositoryRoot(), "src");

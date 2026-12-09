@@ -16,6 +16,9 @@ receiving the JSON it was written for. Breaking changes wait for 2.0.
 | [C# API reference](csharp-api.md) | Every public type and member, with constant values, enum values, default arguments, `init` versus `set`, nullability, base types, protected members and stability class | Compiled and recompiled .NET callers |
 | [Wire contract](wire-contract.md) | Plan operations and their members, anchors, the input schemas of all 26 tools (including the MCP-only `list_connections`), responses (see below), configuration keys, and the default value of every member a caller constructs | Agents, MCP clients, stored plans, configuration files |
 
+The [library bridge](library-bridge.md) contract, `library-contract.json`, is versioned on its
+own and is outside this promise while it is 0.x; its own version says when it breaks.
+
 Responses are frozen in three layers, and only what they list is frozen:
 
 - the 7 tools that return one typed record have a schema derived from that type, covering every

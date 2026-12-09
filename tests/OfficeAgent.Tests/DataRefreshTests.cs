@@ -467,7 +467,7 @@ public class DataRefreshTests
     // ── fixtures ─────────────────────────────────────────────────────────────
 
     /// <summary>A report with two numbers and a table, each bound to the finance workbook.</summary>
-    private static byte[] BoundReport(OfficeAgentClient office)
+    internal static byte[] BoundReport(OfficeAgentClient office)
     {
         var report = Memo(
             Para("Revenue reached 3.1M this quarter."),
@@ -559,7 +559,7 @@ public class DataRefreshTests
     /// A finance workbook: Summary holds formatted figures, one formula with a stored result and
     /// one without; 'Monthly Sales' holds a small table. Two defined names point into them.
     /// </summary>
-    private static byte[] FinanceWorkbook()
+    internal static byte[] FinanceWorkbook()
     {
         using var stream = new MemoryStream();
         using (var document = SpreadsheetDocument.Create(stream, SpreadsheetDocumentType.Workbook))
