@@ -96,6 +96,18 @@ public sealed partial class OfficeAgentTools
     /// <summary>The most changes a Copilot-profile result lists; the rest are counted.</summary>
     internal const int MaximumListedChanges = 25;
 
+    /// <summary>
+    /// The most changes a review lists one by one, each with its excerpt, a checkbox and the
+    /// fields the person can edit. A larger review is shown as a list, applied whole.
+    /// </summary>
+    internal const int MaximumReviewItems = 50;
+
+    /// <summary>The most characters of a changed paragraph a review excerpt shows.</summary>
+    internal const int MaximumExcerptCharacters = 600;
+
+    /// <summary>The most characters of the paragraph before or after a change that an excerpt shows.</summary>
+    internal const int MaximumContextCharacters = 240;
+
     /// <summary>The most characters of document text <c>read_document</c> returns.</summary>
     internal const int MaximumReadCharacters = 40_000;
 
@@ -368,13 +380,21 @@ public sealed partial class OfficeAgentTools
         CancellationToken cancellationToken = default)
         => CopilotSafeAsync("connectionId or source", () =>
         {
-            var operations = RevisionOperations(changes, tracked);
-            return CopilotPreviewAsync(connectionId, source, _ => Task.FromResult(operations), saveAsCopy, cancellationToken);
+            var operations = RevisionOperations(changes, tracked, out var groups);
+            return CopilotPreviewAsync(connectionId, source, _ => Task.FromResult(operations), saveAsCopy,
+                (reference, plan, _) => RevisionItemsAsync(reference, plan, groups, cancellationToken), cancellationToken);
         });
 
+    /// <summary>One requested revision and the indexes of the plan operations it became.</summary>
+    private sealed record RevisionGroup(RevisionRequest Change, int? CommentOperation, int? TextOperation);
+
     /// <summary>The plan operations for <c>revise_document</c>'s changes: a find-anchored replace, comment, or both.</summary>
-    private static JsonArray RevisionOperations(RevisionRequest[] changes, bool tracked)
+    private static JsonArray RevisionOperations(RevisionRequest[] changes, bool tracked) =>
+        RevisionOperations(changes, tracked, out _);
+
+    private static JsonArray RevisionOperations(RevisionRequest[] changes, bool tracked, out List<RevisionGroup> groups)
     {
+        groups = new List<RevisionGroup>();
         if (changes is null || changes.Length == 0)
             throw new ArgumentException("changes is empty: give at least one text to find and what to do there.", nameof(changes));
 
@@ -389,6 +409,9 @@ public sealed partial class OfficeAgentTools
                 throw new ArgumentException($"The change at \"{Shorten(change.Find)}\" has neither replaceWith nor comment.", nameof(changes));
             // Targets are bound against the document as it is, so a change that does both
             // comments on the text first and then replaces it, both anchored on find.
+            int? commentOperation = comments ? operations.Count : null;
+            int? textOperation = replaces ? operations.Count + (comments ? 1 : 0) : null;
+            groups.Add(new RevisionGroup(change, commentOperation, textOperation));
             if (comments)
                 operations.Add(new JsonObject
                 {
@@ -469,7 +492,8 @@ public sealed partial class OfficeAgentTools
         {
             RequireCells(cells);
             return CopilotPreviewAsync(connectionId, source,
-                reference => CellOperationsAsync(reference, cells, cancellationToken), saveAsCopy, cancellationToken);
+                reference => CellOperationsAsync(reference, cells, cancellationToken), saveAsCopy,
+                (reference, plan, preview) => WorkbookItemsAsync(reference, plan, preview, cancellationToken), cancellationToken);
         });
 
     /// <summary>
@@ -512,10 +536,14 @@ public sealed partial class OfficeAgentTools
     /// the plan exactly as previewed (targets bound, the document's snapshot added) and the
     /// preview receipt's <c>inputSha256</c>, which is what <see cref="ApplyReviewedPlan"/> takes.
     /// Saving rights are checked now, so a person is never shown changes they cannot apply.
+    /// <paramref name="itemsFor"/> describes the changes one by one for the review view, from the
+    /// bound plan and the full preview; when it fails the review is still returned, without items,
+    /// and the view lists the changes to apply whole.
     /// </summary>
     private async Task<string> CopilotPreviewAsync(
         string connectionId, string source, Func<DocumentReference, Task<JsonArray>> operationsFor,
-        bool saveAsCopy, CancellationToken cancellationToken)
+        bool saveAsCopy, Func<DocumentReference, JsonObject, JsonObject, Task<JsonArray?>> itemsFor,
+        CancellationToken cancellationToken)
     {
         var (reference, operations, saveMode) = await CopilotPrepareAsync(
             connectionId, source, operationsFor, saveAsCopy, cancellationToken).ConfigureAwait(false);
@@ -533,6 +561,23 @@ public sealed partial class OfficeAgentTools
                 (string?)change?["after"]))
             .ToList();
         var inputSha256 = (string?)full["receipt"]?["inputSha256"];
+        var review = new JsonObject
+        {
+            ["connectionId"] = reference.ConnectionId,
+            ["documentId"] = reference.ItemId,
+            ["planJson"] = plan.ToJsonString(),
+            ["inputSha256"] = inputSha256,
+            ["saveMode"] = saveMode == SaveMode.Replace ? "Replace" : "NewVersion"
+        };
+        // The excerpts are a convenience for the person: reading them must never cost the review.
+        try
+        {
+            if (await itemsFor(reference, plan, full).ConfigureAwait(false) is { } items) review["items"] = items;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+        }
+
         return new JsonObject
         {
             ["done"] = true,
@@ -552,15 +597,261 @@ public sealed partial class OfficeAgentTools
             ["moreChanges"] = Math.Max(0, changes.Count - MaximumListedChanges),
             ["isValid"] = true,
             ["receipt"] = new JsonObject { ["inputSha256"] = inputSha256 },
-            ["review"] = new JsonObject
-            {
-                ["connectionId"] = reference.ConnectionId,
-                ["documentId"] = reference.ItemId,
-                ["planJson"] = plan.ToJsonString(),
-                ["inputSha256"] = inputSha256,
-                ["saveMode"] = saveMode == SaveMode.Replace ? "Replace" : "NewVersion"
-            }
+            ["review"] = review
         }.ToJsonString(Json);
+    }
+
+    // ── Review items: what the review view shows of each change ──────────
+    //
+    // Each item names the plan operations it covers ("ops", indexes into the review's planJson),
+    // what the document reads there, and the fields the person may edit ("edits": an operation
+    // index, the field of that operation, a label and the value). The view applies a person's
+    // choice by keeping the operations of the items left ticked and writing the edited values
+    // into them, and apply_reviewed_plan then validates that plan in full, as any other, and
+    // saves it only if the document is unchanged since the preview.
+
+    /// <summary>The items of a reviewed revision: one per requested change, with its paragraph.</summary>
+    private async Task<JsonArray?> RevisionItemsAsync(
+        DocumentReference reference, JsonObject plan, IReadOnlyList<RevisionGroup> groups,
+        CancellationToken cancellationToken)
+    {
+        if (groups.Count > MaximumReviewItems || plan["operations"] is not JsonArray operations) return null;
+
+        var inspected = await _client.InspectAsync(
+            reference.ConnectionId, reference.ItemId, new InspectOptions { Fidelity = Fidelity.Content }, cancellationToken)
+            .ConfigureAwait(false);
+        var paragraphs = inspected.Paragraphs;
+        var positions = new Dictionary<string, int>(StringComparer.Ordinal);
+        for (var i = 0; i < paragraphs.Count; i++) AddFirst(positions, paragraphs[i].ParaId, i);
+        var headings = new HashSet<string>(
+            Headings(inspected.Outline).Select(node => (node.Anchor as TextSpanAnchor)?.ParaId ?? string.Empty),
+            StringComparer.Ordinal);
+
+        var items = new JsonArray();
+        foreach (var group in groups)
+        {
+            var ops = new JsonArray();
+            var edits = new JsonArray();
+            if (group.CommentOperation is int comment) ops.Add(comment);
+            if (group.TextOperation is int text)
+            {
+                ops.Add(text);
+                edits.Add(Edit(text, "with", "Replace with", group.Change.ReplaceWith));
+            }
+            if (group.CommentOperation is int commented) edits.Add(Edit(commented, "text", "Comment", group.Change.Comment));
+
+            var first = group.CommentOperation ?? group.TextOperation ?? 0;
+            items.Add(new JsonObject
+            {
+                ["ops"] = ops,
+                ["find"] = group.Change.Find,
+                ["replaceWith"] = group.TextOperation is null ? null : group.Change.ReplaceWith,
+                ["comment"] = group.CommentOperation is null ? null : group.Change.Comment,
+                ["edits"] = edits,
+                ["excerpt"] = Excerpt(operations[first]?["target"] as JsonObject, paragraphs, positions, headings)
+            });
+        }
+        return items;
+    }
+
+    /// <summary>Adds the value unless the key is there already (netstandard2.0 has no <c>TryAdd</c>).</summary>
+    private static void AddFirst<TValue>(Dictionary<string, TValue> map, string key, TValue value)
+    {
+        if (!map.ContainsKey(key)) map[key] = value;
+    }
+
+    private static IEnumerable<OutlineNode> Headings(IEnumerable<OutlineNode> nodes) =>
+        nodes.SelectMany(node => new[] { node }.Concat(Headings(node.Children)));
+
+    private static JsonObject Edit(int operation, string field, string label, string? value) => new()
+    {
+        ["op"] = operation,
+        ["field"] = field,
+        ["label"] = label,
+        ["value"] = value ?? string.Empty
+    };
+
+    /// <summary>
+    /// What the document reads at a bound text target: the heading it is under, the paragraph
+    /// before, the paragraph itself with where the target text starts in it, and the paragraph
+    /// after. Long paragraphs are cut around the target. Null when the paragraph is not found.
+    /// </summary>
+    private static JsonObject? Excerpt(
+        JsonObject? target, IReadOnlyList<ParagraphInfo> paragraphs, IReadOnlyDictionary<string, int> positions,
+        ISet<string> headings)
+    {
+        if ((string?)target?["paraId"] is not { Length: > 0 } paraId || !positions.TryGetValue(paraId, out var at))
+            return null;
+        var expect = (string?)target!["expect"] ?? string.Empty;
+        var occurrence = target["occurrence"] is JsonValue value && value.TryGetValue<int>(out var n) ? n : 0;
+        var paragraph = paragraphs[at];
+
+        string? heading = null;
+        if (!headings.Contains(paraId))
+            for (var i = at - 1; i >= 0; i--)
+                if (paragraphs[i].Location == paragraph.Location && headings.Contains(paragraphs[i].ParaId))
+                {
+                    heading = paragraphs[i].Text;
+                    break;
+                }
+
+        var start = IndexOfOccurrence(paragraph.Text, expect, occurrence);
+        var (text, shownStart) = Window(paragraph.Text, start, expect.Length, MaximumExcerptCharacters);
+        return new JsonObject
+        {
+            ["heading"] = heading is null ? null : Clip(heading, MaximumContextCharacters, fromEnd: false),
+            ["before"] = Neighbour(paragraphs, at, -1, headings, paragraph) is { } before
+                ? Clip(before, MaximumContextCharacters, fromEnd: true) : null,
+            ["text"] = text,
+            ["start"] = shownStart,
+            ["length"] = start < 0 ? 0 : expect.Length,
+            ["after"] = Neighbour(paragraphs, at, 1, headings, paragraph) is { } after
+                ? Clip(after, MaximumContextCharacters, fromEnd: false) : null
+        };
+    }
+
+    /// <summary>
+    /// The nearest non-empty paragraph in the same place and the same section: a heading ends the
+    /// search, since the heading over the change is shown on its own and the next one starts
+    /// another section.
+    /// </summary>
+    private static string? Neighbour(
+        IReadOnlyList<ParagraphInfo> paragraphs, int at, int step, ISet<string> headings, ParagraphInfo paragraph)
+    {
+        for (var i = at + step; i >= 0 && i < paragraphs.Count && Math.Abs(i - at) <= 3; i += step)
+        {
+            var candidate = paragraphs[i];
+            if (candidate.Location != paragraph.Location || candidate.In != paragraph.In) return null;
+            if (headings.Contains(candidate.ParaId)) return null;
+            if (!string.IsNullOrWhiteSpace(candidate.Text)) return candidate.Text;
+        }
+        return null;
+    }
+
+    /// <summary>Where the zero-based <paramref name="occurrence"/> of <paramref name="needle"/> starts, as anchors count them.</summary>
+    private static int IndexOfOccurrence(string text, string needle, int occurrence)
+    {
+        if (string.IsNullOrEmpty(needle) || occurrence < 0) return -1;
+        int index = -1, from = 0;
+        for (var i = 0; i <= occurrence; i++)
+        {
+            index = text.IndexOf(needle, from, StringComparison.Ordinal);
+            if (index < 0) return -1;
+            from = index + needle.Length;
+        }
+        return index;
+    }
+
+    /// <summary>
+    /// The paragraph cut to at most <paramref name="maximum"/> characters around the target,
+    /// with an ellipsis where it was cut, and where the target starts in what is shown.
+    /// </summary>
+    private static (string Text, int Start) Window(string text, int start, int length, int maximum)
+    {
+        if (text.Length <= maximum) return (text, start);
+        if (start < 0) return (text.Substring(0, maximum - 1) + "…", -1);
+        var spare = Math.Max(0, maximum - length);
+        var from = Math.Max(0, start - spare / 2);
+        var to = Math.Min(text.Length, Math.Max(from + maximum, start + length));
+        from = Math.Max(0, Math.Min(from, to - maximum));
+        var shown = text.Substring(from, to - from);
+        var shownStart = start - from;
+        if (from > 0) { shown = "…" + shown; shownStart++; }
+        if (to < text.Length) shown += "…";
+        return (shown, shownStart);
+    }
+
+    private static string Clip(string text, int maximum, bool fromEnd) =>
+        text.Length <= maximum ? text
+        : fromEnd ? "…" + text.Substring(text.Length - (maximum - 1))
+        : text.Substring(0, maximum - 1) + "…";
+
+    /// <summary>
+    /// The items of a reviewed workbook update: one per cell, with its current value, the new
+    /// one, and the labels of its row and column (the cell in column A and in row 1) when the
+    /// sheet has them.
+    /// </summary>
+    private async Task<JsonArray?> WorkbookItemsAsync(
+        DocumentReference reference, JsonObject plan, JsonObject preview, CancellationToken cancellationToken)
+    {
+        if (plan["operations"] is not JsonArray operations || operations.Count > MaximumReviewItems) return null;
+
+        var before = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var change in preview["changes"] as JsonArray ?? new JsonArray())
+            if (change?["target"] is JsonObject { } target && (string?)target["kind"] == "cell")
+                AddFirst(before, $"{(uint?)target["sheetId"]}!{(string?)target["address"]}", (string?)change["before"] ?? string.Empty);
+
+        var outline = await _client.InspectAsync(
+            reference.ConnectionId, reference.ItemId, new InspectOptions { Fidelity = Fidelity.Outline }, cancellationToken)
+            .ConfigureAwait(false);
+        var cells = operations
+            .Select((node, index) => (Index: index, Op: node as JsonObject))
+            .Select(entry => (entry.Index, entry.Op,
+                SheetId: (uint?)entry.Op?["target"]?["sheetId"] ?? 0,
+                Address: ((string?)entry.Op?["target"]?["address"] ?? string.Empty).ToUpperInvariant()))
+            .ToList();
+
+        // The labels: one bounded read per sheet, of A1 to the farthest cell written there.
+        var labels = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var sheet in cells.GroupBy(cell => cell.SheetId))
+        {
+            var places = sheet.Select(cell => CellPlace(cell.Address)).Where(place => place is not null).Select(place => place!.Value).ToList();
+            if (places.Count == 0) continue;
+            int rows = places.Max(place => place.Row), columns = places.Max(place => place.Column);
+            if ((long)rows * columns > 10_000) continue;
+            var read = await _client.InspectAsync(reference.ConnectionId, reference.ItemId, new InspectOptions
+            {
+                Fidelity = Fidelity.Content,
+                SheetId = sheet.Key,
+                Range = $"A1:{ColumnName(columns)}{rows}",
+                MaximumCells = 10_000
+            }, cancellationToken).ConfigureAwait(false);
+            foreach (var cell in read.Cells.Where(cell => cell.Anchor.SheetId == sheet.Key))
+                AddFirst(labels, $"{sheet.Key}!{cell.Anchor.Address}", cell.DisplayValue ?? cell.FormattedValue ?? cell.RawValue ?? string.Empty);
+        }
+
+        var items = new JsonArray();
+        foreach (var cell in cells)
+        {
+            var name = outline.Worksheets.FirstOrDefault(sheet => sheet.SheetId == cell.SheetId)?.Name ?? string.Empty;
+            var place = CellPlace(cell.Address);
+            string? Label(string address) =>
+                labels.TryGetValue($"{cell.SheetId}!{address}", out var label) && !string.IsNullOrWhiteSpace(label)
+                    ? Clip(label, 80, fromEnd: false) : null;
+            var value = cell.Op?["formula"] is JsonValue formula ? "=" + (string?)formula : (string?)cell.Op?["value"] ?? string.Empty;
+            items.Add(new JsonObject
+            {
+                ["ops"] = new JsonArray(cell.Index),
+                ["sheet"] = name,
+                ["cell"] = cell.Address,
+                ["row"] = place is { Column: > 1 } p ? Label($"A{p.Row}") : null,
+                ["column"] = place is { Row: > 1 } q ? Label($"{ColumnName(q.Column)}1") : null,
+                ["before"] = before.TryGetValue($"{cell.SheetId}!{cell.Address}", out var old) ? Clip(old, 300, fromEnd: false) : null,
+                ["after"] = value,
+                ["edits"] = new JsonArray(Edit(cell.Index, "cell", "Value", value))
+            });
+        }
+        return items;
+    }
+
+    /// <summary>The one-based row and column of an A1 address such as <c>B12</c>, or null.</summary>
+    private static (int Row, int Column)? CellPlace(string address)
+    {
+        var letters = 0;
+        while (letters < address.Length && char.IsLetter(address[letters])) letters++;
+        if (letters is 0 or > 3 || !int.TryParse(address.Substring(letters), System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture, out var row) || row < 1)
+            return null;
+        var column = 0;
+        foreach (var letter in address.Substring(0, letters)) column = column * 26 + (char.ToUpperInvariant(letter) - 'A' + 1);
+        return (row, column);
+    }
+
+    private static string ColumnName(int column)
+    {
+        var name = string.Empty;
+        for (; column > 0; column = (column - 1) / 26) name = (char)('A' + (column - 1) % 26) + name;
+        return name;
     }
 
     private static void RequireCells(CellValue[] cells)

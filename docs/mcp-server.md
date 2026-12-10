@@ -623,10 +623,27 @@ and `update_workbook` preview instead of saving, and links both to the view. The
 (every `find` bound to the paragraph it matched, the document's snapshot added) and the
 preview's `inputSha256`. Apply sends that block to `apply_reviewed_plan`, which saves with the
 same check; `saveAsCopy=true` makes Apply save a new copy. The two tools are then published as
-non-destructive, because they save nothing, so Microsoft 365 Copilot shows the changes without
-first asking to confirm the call. Microsoft 365 Copilot shows the view; leave the setting off
+non-destructive, because they save nothing; Microsoft 365 Copilot still asks the person to
+confirm the call, because they are not read-only (they register the document). Microsoft 365
+Copilot shows the view; leave the setting off
 for Copilot Studio and any other host that does not, where Apply would never be offered.
 `fill_template`, `build_deck` and `save_attachment` make new files and still save directly.
+
+The view shows these two tools' changes one by one, in the document. For a revision it shows the
+heading the change is under, the paragraph before, the paragraph itself with the old text struck
+through and the new text underlined, the paragraph after, and the comment. For a workbook it
+shows each cell in a small grid with its row and column labels (the cells in column A and row
+1), the old value and the new one. Each change has a checkbox, and its replacement text, comment
+or cell value can be edited; Apply then reads "Apply 2 of 3" and saves only the ticked changes,
+with the edits. The `review` block carries this as `items`, at most 50: each names the plan
+operations it covers (`ops`, indexes into `planJson`), what the document reads there (`excerpt`
+for a revision; `sheet`, `cell`, `row`, `column`, `before` and `after` for a cell) and the
+editable fields (`edits`: an operation index, the field, a label and the value). The view keeps
+the operations of the ticked items, writes the edited values into them, and sends that plan to
+`apply_reviewed_plan`, which validates it in full like any plan and saves it only if the
+document is unchanged since the preview. The view tells the model which changes the person left
+out or edited. Without `items` (a larger review, or when the excerpts could not be read) the view
+lists the changes and Apply saves them all.
 With `RequirePlanSnapshot` on, `ReviewBeforeSave` is the only way these two tools save: Apply
 carries the preview's snapshot, so a repeated Apply is refused as `stale-snapshot`.
 

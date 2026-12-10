@@ -14,6 +14,14 @@ corresponding GitHub release.
   preview. The result carries a `review` block with the plan as previewed, its targets bound and
   the document's snapshot added. Off by default; it needs `ReviewApp`, and any other profile stops
   the server at startup. In the library, set `OfficeAgentToolsOptions.ReviewBeforeSave`.
+- **The review shows each change in the document, and the person chooses.** For
+  `revise_document` the view shows the heading, the paragraph with the old text struck through
+  and the new text underlined, the paragraphs around it and the comment; for `update_workbook`,
+  each cell in a small grid with its row and column labels and its old and new value. Each change
+  has a checkbox, its replacement text, comment or value can be edited, and Apply saves only the
+  ticked changes ("Apply 2 of 3"). The server validates the chosen plan in full and still saves it
+  only if the document is unchanged since the preview, and the view tells the model what was left
+  out or edited. The `review` block carries the changes as `items`.
 - **A retried Copilot save is not applied twice.** `revise_document` and `update_workbook`
   recognise the same request from the same user on the same source within 15 minutes of a save,
   while the document is still as that save left it, and answer with the first result and
@@ -24,6 +32,8 @@ corresponding GitHub release.
 
 ### Fixed
 
+- **The review view keeps its buttons in sight.** It reports its height whenever it changes, so a
+  host that narrows the frame no longer cuts off Apply and Discard.
 - **`revise_document` can replace a text and comment on it in one change.** A change with both
   `replaceWith` and `comment` was refused with `anchor-not-found`, because the comment looked for
   the new text before it existed. The comment now anchors on the text being replaced.

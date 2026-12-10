@@ -21,6 +21,32 @@
   button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
   button:disabled { opacity: .5; cursor: default; }
   a { color: var(--accent); }
+  #list.items { padding-left: 0; margin-top: 10px; }
+  .item { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-top: 1px solid color-mix(in srgb, GrayText 35%, transparent); }
+  .item > input[type=checkbox] { margin-top: 4px; width: 16px; height: 16px; flex: none; }
+  .body { flex: 1; min-width: 0; }
+  .where { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  .doc { font: 15px/1.6 Georgia, Cambria, "Times New Roman", serif; padding: 8px 12px; border-radius: 6px;
+         background: color-mix(in srgb, CanvasText 4%, Canvas); border: 1px solid color-mix(in srgb, GrayText 25%, transparent); overflow-wrap: anywhere; }
+  .doc p { margin: 0 0 6px; }
+  .doc p:last-child { margin-bottom: 0; }
+  .doc .ctx { color: var(--muted); }
+  .doc del { text-decoration: line-through; }
+  .doc ins { text-decoration: underline; }
+  mark { background: rgba(250, 204, 21, .35); color: inherit; }
+  .bubble { margin-top: 6px; padding-left: 8px; border-left: 2px solid var(--accent); font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+  .grid { border-collapse: collapse; font-size: 13px; }
+  .grid th, .grid td { border: 1px solid color-mix(in srgb, GrayText 35%, transparent); padding: 3px 8px; text-align: left; }
+  .grid th { font-weight: 500; color: var(--muted); }
+  .field { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
+  .field label { font-size: 13px; color: var(--muted); flex: none; }
+  .field input { flex: 1; min-width: 0; font: inherit; font-size: 13px; padding: 4px 6px; border-radius: 4px; border: 1px solid var(--muted); background: var(--bg); color: var(--fg); }
+  .note { font-size: 12px; margin-top: 3px; }
+  .note.error { color: var(--bad); }
+  .note.warn { color: var(--muted); }
+  .off .doc, .off .grid { opacity: .55; }
+  .off .doc del, .off .grid del { text-decoration: none; color: inherit; }
+  .off ins, .off .bubble, .off .field { display: none; }
 </style>
 </head>
 <body>
@@ -35,7 +61,7 @@
 (() => {
   "use strict";
   const MAX = 50;
-  let nextId = 1, args = null, preview = null, target = null, settled = false;
+  let nextId = 1, args = null, preview = null, target = null, items = null, settled = false;
   const pending = new Map();
   const $ = id => document.getElementById(id);
 
@@ -93,6 +119,7 @@
     $("status").className = isError ? "error" : "muted";
     const list = $("list");
     list.replaceChildren(...entries);
+    list.className = entries.some(e => e.classList && e.classList.contains("item")) ? "items" : "";
     resize();
   }
 
@@ -111,6 +138,16 @@
       show("Nothing to apply", "The plan was refused, so nothing was saved.", errorsOf(preview), true);
       return;
     }
+    target = reviewTarget(preview);
+    items = target && itemsOf(preview.review, target);
+    if (items) {
+      show(items.length === 1 ? "1 change" : items.length + " changes",
+        "Nothing has been saved. Untick a change to leave it out, or edit what it writes. Apply saves the ticked changes, and only if the document has not changed since.",
+        items.map(row));
+      updateApply();
+      $("discard").disabled = false;
+      return;
+    }
     const changes = preview.changes || [];
     // A short (Copilot profile) result lists some changes and counts the rest in moreChanges.
     const total = changes.length + (Number(preview.moreChanges) > 0 ? Number(preview.moreChanges) : 0);
@@ -118,9 +155,186 @@
     if (total > entries.length) { const li = document.createElement("li"); li.textContent = "…and " + (total - entries.length) + " more"; entries.push(li); }
     show(total === 1 ? "1 change" : total + " changes",
       "Nothing has been saved. Apply saves exactly this change, and only if the document has not changed since.", entries);
-    target = reviewTarget(preview);
     $("apply").disabled = !target;
     $("discard").disabled = false;
+  }
+
+  // ── One row per change: a checkbox, what the document reads there, and the editable fields ──
+
+  const FIELDS = ["with", "text", "cell"];
+
+  // The review's items, checked against the plan they index into; null shows the plain list.
+  function itemsOf(review, t) {
+    if (!review || !Array.isArray(review.items) || review.items.length === 0 || review.items.length > MAX) return null;
+    let count;
+    try { count = (JSON.parse(t.planJson).operations || []).length; } catch { return null; }
+    const index = n => Number.isInteger(n) && n >= 0 && n < count;
+    const list = [];
+    for (const data of review.items) {
+      if (!data || !Array.isArray(data.ops) || !data.ops.every(index)) return null;
+      const edits = (Array.isArray(data.edits) ? data.edits : [])
+        .filter(e => e && index(e.op) && FIELDS.includes(e.field))
+        .map(e => ({ op: e.op, field: e.field, label: String(e.label || e.field), original: String(e.value ?? ""), value: String(e.value ?? ""), error: null }));
+      list.push({ data, edits, keep: true, el: null });
+    }
+    return list;
+  }
+
+  function text(tag, value, className) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    node.textContent = value == null ? "" : String(value);
+    return node;
+  }
+
+  function row(entry, n) {
+    const data = entry.data;
+    const li = document.createElement("li");
+    li.className = "item";
+    li.style.listStyle = "none";
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = true;
+    box.setAttribute("aria-label", "Keep change " + (n + 1));
+    box.addEventListener("change", () => { entry.keep = box.checked; li.classList.toggle("off", !box.checked); updateApply(); });
+    const body = document.createElement("div");
+    body.className = "body";
+    const live = {};
+    if (data.cell !== undefined) cellView(body, data, live); else textView(body, data, live, n);
+    for (const edit of entry.edits) body.append(field(edit, live, entry));
+    li.append(box, body);
+    entry.el = li;
+    return li;
+  }
+
+  // A Word change: the heading it is under, the paragraph before, the paragraph with the change
+  // marked as Word shows a tracked change, the paragraph after, and the comment.
+  function textView(body, data, live, n) {
+    const ex = data.excerpt;
+    body.append(text("div", ex && ex.heading ? ex.heading : "Change " + (n + 1), "where"));
+    const doc = document.createElement("div");
+    doc.className = "doc";
+    if (ex && ex.before) doc.append(text("p", ex.before, "ctx"));
+    const p = document.createElement("p");
+    const found = ex && typeof ex.text === "string" && Number.isInteger(ex.start) && ex.start >= 0 && ex.length > 0 && ex.start + ex.length <= ex.text.length;
+    const span = found ? ex.text.substr(ex.start, ex.length) : String(data.find || "");
+    if (found) p.append(ex.text.slice(0, ex.start));
+    if (data.replaceWith != null) {
+      p.append(text("del", span));
+      live.with = text("ins", data.replaceWith);
+      p.append(live.with);
+    } else {
+      p.append(text("mark", span));
+    }
+    if (found) p.append(ex.text.slice(ex.start + ex.length));
+    doc.append(p);
+    if (ex && ex.after) doc.append(text("p", ex.after, "ctx"));
+    body.append(doc);
+    if (data.comment != null) {
+      const bubble = text("div", "", "bubble");
+      bubble.append("Comment: ");
+      live.text = text("span", data.comment);
+      bubble.append(live.text);
+      body.append(bubble);
+    }
+  }
+
+  // An Excel cell: a small grid with its row and column labels, the old value and the new one.
+  function cellView(body, data, live) {
+    body.append(text("div", (data.sheet ? data.sheet + "!" : "") + data.cell, "where"));
+    const place = /^([A-Z]+)(\d+)$/.exec(String(data.cell || ""));
+    const table = document.createElement("table");
+    table.className = "grid";
+    const head = document.createElement("tr");
+    head.append(text("th", ""), text("th", data.column || (place ? place[1] : "")));
+    const line = document.createElement("tr");
+    const value = document.createElement("td");
+    if (data.before) { value.append(text("del", data.before), " "); }
+    live.cell = text("ins", data.after);
+    value.append(live.cell);
+    line.append(text("th", data.row || (place ? place[2] : "")), value);
+    table.append(head, line);
+    body.append(table);
+  }
+
+  function field(edit, live, entry) {
+    const wrap = document.createElement("div");
+    const line = document.createElement("div");
+    line.className = "field";
+    const id = "f" + Math.random().toString(36).slice(2);
+    const label = text("label", edit.label);
+    label.htmlFor = id;
+    const input = document.createElement("input");
+    input.type = "text";
+    input.id = id;
+    input.value = edit.value;
+    const note = text("div", "", "note");
+    input.addEventListener("input", () => {
+      edit.value = input.value;
+      if (live[edit.field]) live[edit.field].textContent = input.value;
+      check(edit, note);
+      updateApply();
+    });
+    line.append(label, input);
+    wrap.append(line, note);
+    return wrap;
+  }
+
+  function check(edit, note) {
+    edit.error = null;
+    note.className = "note";
+    note.textContent = "";
+    if (edit.field === "text" && !edit.value.trim()) edit.error = "Enter a comment, or untick this change.";
+    else if (edit.field === "with" && edit.value === "") { note.className = "note warn"; note.textContent = "Empty: Apply deletes the text."; }
+    if (edit.error) { note.className = "note error"; note.textContent = edit.error; }
+  }
+
+  function updateApply() {
+    if (!items) return;
+    const kept = items.filter(e => e.keep);
+    const blocked = kept.some(e => e.edits.some(x => x.error));
+    $("apply").disabled = settled || kept.length === 0 || blocked;
+    $("apply").textContent = kept.length === items.length ? "Apply" : kept.length === 0 ? "Apply" : "Apply " + kept.length + " of " + items.length;
+    resize();
+  }
+
+  // The plan Apply sends: the operations of the ticked changes, with the edited values written
+  // into them. Operations no item covers are kept. The server validates it in full.
+  function composedPlan() {
+    const plan = JSON.parse(target.planJson);
+    const ops = plan.operations || [];
+    const covered = new Set(), keep = new Set();
+    for (const e of items) {
+      for (const i of e.data.ops) { covered.add(i); if (e.keep) keep.add(i); }
+      if (!e.keep) continue;
+      for (const x of e.edits) {
+        if (x.value === x.original) continue;
+        const op = ops[x.op];
+        if (!op || typeof op !== "object") continue;
+        if (x.field === "cell") {
+          if (x.value.startsWith("=")) { op.formula = x.value.slice(1); delete op.value; }
+          else { op.value = x.value; delete op.formula; }
+        } else op[x.field] = x.value;
+      }
+    }
+    plan.operations = ops.filter((_, i) => keep.has(i) || !covered.has(i));
+    return JSON.stringify(plan);
+  }
+
+  // What the model is told the person chose, so it does not assume every change was saved.
+  function choiceText() {
+    const left = [], edited = [];
+    items.forEach((e, n) => {
+      const name = "change " + (n + 1) + (e.data.find ? " (\"" + short(e.data.find) + "\")" : e.data.cell ? " (" + e.data.cell + ")" : "");
+      if (!e.keep) { left.push(name); return; }
+      const changed = e.edits.filter(x => x.value !== x.original).map(x => x.label.toLowerCase() + " \"" + short(x.value) + "\"");
+      if (changed.length) edited.push(name + " to " + changed.join(" and "));
+    });
+    const kept = items.length - left.length;
+    let out = kept === items.length ? "all " + items.length + " changes" : kept + " of " + items.length + " changes";
+    if (left.length) out += "; left out " + left.join(", ");
+    if (edited.length) out += "; edited " + edited.join(", ");
+    return out;
   }
 
   // What Apply sends: the result's review block when the tool previewed from a request of its
@@ -139,10 +353,21 @@
       : null;
   }
 
+  function freeze() {
+    $("apply").disabled = $("discard").disabled = true;
+    document.querySelectorAll("#list input").forEach(input => { input.disabled = true; });
+  }
+
   async function apply() {
     if (settled || !target) return;
+    let planJson = target.planJson, chosen = null;
+    if (items) {
+      if (!items.some(e => e.keep) || items.some(e => e.keep && e.edits.some(x => x.error))) return;
+      try { planJson = composedPlan(); chosen = choiceText(); }
+      catch { show("Not saved", "The changes could not be prepared, so nothing was saved.", [], true); return; }
+    }
     settled = true;
-    $("apply").disabled = $("discard").disabled = true;
+    freeze();
     $("status").textContent = "Saving…";
     try {
       const result = payload(await request("tools/call", {
@@ -150,14 +375,16 @@
         arguments: {
           connectionId: target.connectionId,
           documentId: target.documentId,
-          planJson: target.planJson,
+          planJson,
           inputSha256: target.inputSha256,
           saveMode: target.saveMode,
           newName: ""
         }
       }));
       if (result && result.committed) {
-        show("Saved", "The change was saved" + (result.outputName ? " to " + result.outputName : "") + ".", []);
+        const kept = items ? items.filter(e => e.keep).length : 0;
+        show("Saved", (items && kept !== items.length ? kept + " of " + items.length + " changes were" : "The change was") +
+          " saved" + (result.outputName ? " to " + result.outputName : "") + ".", []);
         if (result.outputWebUrl && /^https:\/\//.test(result.outputWebUrl)) {
           const link = document.createElement("a");
           link.href = "#";
@@ -165,7 +392,9 @@
           link.addEventListener("click", e => { e.preventDefault(); request("ui/open-link", { url: result.outputWebUrl }); });
           $("status").append(" ", link);
         }
-        tell("The user applied the previewed change; it was saved" + (result.outputName ? " as " + result.outputName : "") + ".");
+        tell(chosen
+          ? "The user applied " + chosen + " in the review; they were saved" + (result.outputName ? " as " + result.outputName : "") + "."
+          : "The user applied the previewed change; it was saved" + (result.outputName ? " as " + result.outputName : "") + ".");
       } else {
         show("Not saved", "The change was not saved.", result ? errorsOf(result) : [], true);
         tell("The user chose Apply, but the change was not saved" +
@@ -179,7 +408,7 @@
   function discard() {
     if (settled) return;
     settled = true;
-    $("apply").disabled = $("discard").disabled = true;
+    freeze();
     show("Discarded", "Nothing was saved.", []);
     tell("The user discarded the previewed change; nothing was saved.");
   }
