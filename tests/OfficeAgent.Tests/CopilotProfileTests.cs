@@ -345,6 +345,96 @@ public sealed class CopilotProfileTests
     }
 
     [Fact]
+    public async Task Reviewed_revision_items_show_each_paragraph_and_apply_only_what_the_person_kept()
+    {
+        using var workspace = new Workspace();
+        workspace.Stage("contract.docx", DocxFactory.Contract());
+        var tools = Tools(workspace);
+
+        var review = Root(await tools.ReviewRevision("workspace", "contract.docx", new[]
+        {
+            new RevisionRequest { Find = "shall provide services", ReplaceWith = "will provide services", Comment = "Plainer." },
+            new RevisionRequest { Find = "Effective date", Comment = "Confirm the date." }
+        })).GetProperty("review");
+        var items = review.GetProperty("items");
+
+        Assert.Equal(2, items.GetArrayLength());
+        var first = items[0];
+        Assert.Equal(new[] { 0, 1 }, first.GetProperty("ops").EnumerateArray().Select(n => n.GetInt32()));
+        var excerpt = first.GetProperty("excerpt");
+        Assert.Equal(DocxFactory.HeadingText, excerpt.GetProperty("heading").GetString());
+        Assert.Equal(JsonValueKind.Null, excerpt.GetProperty("before").ValueKind);
+        Assert.Equal(DocxFactory.ClauseText, excerpt.GetProperty("text").GetString());
+        Assert.Equal(DocxFactory.ClauseText.IndexOf("shall provide services", StringComparison.Ordinal), excerpt.GetProperty("start").GetInt32());
+        Assert.Equal("shall provide services".Length, excerpt.GetProperty("length").GetInt32());
+        Assert.StartsWith("Client: ", excerpt.GetProperty("after").GetString());
+        Assert.Equal(new[] { "with", "text" }, first.GetProperty("edits").EnumerateArray().Select(e => e.GetProperty("field").GetString()));
+        Assert.Equal(JsonValueKind.Null, items[1].GetProperty("replaceWith").ValueKind);
+        Assert.Equal(DocxFactory.DateText, items[1].GetProperty("excerpt").GetProperty("text").GetString());
+
+        // As the view does: the second change left out, the first one's replacement edited.
+        var planJson = ComposeLikeTheView(review, keep: new[] { true, false },
+            edited: new Dictionary<(int, int), string> { [(0, 0)] = "must provide services" });
+        var applied = Root(await tools.ApplyReviewedPlan(
+            review.GetProperty("connectionId").GetString()!, review.GetProperty("documentId").GetString()!,
+            planJson, review.GetProperty("inputSha256").GetString()!));
+        var reviewed = Root(await tools.ReviewDocument("workspace", "contract.docx"));
+
+        Assert.True(applied.GetProperty("committed").GetBoolean(), applied.GetRawText());
+        Assert.Contains(reviewed.GetProperty("trackedChanges").EnumerateArray(), c => c.GetString()!.Contains("must provide services"));
+        Assert.DoesNotContain(reviewed.GetProperty("trackedChanges").EnumerateArray(), c => c.GetString()!.Contains("will provide services"));
+        var comment = Assert.Single(reviewed.GetProperty("comments").EnumerateArray());
+        Assert.Contains("Plainer.", comment.GetString());
+    }
+
+    [Fact]
+    public async Task Reviewed_workbook_items_name_row_and_column_and_an_edited_value_can_become_a_formula()
+    {
+        using var workspace = new Workspace();
+        workspace.Stage("budget.xlsx", XlsxFactory.WorkbookWithTwoSheets());
+        var tools = Tools(workspace);
+        Assert.True(Root(await tools.UpdateWorkbook("workspace", "budget.xlsx", new[]
+        {
+            new CellValue { Sheet = "Sheet1", Cell = "A2", Value = "Revenue" },
+            new CellValue { Sheet = "Sheet1", Cell = "B1", Value = "Q3" },
+            new CellValue { Sheet = "Sheet1", Cell = "B2", Value = "100" }
+        })).GetProperty("done").GetBoolean());
+
+        var review = Root(await tools.ReviewWorkbookUpdate("workspace", "budget.xlsx", new[]
+        {
+            new CellValue { Sheet = "Sheet1", Cell = "B2", Value = "120" },
+            new CellValue { Sheet = "Sheet1", Cell = "b3", Value = "5" }
+        })).GetProperty("review");
+        var items = review.GetProperty("items");
+
+        Assert.Equal(2, items.GetArrayLength());
+        var cell = items[0];
+        Assert.Equal("Sheet1", cell.GetProperty("sheet").GetString());
+        Assert.Equal("B2", cell.GetProperty("cell").GetString());
+        Assert.Equal("Revenue", cell.GetProperty("row").GetString());
+        Assert.Equal("Q3", cell.GetProperty("column").GetString());
+        Assert.Equal("100", cell.GetProperty("before").GetString());
+        Assert.Equal("120", cell.GetProperty("after").GetString());
+        Assert.Equal("cell", cell.GetProperty("edits")[0].GetProperty("field").GetString());
+        Assert.Equal("B3", items[1].GetProperty("cell").GetString());
+
+        var planJson = ComposeLikeTheView(review, keep: new[] { true, false },
+            edited: new Dictionary<(int, int), string> { [(0, 0)] = "=40+2" });
+        var applied = Root(await tools.ApplyReviewedPlan(
+            review.GetProperty("connectionId").GetString()!, review.GetProperty("documentId").GetString()!,
+            planJson, review.GetProperty("inputSha256").GetString()!));
+
+        Assert.True(applied.GetProperty("committed").GetBoolean(), applied.GetRawText());
+        using var saved = DocumentFormat.OpenXml.Packaging.SpreadsheetDocument.Open(Path.Combine(workspace.Root, "budget.xlsx"), false);
+        var sheet = saved.WorkbookPart!.WorksheetParts.First(part =>
+            saved.WorkbookPart.GetIdOfPart(part) == saved.WorkbookPart.Workbook.Sheets!
+                .Elements<DocumentFormat.OpenXml.Spreadsheet.Sheet>().First(s => s.Name == "Sheet1").Id!.Value);
+        var cells = sheet.Worksheet.Descendants<DocumentFormat.OpenXml.Spreadsheet.Cell>().ToList();
+        Assert.Equal("40+2", cells.Single(c => c.CellReference == "B2").CellFormula?.Text);
+        Assert.DoesNotContain(cells, c => c.CellReference == "B3");
+    }
+
+    [Fact]
     public async Task Under_a_required_snapshot_direct_saves_are_refused_and_reviewed_saves_apply()
     {
         using var workspace = new Workspace();
@@ -507,6 +597,43 @@ public sealed class CopilotProfileTests
         });
 
     private static JsonElement Root(string json) => JsonDocument.Parse(json).RootElement.Clone();
+
+    /// <summary>
+    /// The plan the review view sends for a person's choice: the operations of the items left
+    /// ticked, with edited values written into them. Mirrors composedPlan in ReviewApp.html.
+    /// </summary>
+    private static string ComposeLikeTheView(JsonElement review, bool[] keep, IReadOnlyDictionary<(int Item, int Edit), string> edited)
+    {
+        var plan = JsonNode.Parse(review.GetProperty("planJson").GetString()!)!.AsObject();
+        var operations = plan["operations"]!.AsArray();
+        var kept = new HashSet<int>();
+        var covered = new HashSet<int>();
+        var items = review.GetProperty("items");
+        for (var item = 0; item < items.GetArrayLength(); item++)
+        {
+            foreach (var op in items[item].GetProperty("ops").EnumerateArray())
+            {
+                covered.Add(op.GetInt32());
+                if (keep[item]) kept.Add(op.GetInt32());
+            }
+            if (!keep[item]) continue;
+            var edits = items[item].GetProperty("edits");
+            for (var edit = 0; edit < edits.GetArrayLength(); edit++)
+            {
+                if (!edited.TryGetValue((item, edit), out var value)) continue;
+                var operation = operations[edits[edit].GetProperty("op").GetInt32()]!.AsObject();
+                var field = edits[edit].GetProperty("field").GetString()!;
+                if (field != "cell") operation[field] = value;
+                else if (value.StartsWith('=')) { operation["formula"] = value[1..]; operation.Remove("value"); }
+                else { operation["value"] = value; operation.Remove("formula"); }
+            }
+        }
+        var remaining = operations.Select((op, index) => (op, index))
+            .Where(entry => kept.Contains(entry.index) || !covered.Contains(entry.index))
+            .Select(entry => entry.op!.DeepClone()).ToArray();
+        plan["operations"] = new JsonArray(remaining);
+        return plan.ToJsonString();
+    }
 
     private sealed class Workspace : IDisposable
     {

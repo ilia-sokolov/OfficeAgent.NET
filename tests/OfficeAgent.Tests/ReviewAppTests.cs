@@ -239,6 +239,18 @@ public sealed class ReviewAppTests
         Assert.Contains("\"apply_reviewed_plan\"", html);
     }
 
+    [Fact]
+    public void The_view_edits_exactly_the_fields_the_review_items_offer()
+    {
+        // The Copilot profile's review items offer "with" (a replacement), "text" (a comment) and
+        // "cell" (a value or formula); the view writes only fields it knows into the plan.
+        var match = System.Text.RegularExpressions.Regex.Match(ReviewApp.Html, @"const FIELDS = \[([^\]]*)\]");
+
+        Assert.True(match.Success);
+        Assert.Equal(new[] { "with", "text", "cell" },
+            match.Groups[1].Value.Split(',').Select(field => field.Trim().Trim('"')));
+    }
+
     private static async Task<byte[]> BytesAsync(AiToolsTests.ToolsWorkspace workspace, string itemId)
     {
         using var content = await workspace.Client.OpenReadAsync(OfficeAgent.Abstractions.DocumentReference.ForFileSystem("workspace", itemId));
