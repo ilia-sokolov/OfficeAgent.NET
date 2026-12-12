@@ -633,13 +633,18 @@ The view shows these two tools' changes one by one, in the document. For a revis
 heading the change is under, the paragraph before, the paragraph itself with the old text struck
 through and the new text underlined, the paragraph after, and the comment. For a workbook it
 shows each cell in a small grid with its row and column labels (the cells in column A and row
-1), the old value and the new one. Each change has a checkbox, and its replacement text, comment
-or cell value can be edited; Apply then reads "Apply 2 of 3" and saves only the ticked changes,
-with the edits. The `review` block carries this as `items`, at most 50: each names the plan
-operations it covers (`ops`, indexes into `planJson`), what the document reads there (`excerpt`
-for a revision; `sheet`, `cell`, `row`, `column`, `before` and `after` for a cell) and the
+1), the old value and the new one, with the difference for numbers. Each change has a Keep
+switch, and its replacement text, comment or cell value can be edited in place (a value starting
+with `=` becomes a formula); Apply then reads "Apply 2 of 3" and saves only the kept changes,
+with the edits. A strip above the changes marks where each one sits in the document, the view
+can show them as markup, as the final text or as the original, and the keyboard moves between
+changes (arrows), keeps or leaves one out (Space), edits (E) and applies (Ctrl+Enter). After
+Apply it lists what was saved and what was left out. The `review` block carries this as `items`,
+at most 50: each names the plan operations it covers (`ops`, indexes into `planJson`), what the
+document reads there (`excerpt`, with `position` from 0 at the start of the document to 1 at its
+end, for a revision; `sheet`, `cell`, `row`, `column`, `before` and `after` for a cell) and the
 editable fields (`edits`: an operation index, the field, a label and the value). The view keeps
-the operations of the ticked items, writes the edited values into them, and sends that plan to
+the operations of the kept items, writes the edited values into them, and sends that plan to
 `apply_reviewed_plan`, which validates it in full like any plan and saves it only if the
 document is unchanged since the preview. The view tells the model which changes the person left
 out or edited. Without `items` (a larger review, or when the excerpts could not be read) the view

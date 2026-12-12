@@ -141,7 +141,7 @@ if the contract is unchanged since the preview. For a simpler agent on the
 [Copilot tool profile](../../docs/mcp-server.md#the-copilot-profile), `ReviewBeforeSave=true`
 makes `revise_document` and `update_workbook` work the same way: they save nothing, and the
 person's Apply saves. The view shows each change in its paragraph, as a tracked change, with a
-checkbox and its text editable, so the person can leave a change out or reword it before Apply. See [review before it is saved](../../docs/mcp-server.md#review-before-it-is-saved).
+Keep switch and its text editable in place, so the person can leave a change out or reword it before Apply. See [review before it is saved](../../docs/mcp-server.md#review-before-it-is-saved).
 
 ## Not in this sample
 

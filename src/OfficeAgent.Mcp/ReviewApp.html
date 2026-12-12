@@ -5,65 +5,227 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Review the change</title>
 <style>
-  :root { color-scheme: light dark; --fg: CanvasText; --bg: Canvas; --muted: GrayText; --accent: #2563eb; --bad: #b91c1c; }
-  body { margin: 0; padding: 12px 14px; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--fg); background: transparent; }
-  h1 { font-size: 15px; margin: 0 0 6px; }
-  p { margin: 4px 0; }
-  .muted { color: var(--muted); }
-  ul { margin: 6px 0 10px; padding-left: 18px; }
-  li { margin: 3px 0; }
-  .what { font-weight: 600; }
-  del { color: var(--bad); }
-  ins { color: #15803d; text-decoration: none; }
-  .error { color: var(--bad); }
-  .actions { display: flex; gap: 8px; margin-top: 10px; }
-  button { font: inherit; padding: 6px 14px; border-radius: 6px; border: 1px solid var(--muted); background: var(--bg); color: var(--fg); cursor: pointer; }
-  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-  button:disabled { opacity: .5; cursor: default; }
-  a { color: var(--accent); }
-  #list.items { padding-left: 0; margin-top: 10px; }
-  .item { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-top: 1px solid color-mix(in srgb, GrayText 35%, transparent); }
-  .item > input[type=checkbox] { margin-top: 4px; width: 16px; height: 16px; flex: none; }
-  .body { flex: 1; min-width: 0; }
-  .where { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
-  .doc { font: 15px/1.6 Georgia, Cambria, "Times New Roman", serif; padding: 8px 12px; border-radius: 6px;
-         background: color-mix(in srgb, CanvasText 4%, Canvas); border: 1px solid color-mix(in srgb, GrayText 25%, transparent); overflow-wrap: anywhere; }
-  .doc p { margin: 0 0 6px; }
-  .doc p:last-child { margin-bottom: 0; }
-  .doc .ctx { color: var(--muted); }
-  .doc del { text-decoration: line-through; }
-  .doc ins { text-decoration: underline; }
-  mark { background: rgba(250, 204, 21, .35); color: inherit; }
-  .bubble { margin-top: 6px; padding-left: 8px; border-left: 2px solid var(--accent); font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
-  .grid { border-collapse: collapse; font-size: 13px; }
-  .grid th, .grid td { border: 1px solid color-mix(in srgb, GrayText 35%, transparent); padding: 3px 8px; text-align: left; }
-  .grid th { font-weight: 500; color: var(--muted); }
-  .field { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
-  .field label { font-size: 13px; color: var(--muted); flex: none; }
-  .field input { flex: 1; min-width: 0; font: inherit; font-size: 13px; padding: 4px 6px; border-radius: 4px; border: 1px solid var(--muted); background: var(--bg); color: var(--fg); }
-  .note { font-size: 12px; margin-top: 3px; }
-  .note.error { color: var(--bad); }
-  .note.warn { color: var(--muted); }
-  .off .doc, .off .grid { opacity: .55; }
-  .off .doc del, .off .grid del { text-decoration: none; color: inherit; }
-  .off ins, .off .bubble, .off .field { display: none; }
+  :root {
+    color-scheme: light dark;
+    --fg: #1f2328; --muted: #656d76; --faint: #8c959f; --line: rgba(31,35,40,.12); --line-strong: rgba(31,35,40,.22);
+    --card: #ffffff; --paper: #fbfbfa; --soft: rgba(31,35,40,.045);
+    --accent: #2563eb; --accent-soft: rgba(37,99,235,.12); --on-accent: #fff;
+    --ins: #1a7f37; --ins-bg: rgba(26,127,55,.11); --del: #cf222e; --del-bg: rgba(207,34,46,.09);
+    --edit: #b45309; --edit-soft: rgba(217,119,6,.14); --mark: rgba(250,204,21,.42); --bad: #cf222e; --bad-soft: rgba(207,34,46,.1);
+    --shadow: 0 1px 2px rgba(15,23,42,.06), 0 6px 20px rgba(15,23,42,.06);
+    --serif: Georgia, Cambria, "Times New Roman", serif;
+  }
+  :root[data-theme=dark] {
+    --fg: #e6edf3; --muted: #9da7b3; --faint: #7d8590; --line: rgba(240,246,252,.12); --line-strong: rgba(240,246,252,.24);
+    --card: #1c2128; --paper: #22272e; --soft: rgba(240,246,252,.06);
+    --accent: #4c8dff; --accent-soft: rgba(76,141,255,.18);
+    --ins: #3fb950; --ins-bg: rgba(63,185,80,.16); --del: #f85149; --del-bg: rgba(248,81,73,.14);
+    --edit: #e3a33b; --edit-soft: rgba(227,163,59,.18); --mark: rgba(250,204,21,.3); --bad: #f85149; --bad-soft: rgba(248,81,73,.14);
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 6px 20px rgba(0,0,0,.25);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme=light]) {
+      --fg: #e6edf3; --muted: #9da7b3; --faint: #7d8590; --line: rgba(240,246,252,.12); --line-strong: rgba(240,246,252,.24);
+      --card: #1c2128; --paper: #22272e; --soft: rgba(240,246,252,.06);
+      --accent: #4c8dff; --accent-soft: rgba(76,141,255,.18);
+      --ins: #3fb950; --ins-bg: rgba(63,185,80,.16); --del: #f85149; --del-bg: rgba(248,81,73,.14);
+      --edit: #e3a33b; --edit-soft: rgba(227,163,59,.18); --mark: rgba(250,204,21,.3); --bad: #f85149; --bad-soft: rgba(248,81,73,.14);
+      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 6px 20px rgba(0,0,0,.25);
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 14px 16px 16px; font: 14px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif; color: var(--fg); background: transparent; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible, [tabindex]:focus-visible, .editor:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+
+  /* Header: the document, what is pending, and a ring for how many changes are kept */
+  .top { display: flex; align-items: center; gap: 12px; }
+  .icon { width: 38px; height: 38px; flex: none; }
+  .ident { flex: 1; min-width: 0; }
+  .name { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sub { font-size: 12.5px; color: var(--muted); }
+  .ring { width: 44px; height: 44px; flex: none; position: relative; }
+  .ring svg { transform: rotate(-90deg); }
+  .ring .track { stroke: var(--line); }
+  .ring .value { stroke: var(--ins); transition: stroke-dashoffset .45s cubic-bezier(.2,.8,.2,1), stroke .3s; }
+  .ring b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 11.5px; font-weight: 600; }
+  .busy-line { height: 2px; margin: 10px -16px 0; background: linear-gradient(90deg, transparent, var(--accent), transparent); background-size: 40% 100%; background-repeat: no-repeat; animation: slide 1.1s linear infinite; }
+  @keyframes slide { from { background-position: -40% 0; } to { background-position: 140% 0; } }
+
+  /* The document map: where each change sits, from the start of the document to its end */
+  .map { position: relative; height: 40px; margin: 12px 4px 2px; }
+  .map .rail { position: absolute; left: 0; right: 0; top: 14px; height: 6px; border-radius: 3px; background: repeating-linear-gradient(90deg, var(--line) 0 10px, transparent 10px 13px); }
+  .map .end { position: absolute; top: 27px; font-size: 10.5px; color: var(--faint); }
+  .map .end.r { right: 0; }
+  .dot { position: absolute; top: 9px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; border: 2px solid var(--card); background: var(--ins); box-shadow: 0 0 0 1px var(--line-strong); padding: 0; transition: transform .2s, background .2s; }
+  .dot.left { background: var(--faint); }
+  .dot.edited { background: var(--edit); }
+  .dot.active { transform: scale(1.35); box-shadow: 0 0 0 3px var(--accent-soft), 0 0 0 1px var(--accent); }
+  .dot:hover { transform: scale(1.25); }
+
+  /* Toolbar */
+  .toolbar { display: flex; align-items: center; gap: 8px; margin: 10px 0 4px; flex-wrap: wrap; }
+  .seg { display: inline-flex; padding: 2px; border-radius: 8px; background: var(--soft); border: 1px solid var(--line); }
+  .seg button { border: 0; background: transparent; padding: 4px 10px; border-radius: 6px; font-size: 12.5px; color: var(--muted); }
+  .seg button[aria-pressed=true] { background: var(--card); color: var(--fg); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+  .grow { flex: 1; }
+  .ghost { border: 0; background: transparent; padding: 4px 8px; border-radius: 6px; font-size: 12.5px; color: var(--accent); }
+  .ghost:hover { background: var(--accent-soft); }
+
+  /* Change cards */
+  .cards { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+  .card { position: relative; border: 1px solid var(--line); border-radius: 12px; background: var(--card); box-shadow: var(--shadow); padding: 10px 12px 12px 16px; overflow: hidden;
+          animation: rise .42s cubic-bezier(.2,.8,.2,1) both; transition: border-color .2s, box-shadow .2s, opacity .25s; }
+  .card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--ins); transition: background .25s; }
+  .card.edited::before { background: var(--edit); }
+  .card.left::before { background: var(--faint); }
+  .card.invalid { border-color: var(--bad); }
+  .card.invalid::before { background: var(--bad); }
+  .card:focus-visible { outline: none; }
+  .card.active { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow); }
+  .card.flash { animation: flash .9s ease; }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px) scale(.985); } to { opacity: 1; transform: none; } }
+  @keyframes flash { 0%, 100% { box-shadow: var(--shadow); } 30% { box-shadow: 0 0 0 5px var(--accent-soft), var(--shadow); } }
+  .head { display: flex; align-items: center; gap: 10px; }
+  .num { width: 22px; height: 22px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: 11.5px; font-weight: 600; background: var(--soft); color: var(--muted); }
+  .title { flex: 1; min-width: 0; }
+  .where { font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tags { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 2px; }
+  .tag { font-size: 10.5px; padding: 1px 7px; border-radius: 999px; background: var(--soft); color: var(--muted); }
+  .tag.edit { background: var(--edit-soft); color: var(--edit); }
+  .tag.warn { background: var(--del-bg); color: var(--del); }
+  .reset { border: 0; background: transparent; color: var(--edit); font-size: 11px; padding: 1px 4px; border-radius: 4px; text-decoration: underline; }
+
+  /* Keep switch */
+  .switch { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 3px 10px 3px 3px; font-size: 12px; font-weight: 600; }
+  .switch .knob { width: 30px; height: 18px; border-radius: 999px; background: var(--ins); position: relative; transition: background .2s; }
+  .switch .knob::after { content: ""; position: absolute; top: 2px; left: 14px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.3); transition: left .22s cubic-bezier(.2,.8,.2,1); }
+  .switch[aria-checked=false] .knob { background: var(--line-strong); }
+  .switch[aria-checked=false] .knob::after { left: 2px; }
+  .switch[aria-checked=false] { color: var(--muted); }
+
+  /* Body: collapses when the change is left out */
+  .body { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .32s cubic-bezier(.2,.8,.2,1), opacity .25s; }
+  .body > div { min-height: 0; overflow: hidden; }
+  .card.left .body { grid-template-rows: 0fr; opacity: 0; }
+  .leftnote { display: none; font-size: 12.5px; color: var(--muted); margin-top: 6px; padding-left: 32px; }
+  .card.left .leftnote { display: block; }
+  .leftnote q { font-family: var(--serif); quotes: "\201C" "\201D"; }
+
+  /* The paper: document text as Word shows it */
+  .paper { margin: 9px 0 0 32px; padding: 10px 14px; border-radius: 8px; background: var(--paper); border: 1px solid var(--line); font: 15px/1.62 var(--serif); overflow-wrap: anywhere; }
+  .paper p { margin: 0; }
+  .ctx { color: var(--faint); font-size: 13.5px; cursor: pointer; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+  .ctx.open { -webkit-line-clamp: unset; }
+  .ctx:first-child { margin-bottom: 6px; }
+  .ctx:last-child { margin-top: 6px; }
+  del { color: var(--del); background: var(--del-bg); text-decoration: line-through; text-decoration-thickness: 1.5px; border-radius: 2px; }
+  ins { color: var(--ins); background: var(--ins-bg); text-decoration: underline; text-underline-offset: 3px; border-radius: 2px; }
+  .fresh { background: var(--ins-bg); border-radius: 2px; }
+  .stale { background: var(--del-bg); border-radius: 2px; }
+  mark { background: var(--mark); color: inherit; border-radius: 2px; }
+  .change { cursor: text; border-radius: 3px; transition: box-shadow .15s; }
+  .change:hover { box-shadow: 0 0 0 2px var(--accent-soft); }
+  .editor { display: inline; padding: 1px 3px; border-radius: 3px; background: var(--ins-bg); box-shadow: 0 0 0 2px var(--accent); color: var(--fg); white-space: pre-wrap; outline: none; }
+  /* Shown on the active card only, but always taking its space: a hint that appeared and vanished
+     would move every card below it while the person is clicking. */
+  .hint { margin: 5px 0 0 32px; font-size: 11.5px; color: var(--faint); opacity: 0; transition: opacity .2s; }
+  .card.active .hint { opacity: 1; }
+
+  /* Comment, as a margin balloon */
+  .comment { margin: 8px 0 0 32px; display: flex; gap: 8px; align-items: flex-start; }
+  .comment .av { width: 22px; height: 22px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
+  .comment .bubble { flex: 1; min-width: 0; position: relative; padding: 6px 10px; border-radius: 4px 10px 10px 10px; background: var(--accent-soft); font-size: 13px; overflow-wrap: anywhere; }
+  .comment .bubble .text { cursor: text; }
+  .err { margin: 5px 0 0 32px; font-size: 12px; color: var(--bad); }
+
+  /* A workbook cell */
+  .sheet { margin: 9px 0 0 32px; display: inline-grid; grid-template-columns: auto auto; border: 1px solid var(--line-strong); border-radius: 6px; overflow: hidden; font-size: 13px; }
+  .sheet > div { padding: 5px 10px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .sheet .hd { background: var(--soft); color: var(--muted); font-size: 11.5px; }
+  .sheet .hd small { display: block; color: var(--faint); font-size: 10px; }
+  .sheet .val { min-width: 150px; background: var(--paper); }
+  .sheet .old { display: table; font-size: 12px; }
+  .sheet .new { font-size: 15px; font-weight: 600; color: var(--ins); cursor: text; }
+  .fx { font: italic 600 11px/1 var(--serif); color: var(--accent); margin-right: 4px; }
+  .delta { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 999px; vertical-align: 2px; }
+  .delta.up { background: var(--ins-bg); color: var(--ins); }
+  .delta.down { background: var(--del-bg); color: var(--del); }
+
+  /* Footer */
+  .foot { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); flex-wrap: wrap; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; flex: 1; }
+  .chip { font-size: 12px; padding: 2px 9px; border-radius: 999px; background: var(--soft); color: var(--muted); animation: rise .3s both; }
+  .chip.ok { background: var(--ins-bg); color: var(--ins); }
+  .chip.edit { background: var(--edit-soft); color: var(--edit); }
+  .btn { border: 1px solid var(--line-strong); background: var(--card); padding: 7px 14px; border-radius: 8px; font-weight: 600; display: inline-flex; align-items: center; gap: 7px; transition: transform .08s, background .2s, opacity .2s; }
+  .btn:active { transform: scale(.97); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .btn:disabled { opacity: .45; cursor: default; transform: none; }
+  .spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin .7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .keys { margin-top: 8px; font-size: 11px; color: var(--faint); }
+  kbd { font: 10.5px/1 ui-monospace, Consolas, monospace; padding: 2px 5px; border-radius: 4px; border: 1px solid var(--line-strong); border-bottom-width: 2px; background: var(--card); color: var(--muted); }
+
+  /* Skeleton while the preview is prepared */
+  .skel { height: 92px; border-radius: 12px; border: 1px solid var(--line); background: linear-gradient(100deg, var(--soft) 30%, var(--line) 50%, var(--soft) 70%); background-size: 300% 100%; animation: shimmer 1.4s ease infinite; }
+  @keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+
+  /* Outcome panels */
+  .panel { margin-top: 12px; padding: 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); box-shadow: var(--shadow); animation: rise .4s both; }
+  .panel.bad { border-color: var(--bad); background: var(--bad-soft); }
+  .panel .row { display: flex; gap: 12px; align-items: center; }
+  .panel h2 { margin: 0; font-size: 15px; }
+  .panel p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+  .check circle { stroke: var(--ins); fill: var(--ins-bg); }
+  .check path { stroke: var(--ins); stroke-dasharray: 30; stroke-dashoffset: 30; animation: draw .5s .15s cubic-bezier(.2,.8,.2,1) forwards; }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  .receipt { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+  .receipt li { display: flex; gap: 8px; align-items: baseline; font-size: 13px; animation: rise .35s both; }
+  .receipt .st { flex: none; width: 16px; text-align: center; font-weight: 700; }
+  .receipt .st.ok { color: var(--ins); }
+  .receipt .st.no { color: var(--faint); }
+  .receipt .tx { min-width: 0; overflow-wrap: anywhere; }
+  .receipt .no + .tx { color: var(--faint); text-decoration: line-through; }
+  .plain { margin: 10px 0 0; padding-left: 18px; }
+  .plain li { margin: 3px 0; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .check path { stroke-dashoffset: 0; } }
 </style>
 </head>
 <body>
-<h1 id="title">Waiting for the preview</h1>
-<p id="status" class="muted">Nothing has been saved.</p>
-<ul id="list"></ul>
-<div class="actions">
-  <button id="apply" class="primary" disabled>Apply</button>
-  <button id="discard" disabled>Discard</button>
+<header class="top">
+  <div class="icon" id="icon" aria-hidden="true"></div>
+  <div class="ident">
+    <div class="name" id="title">Preparing the preview</div>
+    <div class="sub" id="status">Nothing has been saved.</div>
+  </div>
+  <div class="ring" id="ring" hidden></div>
+</header>
+<div class="busy-line" id="busy"></div>
+<div class="map" id="map" hidden></div>
+<div class="toolbar" id="toolbar" hidden></div>
+<div class="cards" id="cards"></div>
+<ul class="plain" id="list"></ul>
+<div id="outcome"></div>
+<div class="foot" id="foot" hidden>
+  <div class="chips" id="chips"></div>
+  <button class="btn" id="discard" disabled>Discard</button>
+  <button class="btn primary" id="apply" disabled>Apply</button>
 </div>
+<div class="keys" id="keys" hidden><kbd>↑</kbd> <kbd>↓</kbd> move · <kbd>Space</kbd> keep or leave out · <kbd>E</kbd> edit · <kbd>Ctrl</kbd>+<kbd>Enter</kbd> apply</div>
 <script>
 (() => {
   "use strict";
   const MAX = 50;
+  const FIELDS = ["with", "text", "cell"];
   let nextId = 1, args = null, preview = null, target = null, items = null, settled = false;
+  let mode = "markup", active = 0, editing = null;
   const pending = new Map();
   const $ = id => document.getElementById(id);
+  const SVG = "http://www.w3.org/2000/svg";
+
+  // ── Host messages (MCP Apps) ────────────────────────────────────────────
 
   function send(message) { window.parent.postMessage(message, "*"); }
   function request(method, params) {
@@ -72,17 +234,27 @@
     return new Promise((resolve, reject) => pending.set(id, { resolve, reject }));
   }
   function notify(method, params) { send({ jsonrpc: "2.0", method, params }); }
+
   // Reported whenever the page's size changes, not only once: when the host narrows the frame,
   // text wraps onto more lines, and a frame sized for the first layout would cut off the buttons.
-  let lastHeight = -1, initialized = false;
+  let lastHeight = -1, initialized = false, queued = false;
   function resize() {
-    if (!initialized) return;
-    const height = Math.ceil(document.documentElement.getBoundingClientRect().height);
-    if (height === lastHeight) return;
-    lastHeight = height;
-    notify("ui/notifications/size-changed", { width: document.documentElement.scrollWidth, height });
+    if (!initialized || queued) return;
+    queued = true;
+    requestAnimationFrame(() => {
+      queued = false;
+      const height = Math.ceil(document.documentElement.getBoundingClientRect().height);
+      if (height === lastHeight) return;
+      lastHeight = height;
+      notify("ui/notifications/size-changed", { width: document.documentElement.scrollWidth, height });
+    });
   }
   if (typeof ResizeObserver === "function") new ResizeObserver(() => resize()).observe(document.body);
+
+  function theme(context) {
+    const t = context && context.theme;
+    if (t === "dark" || t === "light") document.documentElement.dataset.theme = t;
+  }
 
   // Tool results arrive as text: OfficeAgent's JSON, sometimes as a JSON string around it.
   function payload(result) {
@@ -95,75 +267,93 @@
     } catch { return null; }
   }
 
-  function short(text) {
+  function short(text, max) {
     if (text == null) return "";
     text = String(text);
-    return text.length > 300 ? text.slice(0, 299) + "…" : text;
+    max = max || 300;
+    return text.length > max ? text.slice(0, max - 1) + "…" : text;
   }
 
-  // Every value is set as text, never as HTML: document content cannot inject markup.
-  function item(change) {
-    const li = document.createElement("li");
-    const what = document.createElement("span");
-    what.className = "what";
-    what.textContent = change.verb || change.what || "change";
-    li.append(what);
-    if (change.before) { li.append(": "); const d = document.createElement("del"); d.textContent = short(change.before); li.append(d); }
-    if (change.after) { li.append(change.before ? " → " : ": "); const i = document.createElement("ins"); i.textContent = short(change.after); li.append(i); }
-    return li;
+  // ── Building blocks. Every value is set as text, never as HTML: document content cannot
+  //    inject markup. ────────────────────────────────────────────────────────
+
+  function el(tag, className, children) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    for (const child of [].concat(children == null ? [] : children))
+      node.append(child instanceof Node ? child : document.createTextNode(String(child)));
+    return node;
+  }
+  function svg(tag, attrs, children) {
+    const node = document.createElementNS(SVG, tag);
+    for (const [k, v] of Object.entries(attrs || {})) node.setAttribute(k, String(v));
+    for (const child of children || []) node.append(child);
+    return node;
+  }
+  function icon(path, size) {
+    return svg("svg", { width: size || 14, height: size || 14, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" },
+      [svg("path", { d: path })]);
+  }
+  const PATHS = {
+    comment: "M4 5h16v11H9l-5 4z",
+    open: "M14 4h6v6M20 4l-9 9M19 14v5H5V5h5",
+    alert: "M12 8v5M12 16.5v.5M10.3 3.9L2.4 18a2 2 0 001.7 3h15.8a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z",
+    x: "M6 6l12 12M18 6L6 18"
+  };
+
+  function docIcon(name) {
+    const ext = (/\.([a-z]+)$/i.exec(name || "") || [])[1] || "";
+    const kind = /^xls/i.test(ext) ? ["X", "#107c41"] : /^ppt/i.test(ext) ? ["P", "#c43e1c"] : ["W", "#185abd"];
+    $("icon").replaceChildren(svg("svg", { width: 38, height: 38, viewBox: "0 0 38 38" }, [
+      svg("path", { d: "M9 3h14l8 8v22a2 2 0 01-2 2H9a2 2 0 01-2-2V5a2 2 0 012-2z", fill: "var(--card)", stroke: "var(--line-strong)" }),
+      svg("path", { d: "M23 3v8h8", fill: "none", stroke: "var(--line-strong)" }),
+      svg("rect", { x: 2, y: 15, width: 20, height: 16, rx: 3, fill: kind[1] }),
+      svg("text", { x: 12, y: 27.5, "text-anchor": "middle", "font-size": 12, "font-weight": 700, fill: "#fff", "font-family": "Segoe UI, sans-serif" }, [document.createTextNode(kind[0])])
+    ]));
   }
 
-  function show(title, status, entries, isError) {
-    $("title").textContent = title;
-    $("status").textContent = status;
-    $("status").className = isError ? "error" : "muted";
-    const list = $("list");
-    list.replaceChildren(...entries);
-    list.className = entries.some(e => e.classList && e.classList.contains("item")) ? "items" : "";
-    resize();
-  }
+  // ── Word-level difference between the old text and the new one ────────────
 
-  function errorsOf(result) {
-    return (result.errors || []).map(e => {
-      const li = document.createElement("li");
-      li.textContent = (e.code ? e.code + ": " : "") + short(e.message);
-      return li;
-    });
-  }
-
-  function onPreview(result) {
-    preview = payload(result);
-    if (!preview) { show("No preview", "The preview returned nothing to review.", [], true); return; }
-    if (!preview.isValid) {
-      show("Nothing to apply", "The plan was refused, so nothing was saved.", errorsOf(preview), true);
-      return;
+  function tokens(text) { return text.match(/\s+|[\p{L}\p{N}_]+|[^\s\p{L}\p{N}_]/gu) || []; }
+  function diff(a, b) {
+    const x = tokens(a), y = tokens(b);
+    if (x.length * y.length > 40000) return [{ t: "del", s: a }, { t: "ins", s: b }];
+    const w = y.length + 1, table = new Uint16Array((x.length + 1) * w);
+    for (let i = x.length - 1; i >= 0; i--)
+      for (let j = y.length - 1; j >= 0; j--)
+        table[i * w + j] = x[i] === y[j] ? table[(i + 1) * w + j + 1] + 1 : Math.max(table[(i + 1) * w + j], table[i * w + j + 1]);
+    const out = [];
+    let i = 0, j = 0;
+    while (i < x.length && j < y.length) {
+      if (x[i] === y[j]) { out.push({ t: "same", s: x[i] }); i++; j++; }
+      else if (table[(i + 1) * w + j] >= table[i * w + j + 1]) out.push({ t: "del", s: x[i++] });
+      else out.push({ t: "ins", s: y[j++] });
     }
-    target = reviewTarget(preview);
-    items = target && itemsOf(preview.review, target);
-    if (items) {
-      show(items.length === 1 ? "1 change" : items.length + " changes",
-        "Nothing has been saved. Untick a change to leave it out, or edit what it writes. Apply saves the ticked changes, and only if the document has not changed since.",
-        items.map(row));
-      updateApply();
-      $("discard").disabled = false;
-      return;
+    while (i < x.length) out.push({ t: "del", s: x[i++] });
+    while (j < y.length) out.push({ t: "ins", s: y[j++] });
+    // A lone space between two changes reads better as part of them.
+    for (let k = 1; k < out.length - 1; k++)
+      if (out[k].t === "same" && /^\s+$/.test(out[k].s) && out[k - 1].t !== "same" && out[k + 1].t !== "same")
+        out.splice(k, 1, { t: "del", s: out[k].s }, { t: "ins", s: out[k].s });
+    // Within each changed run, the deletion before the insertion, as Word shows it.
+    const ordered = [];
+    for (let k = 0; k < out.length; k++) {
+      if (out[k].t === "same") {
+        const last = ordered[ordered.length - 1];
+        if (last && last.t === "same") last.s += out[k].s; else ordered.push({ t: "same", s: out[k].s });
+        continue;
+      }
+      let del = "", ins = "";
+      while (k < out.length && out[k].t !== "same") { if (out[k].t === "del") del += out[k].s; else ins += out[k].s; k++; }
+      k--;
+      if (del) ordered.push({ t: "del", s: del });
+      if (ins) ordered.push({ t: "ins", s: ins });
     }
-    const changes = preview.changes || [];
-    // A short (Copilot profile) result lists some changes and counts the rest in moreChanges.
-    const total = changes.length + (Number(preview.moreChanges) > 0 ? Number(preview.moreChanges) : 0);
-    const entries = changes.slice(0, MAX).map(item);
-    if (total > entries.length) { const li = document.createElement("li"); li.textContent = "…and " + (total - entries.length) + " more"; entries.push(li); }
-    show(total === 1 ? "1 change" : total + " changes",
-      "Nothing has been saved. Apply saves exactly this change, and only if the document has not changed since.", entries);
-    $("apply").disabled = !target;
-    $("discard").disabled = false;
+    return ordered;
   }
 
-  // ── One row per change: a checkbox, what the document reads there, and the editable fields ──
+  // ── The review's items, checked against the plan they index into; null shows a plain list ──
 
-  const FIELDS = ["with", "text", "cell"];
-
-  // The review's items, checked against the plan they index into; null shows the plain list.
   function itemsOf(review, t) {
     if (!review || !Array.isArray(review.items) || review.items.length === 0 || review.items.length > MAX) return null;
     let count;
@@ -180,125 +370,400 @@
     return list;
   }
 
-  function text(tag, value, className) {
-    const node = document.createElement(tag);
-    if (className) node.className = className;
-    node.textContent = value == null ? "" : String(value);
+  const editOf = (entry, field) => entry.edits.find(e => e.field === field) || null;
+  const valueOf = (entry, field, fallback) => { const e = editOf(entry, field); return e ? e.value : fallback; };
+  const isEdited = entry => entry.edits.some(e => e.value !== e.original);
+  const isCell = entry => entry.data.cell !== undefined;
+
+  // ── Rendering ─────────────────────────────────────────────────────────────
+
+  function renderAll() {
+    if (!items) return;
+    items.forEach((entry, n) => renderCard(entry, n));
+    renderMap();
+    renderSummary();
+  }
+
+  function card(entry, n) {
+    const node = el("article", "card");
+    node.tabIndex = 0;
+    node.style.animationDelay = Math.min(n, 8) * 55 + "ms";
+    node.addEventListener("focus", () => setActive(n, false));
+    node.addEventListener("click", () => setActive(n, false));
+    entry.el = node;
     return node;
   }
 
-  function row(entry, n) {
+  function renderCard(entry, n) {
+    const node = entry.el;
     const data = entry.data;
-    const li = document.createElement("li");
-    li.className = "item";
-    li.style.listStyle = "none";
-    const box = document.createElement("input");
-    box.type = "checkbox";
-    box.checked = true;
-    box.setAttribute("aria-label", "Keep change " + (n + 1));
-    box.addEventListener("change", () => { entry.keep = box.checked; li.classList.toggle("off", !box.checked); updateApply(); });
-    const body = document.createElement("div");
-    body.className = "body";
-    const live = {};
-    if (data.cell !== undefined) cellView(body, data, live); else textView(body, data, live, n);
-    for (const edit of entry.edits) body.append(field(edit, live, entry));
-    li.append(box, body);
-    entry.el = li;
-    return li;
+    const invalid = entry.keep && entry.edits.some(e => e.error);
+    node.className = "card" + (entry.keep ? "" : " left") + (isEdited(entry) ? " edited" : "") + (invalid ? " invalid" : "") + (n === active ? " active" : "");
+
+    const tags = el("div", "tags");
+    if (isCell(entry)) tags.append(el("span", "tag", valueOf(entry, "cell", data.after || "").startsWith("=") ? "Formula" : "Value"));
+    else {
+      if (data.replaceWith != null) tags.append(el("span", "tag", valueOf(entry, "with", "") === "" ? "Delete" : "Replace"));
+      if (data.comment != null) tags.append(el("span", "tag", "Comment"));
+    }
+    if (isEdited(entry)) {
+      tags.append(el("span", "tag edit", "Edited"));
+      if (!settled) {
+        const reset = el("button", "reset", "Reset");
+        reset.type = "button";
+        reset.addEventListener("click", e => { e.stopPropagation(); entry.edits.forEach(x => { x.value = x.original; x.error = null; }); changed(n); });
+        tags.append(reset);
+      }
+    }
+    if (entry.keep && data.replaceWith != null && valueOf(entry, "with", "") === "") tags.append(el("span", "tag warn", "Deletes the text"));
+
+    const sw = el("button", "switch", [el("span", "knob"), el("span", "", entry.keep ? "Keep" : "Left out")]);
+    sw.type = "button";
+    sw.setAttribute("role", "switch");
+    sw.setAttribute("aria-checked", String(entry.keep));
+    sw.setAttribute("aria-label", "Keep change " + (n + 1));
+    sw.disabled = settled;
+    sw.addEventListener("click", e => { e.stopPropagation(); toggle(n); });
+
+    const where = isCell(entry)
+      ? (data.sheet ? data.sheet + " · " : "") + data.cell + (data.row || data.column ? "  —  " + [data.row, data.column].filter(Boolean).join(" × ") : "")
+      : (data.excerpt && data.excerpt.heading) || "Change " + (n + 1);
+    const head = el("div", "head", [el("span", "num", String(n + 1)), el("div", "title", [el("div", "where", where), tags]), sw]);
+
+    const inner = el("div");
+    if (isCell(entry)) cellBody(inner, entry, n); else textBody(inner, entry, n);
+    const body = el("div", "body", inner);
+
+    const leftnote = el("div", "leftnote", ["Left out: ", el("q", "", short(isCell(entry) ? data.cell + " → " + (data.after || "") : data.find || "", 80)), " stays as it is."]);
+    node.replaceChildren(head, body, leftnote);
   }
 
-  // A Word change: the heading it is under, the paragraph before, the paragraph with the change
-  // marked as Word shows a tracked change, the paragraph after, and the comment.
-  function textView(body, data, live, n) {
-    const ex = data.excerpt;
-    body.append(text("div", ex && ex.heading ? ex.heading : "Change " + (n + 1), "where"));
-    const doc = document.createElement("div");
-    doc.className = "doc";
-    if (ex && ex.before) doc.append(text("p", ex.before, "ctx"));
-    const p = document.createElement("p");
+  // A Word change: the paragraph with the change marked, its context, and the comment balloon.
+  function textBody(inner, entry, n) {
+    const data = entry.data, ex = data.excerpt;
     const found = ex && typeof ex.text === "string" && Number.isInteger(ex.start) && ex.start >= 0 && ex.length > 0 && ex.start + ex.length <= ex.text.length;
-    const span = found ? ex.text.substr(ex.start, ex.length) : String(data.find || "");
-    if (found) p.append(ex.text.slice(0, ex.start));
-    if (data.replaceWith != null) {
-      p.append(text("del", span));
-      live.with = text("ins", data.replaceWith);
-      p.append(live.with);
-    } else {
-      p.append(text("mark", span));
-    }
-    if (found) p.append(ex.text.slice(ex.start + ex.length));
-    doc.append(p);
-    if (ex && ex.after) doc.append(text("p", ex.after, "ctx"));
-    body.append(doc);
+    const old = found ? ex.text.substr(ex.start, ex.length) : String(data.find || "");
+    const paper = el("div", "paper");
+    if (ex && ex.before) paper.append(context(ex.before));
+    const p = el("p");
+    p.append(found ? ex.text.slice(0, ex.start) : "…");
+    p.append(changeRun(entry, n, old));
+    p.append(found ? ex.text.slice(ex.start + ex.length) : "…");
+    paper.append(p);
+    if (ex && ex.after) paper.append(context(ex.after));
+    inner.append(paper);
+    if (data.replaceWith != null && !settled) inner.append(el("div", "hint", "Click the new text to edit it."));
+
     if (data.comment != null) {
-      const bubble = text("div", "", "bubble");
-      bubble.append("Comment: ");
-      live.text = text("span", data.comment);
-      bubble.append(live.text);
-      body.append(bubble);
+      const edit = editOf(entry, "text");
+      const text = el("span", "text", valueOf(entry, "text", data.comment));
+      if (edit && !settled) {
+        text.title = "Click to edit the comment";
+        text.addEventListener("click", e => { e.stopPropagation(); startEdit(entry, n, edit, text); });
+      }
+      inner.append(el("div", "comment", [el("span", "av", icon(PATHS.comment, 13)), el("div", "bubble", text)]));
+      if (edit && edit.error) inner.append(el("div", "err", edit.error));
     }
+  }
+
+  function context(text) {
+    const p = el("p", "ctx", text);
+    p.title = "Show or hide the whole paragraph";
+    p.addEventListener("click", e => { e.stopPropagation(); p.classList.toggle("open"); });
+    return p;
+  }
+
+  // The changed words, as the current mode shows them.
+  function changeRun(entry, n, old) {
+    const data = entry.data;
+    if (data.replaceWith == null) return el("mark", "", old);
+    const now = valueOf(entry, "with", data.replaceWith);
+    if (!entry.keep) return el("span", "", old);
+    if (mode === "original") return el("span", "stale", old);
+    const run = el("span", "change");
+    if (mode === "final") run.append(el("span", "fresh", now));
+    else for (const part of diff(old, now)) run.append(part.t === "same" ? document.createTextNode(part.s) : el(part.t, "", part.s));
+    const edit = editOf(entry, "with");
+    if (edit && !settled) {
+      run.title = "Click to edit";
+      run.addEventListener("click", e => { e.stopPropagation(); startEdit(entry, n, edit, run); });
+    }
+    return run;
   }
 
   // An Excel cell: a small grid with its row and column labels, the old value and the new one.
-  function cellView(body, data, live) {
-    body.append(text("div", (data.sheet ? data.sheet + "!" : "") + data.cell, "where"));
+  function cellBody(inner, entry, n) {
+    const data = entry.data;
     const place = /^([A-Z]+)(\d+)$/.exec(String(data.cell || ""));
-    const table = document.createElement("table");
-    table.className = "grid";
-    const head = document.createElement("tr");
-    head.append(text("th", ""), text("th", data.column || (place ? place[1] : "")));
-    const line = document.createElement("tr");
-    const value = document.createElement("td");
-    if (data.before) { value.append(text("del", data.before), " "); }
-    live.cell = text("ins", data.after);
-    value.append(live.cell);
-    line.append(text("th", data.row || (place ? place[2] : "")), value);
-    table.append(head, line);
-    body.append(table);
+    const now = valueOf(entry, "cell", data.after || "");
+    const value = el("div", "val");
+    const showOld = data.before && (mode !== "final" || !entry.keep);
+    if (showOld) value.append(el(entry.keep && mode === "markup" ? "del" : "span", "old", data.before));
+    if (entry.keep && mode !== "original") {
+      const fresh = el("span", "new", now.startsWith("=") ? [el("span", "fx", "fx"), now] : now);
+      const edit = editOf(entry, "cell");
+      if (edit && !settled) {
+        fresh.title = "Click to edit";
+        fresh.addEventListener("click", e => { e.stopPropagation(); startEdit(entry, n, edit, fresh); });
+      }
+      value.append(fresh);
+      const delta = deltaOf(data.before, now);
+      if (delta) value.append(delta);
+    } else if (!showOld) value.append(el("span", "old", "(empty)"));
+    inner.append(el("div", "sheet", [
+      el("div", "hd", ""),
+      el("div", "hd", [data.column || (place ? place[1] : ""), data.column && place ? el("small", "", "column " + place[1]) : ""]),
+      el("div", "hd", [data.row || (place ? place[2] : ""), data.row && place ? el("small", "", "row " + place[2]) : ""]),
+      value
+    ]));
+    if (!settled) inner.append(el("div", "hint", "Click the new value to edit it. Start with = for a formula."));
   }
 
-  function field(edit, live, entry) {
-    const wrap = document.createElement("div");
-    const line = document.createElement("div");
-    line.className = "field";
-    const id = "f" + Math.random().toString(36).slice(2);
-    const label = text("label", edit.label);
-    label.htmlFor = id;
-    const input = document.createElement("input");
-    input.type = "text";
-    input.id = id;
-    input.value = edit.value;
-    const note = text("div", "", "note");
-    input.addEventListener("input", () => {
-      edit.value = input.value;
-      if (live[edit.field]) live[edit.field].textContent = input.value;
-      check(edit, note);
-      updateApply();
+  function deltaOf(before, after) {
+    const num = v => { const t = String(v ?? "").replace(/[\s,]/g, ""); return /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : NaN; };
+    const a = num(before), b = num(after);
+    if (!isFinite(a) || !isFinite(b) || a === b) return null;
+    const d = b - a, fmt = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
+    const pct = a !== 0 ? " · " + fmt.format(Math.abs(d / a) * 100) + "%" : "";
+    return el("span", "delta " + (d > 0 ? "up" : "down"), (d > 0 ? "▲ +" : "▼ ") + fmt.format(d) + pct);
+  }
+
+  // ── Editing in place ──────────────────────────────────────────────────────
+
+  function startEdit(entry, n, edit, anchor) {
+    if (settled || editing) return;
+    editing = entry;
+    setActive(n, false);
+    const box = el("span", "editor", edit.value);
+    box.setAttribute("role", "textbox");
+    box.setAttribute("aria-label", edit.label);
+    box.contentEditable = "plaintext-only";
+    if (box.contentEditable !== "plaintext-only") box.contentEditable = "true";
+    box.addEventListener("paste", e => {
+      e.preventDefault();
+      const text = (e.clipboardData && e.clipboardData.getData("text/plain")) || "";
+      document.execCommand("insertText", false, text.replace(/[\r\n]+/g, " "));
     });
-    line.append(label, input);
-    wrap.append(line, note);
-    return wrap;
+    box.addEventListener("drop", e => e.preventDefault());
+    let done = false;
+    const finish = keep => {
+      if (done) return;
+      done = true;
+      if (keep) edit.value = (box.textContent || "").replace(/[\r\n]+/g, " ");
+      editing = null;
+      check(edit);
+      changed(n);
+      entry.el.focus({ preventScroll: true });
+    };
+    box.addEventListener("keydown", e => {
+      e.stopPropagation();
+      if (e.key === "Enter") { e.preventDefault(); finish(true); }
+      else if (e.key === "Escape") { e.preventDefault(); finish(false); }
+    });
+    box.addEventListener("blur", () => finish(true));
+    box.addEventListener("click", e => e.stopPropagation());
+    anchor.replaceWith(box);
+    box.focus();
+    const range = document.createRange();
+    range.selectNodeContents(box);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    renderSummary();
   }
 
-  function check(edit, note) {
-    edit.error = null;
-    note.className = "note";
-    note.textContent = "";
-    if (edit.field === "text" && !edit.value.trim()) edit.error = "Enter a comment, or untick this change.";
-    else if (edit.field === "with" && edit.value === "") { note.className = "note warn"; note.textContent = "Empty: Apply deletes the text."; }
-    if (edit.error) { note.className = "note error"; note.textContent = edit.error; }
+  function check(edit) {
+    edit.error = edit.field === "text" && !edit.value.trim() ? "Enter a comment, or leave this change out." : null;
   }
 
-  function updateApply() {
+  // ── State changes ─────────────────────────────────────────────────────────
+
+  function changed(n) { renderCard(items[n], n); renderMap(); renderSummary(); }
+
+  function toggle(n) {
+    if (settled || !items || editing) return;
+    items[n].keep = !items[n].keep;
+    changed(n);
+  }
+
+  function setAll(keep) {
+    if (settled || !items || editing) return;
+    items.forEach(e => { e.keep = keep; });
+    renderAll();
+  }
+
+  function setActive(n, focus) {
     if (!items) return;
-    const kept = items.filter(e => e.keep);
-    const blocked = kept.some(e => e.edits.some(x => x.error));
-    $("apply").disabled = settled || kept.length === 0 || blocked;
-    $("apply").textContent = kept.length === items.length ? "Apply" : kept.length === 0 ? "Apply" : "Apply " + kept.length + " of " + items.length;
+    const previous = active;
+    active = Math.max(0, Math.min(items.length - 1, n));
+    if (previous !== active && items[previous]) items[previous].el.classList.remove("active");
+    items[active].el.classList.add("active");
+    renderMap();
+    if (focus) {
+      const node = items[active].el;
+      node.focus({ preventScroll: true });
+      node.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      node.classList.remove("flash");
+      void node.offsetWidth;
+      node.classList.add("flash");
+    }
+  }
+
+  function renderMap() {
+    const map = $("map");
+    if (!items || items.length < 2 || settled) { map.hidden = true; return; }
+    map.hidden = false;
+    const textual = items.every(e => !isCell(e));
+    const children = [el("div", "rail"), el("span", "end", textual ? "Start" : "First"), el("span", "end r", textual ? "End" : "Last")];
+    items.forEach((entry, n) => {
+      const pos = textual && entry.data.excerpt && typeof entry.data.excerpt.position === "number"
+        ? entry.data.excerpt.position : n / Math.max(1, items.length - 1);
+      const dot = el("button", "dot" + (entry.keep ? "" : " left") + (isEdited(entry) ? " edited" : "") + (n === active ? " active" : ""));
+      dot.type = "button";
+      dot.style.left = (3 + Math.max(0, Math.min(1, pos)) * 94) + "%";
+      const label = "Change " + (n + 1) + ": " + (isCell(entry) ? entry.data.cell : (entry.data.excerpt && entry.data.excerpt.heading) || short(entry.data.find, 40));
+      dot.title = label;
+      dot.setAttribute("aria-label", label);
+      dot.addEventListener("click", () => setActive(n, true));
+      children.push(dot);
+    });
+    map.replaceChildren(...children);
+  }
+
+  function ring(kept, total) {
+    const r = 18, c = 2 * Math.PI * r, box = $("ring");
+    box.hidden = false;
+    let value = box.querySelector(".value");
+    if (!value) {
+      value = svg("circle", { class: "value", cx: 22, cy: 22, r, fill: "none", "stroke-width": 4, "stroke-linecap": "round", "stroke-dasharray": c, "stroke-dashoffset": c });
+      box.replaceChildren(svg("svg", { width: 44, height: 44, viewBox: "0 0 44 44" }, [svg("circle", { class: "track", cx: 22, cy: 22, r, fill: "none", "stroke-width": 4 }), value]), el("b", "", ""));
+    }
+    requestAnimationFrame(() => value.setAttribute("stroke-dashoffset", String(c * (1 - (total ? kept / total : 0)))));
+    box.querySelector("b").textContent = kept + "/" + total;
+    box.title = kept + " of " + total + " changes will be saved";
+  }
+
+  function renderSummary() {
+    if (!items) return;
+    const kept = items.filter(e => e.keep).length, edited = items.filter(e => e.keep && isEdited(e)).length;
+    const blocked = items.some(e => e.keep && e.edits.some(x => x.error));
+    ring(kept, items.length);
+    const chips = [el("span", "chip ok", kept + " to save")];
+    if (kept < items.length) chips.push(el("span", "chip", (items.length - kept) + " left out"));
+    if (edited) chips.push(el("span", "chip edit", edited + " edited"));
+    $("chips").replaceChildren(...chips);
+    const apply = $("apply");
+    apply.disabled = settled || kept === 0 || blocked || !!editing;
+    if (!settled) apply.textContent = kept === items.length ? (kept === 1 ? "Apply the change" : "Apply " + kept + " changes") : kept === 0 ? "Nothing to apply" : "Apply " + kept + " of " + items.length;
     resize();
   }
 
-  // The plan Apply sends: the operations of the ticked changes, with the edited values written
+  function toolbar() {
+    const seg = el("div", "seg");
+    seg.setAttribute("role", "group");
+    seg.setAttribute("aria-label", "How to show the changes");
+    for (const [key, label] of [["markup", "Markup"], ["final", "Final"], ["original", "Original"]]) {
+      const b = el("button", "", label);
+      b.type = "button";
+      b.setAttribute("aria-pressed", String(mode === key));
+      b.addEventListener("click", () => {
+        if (editing) return;
+        mode = key;
+        seg.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+        renderAll();
+      });
+      seg.append(b);
+    }
+    const all = el("button", "ghost", "Keep all"), none = el("button", "ghost", "Leave all out");
+    all.type = none.type = "button";
+    all.addEventListener("click", () => setAll(true));
+    none.addEventListener("click", () => setAll(false));
+    $("toolbar").replaceChildren(seg, el("span", "grow"), all, none);
+    $("toolbar").hidden = false;
+  }
+
+  // ── Arrival of the preview ───────────────────────────────────────────────
+
+  function skeleton(count) {
+    const n = Math.max(1, Math.min(4, count || 2));
+    $("cards").replaceChildren(...Array.from({ length: n }, (_, i) => { const s = el("div", "skel"); s.style.animationDelay = i * 120 + "ms"; return s; }));
+    resize();
+  }
+
+  function onInput(params) {
+    args = (params && params.arguments) || null;
+    if (preview) return;
+    const n = args && (Array.isArray(args.changes) ? args.changes.length : Array.isArray(args.cells) ? args.cells.length : 0);
+    if (args && args.source) { $("title").textContent = String(args.source); docIcon(args.source); }
+    $("status").textContent = "Preparing the preview… nothing is saved.";
+    skeleton(n);
+  }
+
+  function onPreview(result) {
+    preview = payload(result);
+    $("busy").hidden = true;
+    $("cards").replaceChildren();
+    if (!preview) { fail("No preview", "The preview returned nothing to review.", []); return; }
+    const name = preview.name || (args && args.source) || "Review the change";
+    docIcon(name);
+    $("title").textContent = name;
+    if (!preview.isValid) {
+      $("status").textContent = "Nothing was saved.";
+      fail("Nothing to apply", "The plan was refused, so nothing was saved.", errorsOf(preview));
+      return;
+    }
+    target = reviewTarget(preview);
+    items = target && itemsOf(preview.review, target);
+    $("foot").hidden = false;
+    $("discard").disabled = false;
+    if (items) {
+      $("status").textContent = (items.length === 1 ? "1 change" : items.length + " changes") + " proposed · nothing is saved until you apply";
+      toolbar();
+      $("cards").replaceChildren(...items.map((entry, n) => card(entry, n)));
+      renderAll();
+      $("keys").hidden = false;
+      return;
+    }
+    // A plain list: preview_plan's result, or a review too large to choose change by change.
+    const changes = preview.changes || [];
+    const total = changes.length + (Number(preview.moreChanges) > 0 ? Number(preview.moreChanges) : 0);
+    $("status").textContent = (total === 1 ? "1 change" : total + " changes") + " · Apply saves exactly this, only if the document has not changed since";
+    const entries = changes.slice(0, MAX).map(item);
+    if (total > entries.length) entries.push(el("li", "", "…and " + (total - entries.length) + " more"));
+    $("list").replaceChildren(...entries);
+    $("apply").disabled = !target;
+    $("apply").textContent = total === 1 ? "Apply the change" : "Apply all";
+    resize();
+  }
+
+  function item(change) {
+    const li = el("li", "", el("b", "", change.verb || change.what || "change"));
+    if (change.before) li.append(": ", el("del", "", short(change.before)));
+    if (change.after) li.append(change.before ? " → " : ": ", el("ins", "", short(change.after)));
+    return li;
+  }
+
+  function errorsOf(result) {
+    return (result.errors || []).map(e => el("li", "", (e.code ? e.code + ": " : "") + short(e.message)));
+  }
+
+  // What Apply sends: the result's review block when the tool previewed from a request of its
+  // own (the Copilot profile's revise_document and update_workbook), otherwise preview_plan's
+  // own arguments and its receipt's hash.
+  function reviewTarget(result) {
+    const r = result.review;
+    if (r && typeof r === "object")
+      return r.connectionId && r.documentId && r.planJson && r.inputSha256
+        ? { connectionId: r.connectionId, documentId: r.documentId, planJson: r.planJson,
+            inputSha256: r.inputSha256, saveMode: r.saveMode === "NewVersion" ? "NewVersion" : "Replace" }
+        : null;
+    return args && args.connectionId && args.documentId && args.planJson && result.receipt && result.receipt.inputSha256
+      ? { connectionId: args.connectionId, documentId: args.documentId, planJson: args.planJson,
+          inputSha256: result.receipt.inputSha256, saveMode: "Replace" }
+      : null;
+  }
+
+  // The plan Apply sends: the operations of the kept changes, with the edited values written
   // into them. Operations no item covers are kept. The server validates it in full.
   function composedPlan() {
     const plan = JSON.parse(target.planJson);
@@ -321,14 +786,23 @@
     return JSON.stringify(plan);
   }
 
+  function describe(entry) {
+    const d = entry.data;
+    if (isCell(entry)) return d.cell + ": " + (d.before ? d.before + " → " : "") + valueOf(entry, "cell", d.after || "");
+    const parts = [];
+    if (d.replaceWith != null) parts.push("“" + short(d.find, 60) + "” → “" + short(valueOf(entry, "with", d.replaceWith), 60) + "”");
+    if (d.comment != null) parts.push("comment “" + short(valueOf(entry, "text", d.comment), 60) + "”");
+    return parts.join(", ");
+  }
+
   // What the model is told the person chose, so it does not assume every change was saved.
   function choiceText() {
     const left = [], edited = [];
     items.forEach((e, n) => {
       const name = "change " + (n + 1) + (e.data.find ? " (\"" + short(e.data.find) + "\")" : e.data.cell ? " (" + e.data.cell + ")" : "");
       if (!e.keep) { left.push(name); return; }
-      const changed = e.edits.filter(x => x.value !== x.original).map(x => x.label.toLowerCase() + " \"" + short(x.value) + "\"");
-      if (changed.length) edited.push(name + " to " + changed.join(" and "));
+      const changes = e.edits.filter(x => x.value !== x.original).map(x => x.label.toLowerCase() + " \"" + short(x.value) + "\"");
+      if (changes.length) edited.push(name + " to " + changes.join(" and "));
     });
     const kept = items.length - left.length;
     let out = kept === items.length ? "all " + items.length + " changes" : kept + " of " + items.length + " changes";
@@ -337,37 +811,27 @@
     return out;
   }
 
-  // What Apply sends: the result's review block when the tool previewed from a request of its
-  // own (the Copilot profile's revise_document and update_workbook), otherwise preview_plan's
-  // own arguments and its receipt's hash.
-  function reviewTarget(result) {
-    const r = result.review;
-    if (r && typeof r === "object")
-      return r.connectionId && r.documentId && r.planJson && r.inputSha256
-        ? { connectionId: r.connectionId, documentId: r.documentId, planJson: r.planJson,
-            inputSha256: r.inputSha256, saveMode: r.saveMode === "NewVersion" ? "NewVersion" : "Replace" }
-        : null;
-    return args && args.connectionId && args.documentId && args.planJson && result.receipt && result.receipt.inputSha256
-      ? { connectionId: args.connectionId, documentId: args.documentId, planJson: args.planJson,
-          inputSha256: result.receipt.inputSha256, saveMode: "Replace" }
-      : null;
-  }
+  // ── Apply and Discard ─────────────────────────────────────────────────────
 
   function freeze() {
+    settled = true;
     $("apply").disabled = $("discard").disabled = true;
-    document.querySelectorAll("#list input").forEach(input => { input.disabled = true; });
+    $("keys").hidden = true;
+    $("toolbar").querySelectorAll("button").forEach(b => { b.disabled = true; });
+    if (items) renderAll();
   }
 
   async function apply() {
-    if (settled || !target) return;
+    if (settled || !target || editing) return;
     let planJson = target.planJson, chosen = null;
     if (items) {
       if (!items.some(e => e.keep) || items.some(e => e.keep && e.edits.some(x => x.error))) return;
       try { planJson = composedPlan(); chosen = choiceText(); }
-      catch { show("Not saved", "The changes could not be prepared, so nothing was saved.", [], true); return; }
+      catch { fail("Not saved", "The changes could not be prepared, so nothing was saved.", []); return; }
     }
-    settled = true;
     freeze();
+    $("apply").replaceChildren(el("span", "spin"), "Saving…");
+    $("busy").hidden = false;
     $("status").textContent = "Saving…";
     try {
       const result = payload(await request("tools/call", {
@@ -381,41 +845,111 @@
           newName: ""
         }
       }));
+      $("busy").hidden = true;
       if (result && result.committed) {
-        const kept = items ? items.filter(e => e.keep).length : 0;
-        show("Saved", (items && kept !== items.length ? kept + " of " + items.length + " changes were" : "The change was") +
-          " saved" + (result.outputName ? " to " + result.outputName : "") + ".", []);
-        if (result.outputWebUrl && /^https:\/\//.test(result.outputWebUrl)) {
-          const link = document.createElement("a");
-          link.href = "#";
-          link.textContent = "Open the document";
-          link.addEventListener("click", e => { e.preventDefault(); request("ui/open-link", { url: result.outputWebUrl }); });
-          $("status").append(" ", link);
-        }
+        saved(result);
         tell(chosen
           ? "The user applied " + chosen + " in the review; they were saved" + (result.outputName ? " as " + result.outputName : "") + "."
           : "The user applied the previewed change; it was saved" + (result.outputName ? " as " + result.outputName : "") + ".");
       } else {
-        show("Not saved", "The change was not saved.", result ? errorsOf(result) : [], true);
+        const stale = result && (result.errors || []).some(e => e.code === "stale-snapshot");
+        fail("Not saved", stale
+          ? "The document changed after this preview, so nothing was saved. Ask for a new preview."
+          : "The change was not saved.", result && !stale ? errorsOf(result) : []);
         tell("The user chose Apply, but the change was not saved" +
           (result && result.errors && result.errors[0] ? " (" + result.errors[0].code + ")" : "") + ".");
       }
     } catch (e) {
-      show("Not saved", "The save could not be completed: " + short(e && e.message), [], true);
+      $("busy").hidden = true;
+      fail("Not saved", "The save could not be completed: " + short(e && e.message), []);
     }
+  }
+
+  function clearReview(status) {
+    $("status").textContent = status;
+    $("foot").hidden = true;
+    $("toolbar").hidden = true;
+    $("map").hidden = true;
+    $("keys").hidden = true;
+    $("cards").replaceChildren();
+    $("list").replaceChildren();
+  }
+
+  function saved(result) {
+    const kept = items ? items.filter(e => e.keep).length : 0;
+    const edited = items ? items.filter(e => e.keep && isEdited(e)).length : 0;
+    const where = result.outputName || (preview && preview.name) || "the document";
+    clearReview("Saved");
+    const check = svg("svg", { class: "check", width: 40, height: 40, viewBox: "0 0 40 40", fill: "none", "stroke-width": 3, "stroke-linecap": "round", "stroke-linejoin": "round" },
+      [svg("circle", { cx: 20, cy: 20, r: 18, "stroke-width": 2 }), svg("path", { d: "M12 20.5l5.5 5.5L28.5 15" })]);
+    const line = items
+      ? (items.length === kept ? (kept === 1 ? "The change was" : "All " + kept + " changes were") : kept + " of " + items.length + " changes were") +
+        " saved to " + where + (edited ? ", " + edited + " with your edits" : "") + "."
+      : "The change was saved to " + where + ".";
+    const panel = el("div", "panel", el("div", "row", [check, el("div", "", [el("h2", "", "Saved"), el("p", "", line)])]));
+    if (items) {
+      const list = el("ul", "receipt");
+      items.forEach((e, n) => {
+        const li = el("li", "", [el("span", "st " + (e.keep ? "ok" : "no"), e.keep ? "✓" : "–"), el("span", "tx", describe(e) + (e.keep && isEdited(e) ? " (edited)" : ""))]);
+        li.style.animationDelay = 250 + n * 60 + "ms";
+        list.append(li);
+      });
+      panel.append(list);
+    }
+    if (result.outputWebUrl && /^https:\/\//.test(result.outputWebUrl)) {
+      const open = el("button", "btn", [icon(PATHS.open), "Open the document"]);
+      open.type = "button";
+      open.style.marginTop = "12px";
+      open.addEventListener("click", () => request("ui/open-link", { url: result.outputWebUrl }).catch(() => {}));
+      panel.append(open);
+    }
+    $("outcome").replaceChildren(panel);
+    resize();
+  }
+
+  function fail(title, text, entries) {
+    settled = true;
+    $("apply").disabled = $("discard").disabled = true;
+    $("apply").textContent = "Apply";
+    $("keys").hidden = true;
+    const panel = el("div", "panel bad", el("div", "row", [el("span", "", icon(PATHS.alert, 26)), el("div", "", [el("h2", "", title), el("p", "", text)])]));
+    if (entries && entries.length) panel.append(el("ul", "plain", entries));
+    $("outcome").replaceChildren(panel);
+    if (items) renderAll();
+    resize();
   }
 
   function discard() {
     if (settled) return;
-    settled = true;
     freeze();
-    show("Discarded", "Nothing was saved.", []);
+    clearReview("Discarded");
+    $("outcome").replaceChildren(el("div", "panel", el("div", "row", [el("span", "", icon(PATHS.x, 26)), el("div", "", [el("h2", "", "Discarded"), el("p", "", "Nothing was saved.")])])));
+    resize();
     tell("The user discarded the previewed change; nothing was saved.");
   }
 
   function tell(text) {
     request("ui/update-model-context", { content: [{ type: "text", text }] }).catch(() => {});
   }
+
+  // ── Keyboard ──────────────────────────────────────────────────────────────
+
+  document.addEventListener("keydown", e => {
+    if (!items || settled || editing) return;
+    const key = e.key;
+    if ((e.ctrlKey || e.metaKey) && key === "Enter") { e.preventDefault(); apply(); return; }
+    if (e.target && e.target.closest && e.target.closest(".seg, .ghost, .foot, .switch, .dot, .reset")) return;
+    if (key === "ArrowDown" || key === "j") { e.preventDefault(); setActive(active + 1, true); }
+    else if (key === "ArrowUp" || key === "k") { e.preventDefault(); setActive(active - 1, true); }
+    else if (key === " " || key === "x") { e.preventDefault(); toggle(active); }
+    else if (key === "e" || key === "Enter") {
+      const entry = items[active];
+      if (!entry || !entry.keep) return;
+      e.preventDefault();
+      const run = entry.el.querySelector(".change, .new, .bubble .text");
+      if (run) run.click();
+    }
+  });
 
   window.addEventListener("message", event => {
     if (event.source !== window.parent) return;
@@ -428,21 +962,24 @@
       return;
     }
     switch (m.method) {
-      case "ui/notifications/tool-input": args = (m.params && m.params.arguments) || null; break;
+      case "ui/notifications/tool-input": onInput(m.params); break;
       case "ui/notifications/tool-result": onPreview(m.params); break;
-      case "ui/notifications/tool-cancelled": show("Cancelled", "The preview was cancelled. Nothing was saved.", [], true); break;
+      case "ui/notifications/tool-cancelled": $("busy").hidden = true; fail("Cancelled", "The preview was cancelled. Nothing was saved.", []); break;
+      case "ui/notifications/host-context-changed": theme(m.params); break;
       case "ui/resource-teardown": if (m.id !== undefined) send({ jsonrpc: "2.0", id: m.id, result: {} }); break;
     }
   });
 
   $("apply").addEventListener("click", apply);
   $("discard").addEventListener("click", discard);
+  docIcon("");
+  skeleton(2);
 
   request("ui/initialize", {
     protocolVersion: "2026-01-26",
-    appInfo: { name: "OfficeAgent review", version: "1" },
+    appInfo: { name: "OfficeAgent review", version: "2" },
     appCapabilities: {}
-  }).then(() => { notify("ui/notifications/initialized", {}); initialized = true; resize(); })
+  }).then(result => { theme(result && result.hostContext); notify("ui/notifications/initialized", {}); initialized = true; resize(); })
     .catch(() => {});
 })();
 </script>
