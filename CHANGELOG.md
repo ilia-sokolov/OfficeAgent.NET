@@ -17,9 +17,11 @@ corresponding GitHub release.
 - **The review shows each change in the document, and the person chooses.** For
   `revise_document` the view shows the heading, the paragraph with the old text struck through
   and the new text underlined, the paragraphs around it and the comment; for `update_workbook`,
-  each cell in a small grid with its row and column labels and its old and new value. Each change
-  has a checkbox, its replacement text, comment or value can be edited, and Apply saves only the
-  ticked changes ("Apply 2 of 3"). The server validates the chosen plan in full and still saves it
+  each cell in a small grid with its row and column labels, its old and new value and the
+  difference. Each change has a Keep switch, its replacement text, comment or value is edited in
+  place, and Apply saves only the kept changes ("Apply 2 of 3"). A strip shows where each change
+  sits in the document; the changes show as markup, final or original text; the keyboard moves,
+  keeps, edits and applies; and after Apply the view lists what was saved and left out. The server validates the chosen plan in full and still saves it
   only if the document is unchanged since the preview, and the view tells the model what was left
   out or edited. The `review` block carries the changes as `items`.
 - **A retried Copilot save is not applied twice.** `revise_document` and `update_workbook`

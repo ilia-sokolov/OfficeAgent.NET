@@ -697,8 +697,20 @@ public sealed partial class OfficeAgentTools
 
         var start = IndexOfOccurrence(paragraph.Text, expect, occurrence);
         var (text, shownStart) = Window(paragraph.Text, start, expect.Length, MaximumExcerptCharacters);
+
+        // Where the paragraph sits among those in the same place, from 0 (first) to 1 (last),
+        // for the view's map of the document.
+        int place = 0, count = 0;
+        for (var i = 0; i < paragraphs.Count; i++)
+        {
+            if (paragraphs[i].Location != paragraph.Location) continue;
+            if (i < at) place++;
+            count++;
+        }
+
         return new JsonObject
         {
+            ["position"] = count > 1 ? Math.Round(place / (double)(count - 1), 3) : 0,
             ["heading"] = heading is null ? null : Clip(heading, MaximumContextCharacters, fromEnd: false),
             ["before"] = Neighbour(paragraphs, at, -1, headings, paragraph) is { } before
                 ? Clip(before, MaximumContextCharacters, fromEnd: true) : null,

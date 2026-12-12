@@ -368,6 +368,7 @@ public sealed class CopilotProfileTests
         Assert.Equal(DocxFactory.ClauseText.IndexOf("shall provide services", StringComparison.Ordinal), excerpt.GetProperty("start").GetInt32());
         Assert.Equal("shall provide services".Length, excerpt.GetProperty("length").GetInt32());
         Assert.StartsWith("Client: ", excerpt.GetProperty("after").GetString());
+        Assert.Equal(1.0 / 3, excerpt.GetProperty("position").GetDouble(), 3);
         Assert.Equal(new[] { "with", "text" }, first.GetProperty("edits").EnumerateArray().Select(e => e.GetProperty("field").GetString()));
         Assert.Equal(JsonValueKind.Null, items[1].GetProperty("replaceWith").ValueKind);
         Assert.Equal(DocxFactory.DateText, items[1].GetProperty("excerpt").GetProperty("text").GetString());
