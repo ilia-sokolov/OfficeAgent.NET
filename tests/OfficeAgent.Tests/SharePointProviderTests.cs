@@ -1068,48 +1068,55 @@ public class SharePointProviderTests
     [Fact]
     public async Task A_401_unauthorized_on_read_says_sign_in_may_have_expired()
     {
-        using var drive = new FakeGraphDrive { GraphStatusCode = HttpStatusCode.Unauthorized };
+        using var drive = new FakeGraphDrive();
         var itemId = drive.Seed("contract.docx", DocxFactory.Contract());
         var provider = drive.Provider();
         var source = await provider.RegisterAsync(drive.SourceById(itemId));
+        drive.GraphStatusCode = HttpStatusCode.Unauthorized;
 
         var error = await Assert.ThrowsAsync<DocumentProviderException>(() =>
             provider.OpenReadAsync(source));
 
         Assert.Equal(ProviderErrorCode.AccessDenied, error.Code);
-        Assert.Contains("Sign in again and retry", error.Message);
+        Assert.Contains("did not accept the sign-in", error.Message);
+        Assert.Contains("Sign in again", error.Message);
+        Assert.Contains("ask an administrator to renew its credentials", error.Message);
         Assert.Contains("Graph code: ", error.Message);
     }
 
     [Fact]
     public async Task A_401_unauthorized_on_write_says_sign_in_may_have_expired()
     {
-        using var drive = new FakeGraphDrive { GraphStatusCode = HttpStatusCode.Unauthorized };
+        using var drive = new FakeGraphDrive();
         var itemId = drive.Seed("contract.docx", DocxFactory.Contract());
         var provider = drive.Provider();
         var source = await provider.RegisterAsync(drive.SourceById(itemId));
+        drive.UploadStatus = HttpStatusCode.Unauthorized;
 
-        var error = await Assert.ThrowsAsync<DocumentProviderException>(() =>
-            provider.SaveAsync(source, new MemoryStream(DocxFactory.Contract())));
+        var error = await Assert.ThrowsAsync<DocumentProviderException>(() => provider.SaveAsync(
+            source, new MemoryStream(DocxFactory.Contract()), new SaveDocumentOptions { Mode = SaveMode.Replace }));
 
         Assert.Equal(ProviderErrorCode.AccessDenied, error.Code);
-        Assert.Contains("Sign in again and retry", error.Message);
+        Assert.Contains("did not accept the sign-in", error.Message);
+        Assert.Contains("Sign in again", error.Message);
+        Assert.Contains("ask an administrator to renew its credentials", error.Message);
         Assert.Contains("Graph code: ", error.Message);
     }
 
     [Fact]
     public async Task A_403_forbidden_on_read_says_no_permission()
     {
-        using var drive = new FakeGraphDrive { GraphStatusCode = HttpStatusCode.Forbidden };
+        using var drive = new FakeGraphDrive();
         var itemId = drive.Seed("contract.docx", DocxFactory.Contract());
         var provider = drive.Provider();
         var source = await provider.RegisterAsync(drive.SourceById(itemId));
+        drive.GraphStatusCode = HttpStatusCode.Forbidden;
 
         var error = await Assert.ThrowsAsync<DocumentProviderException>(() =>
             provider.OpenReadAsync(source));
 
         Assert.Equal(ProviderErrorCode.AccessDenied, error.Code);
-        Assert.Contains("not permitted", error.Message);
+        Assert.Contains("permission to read", error.Message);
         Assert.Contains("Ask the site or library owner", error.Message);
         Assert.Contains("Graph code: ", error.Message);
     }
@@ -1117,18 +1124,18 @@ public class SharePointProviderTests
     [Fact]
     public async Task A_403_forbidden_on_write_says_change_not_permitted()
     {
-        using var drive = new FakeGraphDrive { GraphStatusCode = HttpStatusCode.Forbidden };
+        using var drive = new FakeGraphDrive();
         var itemId = drive.Seed("contract.docx", DocxFactory.Contract());
         var provider = drive.Provider();
         var source = await provider.RegisterAsync(drive.SourceById(itemId));
+        drive.UploadStatus = HttpStatusCode.Forbidden;
 
-        var error = await Assert.ThrowsAsync<DocumentProviderException>(() =>
-            provider.SaveAsync(source, new MemoryStream(DocxFactory.Contract())));
+        var error = await Assert.ThrowsAsync<DocumentProviderException>(() => provider.SaveAsync(
+            source, new MemoryStream(DocxFactory.Contract()), new SaveDocumentOptions { Mode = SaveMode.Replace }));
 
         Assert.Equal(ProviderErrorCode.AccessDenied, error.Code);
-        Assert.Contains("not permitted", error.Message);
+        Assert.Contains("permission to change", error.Message);
         Assert.Contains("Ask the site or library owner", error.Message);
-        Assert.Contains("change", error.Message);
         Assert.Contains("Graph code: ", error.Message);
     }
 
@@ -1467,7 +1474,7 @@ public class SharePointProviderTests
             private HttpResponseMessage Route(HttpRequestMessage request, string rest)
             {
                 if (_drive.GraphStatusCode is { } status)
-                    return GraphErrorOverride(_drive, status, _drive.GraphErrorCode ?? "error");
+                    return GraphError(status, _drive.GraphErrorCode);
                 if (!rest.StartsWith("/items/", StringComparison.Ordinal))
                     return Status(HttpStatusCode.NotFound);
                 rest = rest.Substring("/items/".Length);
@@ -1616,16 +1623,6 @@ public class SharePointProviderTests
             {
                 Content = new StringContent(
                     JsonSerializer.Serialize(new { error = new { code, message = message ?? code } }),
-                    Encoding.UTF8, "application/json")
-            };
-
-            internal static HttpResponseMessage GraphErrorOverride(
-                FakeGraphDrive drive,
-                HttpStatusCode status,
-                string code) => new(status)
-            {
-                Content = new StringContent(
-                    JsonSerializer.Serialize(new { error = new { code, message = code } }),
                     Encoding.UTF8, "application/json")
             };
         }
