@@ -23,4 +23,10 @@
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.9" />
   </ItemGroup>
 
+  <!-- Azure.Core 1.60 brings System.Text.Json 10.0.9 to netstandard2.0, which has
+       CVE-2026-128145 and CVE-2026-136570; net10.0 uses the framework's own copy. -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
+    <PackageReference Include="System.Text.Json" Version="10.0.16" />
+  </ItemGroup>
+
 </Project>
