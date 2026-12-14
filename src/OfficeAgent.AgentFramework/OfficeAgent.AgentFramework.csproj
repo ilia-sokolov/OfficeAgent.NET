@@ -17,6 +17,12 @@
     <PackageReference Include="Microsoft.Extensions.AI.Abstractions" Version="10.11.0" />
   </ItemGroup>
 
+  <!-- Microsoft.Extensions.AI brings System.Text.Json 10.0.13 to netstandard2.0, which has
+       CVE-2026-128145 and CVE-2026-136570; net10.0 uses the framework's own copy. -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
+    <PackageReference Include="System.Text.Json" Version="10.0.16" />
+  </ItemGroup>
+
   <ItemGroup>
     <!-- Lets the wire-contract baseline read the canonical plan serializer options. -->
     <InternalsVisibleTo Include="OfficeAgent.ApiDocs" />
