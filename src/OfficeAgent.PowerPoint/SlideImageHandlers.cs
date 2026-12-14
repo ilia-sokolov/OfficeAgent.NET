@@ -203,22 +203,13 @@ internal sealed class SlideInsertImageHandler : IOperationHandler
             ? PowerPointModel.Slide(context.Package, slideId)
             : null;
 
-    /// <summary>Places the picture below existing content rather than on top of it.</summary>
+    /// <summary>
+    /// Places the picture below existing content rather than on top of it, including a title
+    /// that takes its position from the layout.
+    /// </summary>
     private static long LowestEdge(SlideRef slide)
     {
-        long lowest = 0;
-        foreach (var transform in slide.Part.SlideRoot().Descendants<A.Transform2D>())
-        {
-            var y = transform.Offset?.Y?.Value ?? 0L;
-            var height = transform.Extents?.Cy?.Value ?? 0L;
-            if (y + height > lowest) lowest = y + height;
-        }
-        foreach (var transform in slide.Part.SlideRoot().Descendants<P.Transform>())
-        {
-            var y = transform.Offset?.Y?.Value ?? 0L;
-            var height = transform.Extents?.Cy?.Value ?? 0L;
-            if (y + height > lowest) lowest = y + height;
-        }
+        var lowest = SlideGeometry.LowestEdge(slide);
         return lowest > 0 ? lowest + 228600L : 914400L;
     }
 }

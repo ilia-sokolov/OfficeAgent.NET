@@ -189,15 +189,13 @@ internal sealed class SlideInsertShapeHandler : IOperationHandler
         tree.Append(shape);
     }
 
-    /// <summary>Below the lowest existing shape, so a new box does not land on the content.</summary>
+    /// <summary>
+    /// Below the lowest existing shape, so a new box does not land on the content: tables and
+    /// charts included, and a title that takes its position from the layout.
+    /// </summary>
     private static long BelowEverything(SlideRef slide)
     {
-        long lowest = 0;
-        foreach (var transform in slide.Part.SlideRoot().Descendants<A.Transform2D>())
-        {
-            var bottom = (transform.Offset?.Y?.Value ?? 0L) + (transform.Extents?.Cy?.Value ?? 0L);
-            if (bottom > lowest) lowest = bottom;
-        }
+        var lowest = SlideGeometry.LowestEdge(slide);
         return lowest > 0 ? lowest + 91440L : DefaultMargin;
     }
 }

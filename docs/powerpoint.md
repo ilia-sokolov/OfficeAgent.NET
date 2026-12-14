@@ -64,7 +64,7 @@ guessing which line was meant; see [Anchor stability](#anchor-stability).
 | `changeText` | paragraph | Works across slides, table cells, and notes. An empty `expect` writes into an empty paragraph — the route to filling a new deck's placeholder. An empty `with` deletes the matched text. `mode: "Tracked"` is **refused** — PresentationML has no redline vocabulary |
 | `format` | paragraph / image node / shape node / slide node | bold, italic, underline, `sizeHalfPoints`, `fontFamily`, `color`, `highlight`, `alignment`; `widthPx`/`heightPx` resizes an image; on a **shape** node `xPx`/`yPx`/`widthPx`/`heightPx` move and resize anything - text box, table frame, picture - and `fillColor`, `lineColor`, `lineWidthPx` and `verticalAlignment` (`top`/`middle`/`bottom`) paint it; on a **slide** node `fillColor` paints the background. `none` clears a fill or an outline. An empty `expect` styles the whole paragraph. Word-only measures (`styleId`, indents, spacing, borders, `pageBreakBefore`) are **refused**, not ignored |
 | `backgroundImage` | none (every slide), or slide node | An image behind the slide, stretched to fill it. `opacity` 0–1 — set it for any photograph with text over it. No image at all clears the background. A flat colour is `format` with `fillColor` |
-| `insertTable` | slide node | Placed below existing content. `table.styleId` names a built-in look — `none` (no rules), `grid`, `themed`, `banded`. Left unset, PowerPoint draws its default boxed grid. Resizing the frame with `format` rescales the columns |
+| `insertTable` | slide node | Placed below existing content, including a title or other placeholder that takes its position from the layout or master. `table.styleId` names a built-in look — `none` (no rules), `grid`, `themed`, `banded`. Left unset, PowerPoint draws its default boxed grid. Resizing the frame with `format` rescales the columns |
 | `insertChart` | slide node | Adds a native clustered-column, bar, line, or pie chart with an editable embedded workbook, title, legend, placement, and alternative text |
 | `updateChart` | chart node | Replaces the data and settings of a chart created by OfficeAgent |
 | `setChartData` | chart node | Replaces the data of any native chart, including one made in PowerPoint, and keeps its type, colours, labels, axes and layout. Scatter, bubble, surface and stock charts are refused |
@@ -73,7 +73,7 @@ guessing which line was meant; see [Anchor stability](#anchor-stability).
 | `removeTable` | table node | Removes the frame, not just the `a:tbl` |
 | `insertTableRows` / `removeTableRows` | table node | `Start`/`End`/`Before`/`After`; negative indices count from the end |
 | `insertTableColumns` / `removeTableColumns` | table node | Grid and rows stay in step |
-| `insertImage` / `removeImage` | slide / image node | `base64Bytes` or a provider-backed `imageDocumentId`; `altText` is carried through |
+| `insertImage` / `removeImage` | slide / image node | `base64Bytes` or a provider-backed `imageDocumentId`; `altText` is carried through. Placed below existing content, as `insertTable` is |
 | `replaceImage` | image node, or the picture's shape node | New image in an existing picture or filled picture placeholder; frame, position and effects kept; `fit` `cover` or `contain` |
 | `comment` (add) | slide node | |
 | `comment` (resolve) | comment node | `"action": "Resolve"` |
@@ -86,7 +86,7 @@ guessing which line was meant; see [Anchor stability](#anchor-stability).
 | `transition` | none (every slide), or slide node | The effect played when the slide arrives, plus auto-advance. `none` removes it |
 | `animate` | shape node | Entrance or exit effect. `trigger` places it in the slide's sequence; `none` removes the shape's animations |
 | `insert` | paragraph | Adds a bullet or line beside an existing one. Inherits the neighbour's bullet and run styling; `level` (0-8) sets the depth. `styleId` is refused - a deck has no style table |
-| `insertShape` | slide node | A free-standing text box with its own `xPx`/`yPx`/`widthPx`/`heightPx` |
+| `insertShape` | slide node | A free-standing text box with its own `xPx`/`yPx`/`widthPx`/`heightPx`; without `yPx` it goes below existing content, as `insertTable` does |
 | `removeShape` | shape node | Any shape - text box, table frame, picture. Removing a *placeholder* is refused |
 | `insertSlide` | none, or slide node | Adds a slide from one of the deck's layouts. `position` defaults to `End`; `Before`/`After` take a slide target |
 | `removeSlide` | slide node | Takes the slide's notes with it. Refused when it would empty the deck |
