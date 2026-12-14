@@ -1537,8 +1537,12 @@ public sealed class SharePointDocumentProvider : IDocumentProvider, IDocumentCre
                 $"new document instead.{suffix}", itemId),
             HttpStatusCode.NotFound => Error(ProviderErrorCode.NotFound,
                 $"The referenced SharePoint item no longer exists.{suffix}", itemId),
-            HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => Error(ProviderErrorCode.AccessDenied,
-                $"Graph refused access to the item.{suffix}", itemId),
+            HttpStatusCode.Unauthorized => Error(ProviderErrorCode.AccessDenied,
+                $"SharePoint did not accept the sign-in; it may have expired. Sign in again, or if this connection signs in as an app, " +
+                $"ask an administrator to renew its credentials.{suffix}", itemId),
+            HttpStatusCode.Forbidden => Error(ProviderErrorCode.AccessDenied,
+                $"You do not have permission to {(write ? "change" : "read")} this file in SharePoint. " +
+                $"Ask the site or library owner for access.{suffix}", itemId),
             HttpStatusCode.PreconditionFailed => new DocumentVersionConflictException(
                 "(If-Match)", "(changed)", ProviderName, ConnectionId, itemId),
             HttpStatusCode.RequestEntityTooLarge => Error(ProviderErrorCode.ContentTooLarge,
