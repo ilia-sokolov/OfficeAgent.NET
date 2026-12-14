@@ -18,6 +18,15 @@ corresponding GitHub release.
   ASP.NET base images are now pinned to their 10.0.16 builds. The standalone executables and the
   `officeagent-engine` wheels of 1.4.0 already bundle the 10.0.16 runtime.
 
+### Fixed
+
+- **A table, picture or text box added to a slide no longer covers the slide's title.**
+  `insertTable`, `insertImage` and `insertShape` without `yPx` place the new shape below what
+  is already on the slide, but counted only shapes that state their own position. A slide made
+  from a layout such as Title Only holds its title with no position of its own, so the slide
+  looked empty and a new table landed on the title. Placeholders now count at the position
+  they take from the layout or the master, and a text box also goes below tables and charts.
+
 ## 1.4.0 - 2026-12-09
 
 ### Added

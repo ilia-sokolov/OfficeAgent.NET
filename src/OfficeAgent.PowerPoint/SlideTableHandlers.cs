@@ -83,25 +83,13 @@ internal sealed class SlideInsertTableHandler : IOperationHandler
             : null;
 
     /// <summary>
-    /// The Y coordinate just below everything already on the slide, so an inserted table
-    /// does not overlap existing shapes. Falls back to a sensible top margin on an empty
-    /// slide.
+    /// The Y coordinate just below everything already on the slide, including a title that
+    /// takes its position from the layout, so an inserted table does not overlap existing
+    /// shapes. Falls back to a sensible top margin on an empty slide.
     /// </summary>
     private static long LowestEdge(SlideRef slide)
     {
-        long lowest = 0;
-        foreach (var transform in slide.Part.SlideRoot().Descendants<A.Transform2D>())
-        {
-            var y = transform.Offset?.Y?.Value ?? 0L;
-            var height = transform.Extents?.Cy?.Value ?? 0L;
-            if (y + height > lowest) lowest = y + height;
-        }
-        foreach (var transform in slide.Part.SlideRoot().Descendants<DocumentFormat.OpenXml.Presentation.Transform>())
-        {
-            var y = transform.Offset?.Y?.Value ?? 0L;
-            var height = transform.Extents?.Cy?.Value ?? 0L;
-            if (y + height > lowest) lowest = y + height;
-        }
+        var lowest = SlideGeometry.LowestEdge(slide);
 
         // A quarter-inch gap under the lowest shape, or an inch down on a bare slide.
         return lowest > 0 ? lowest + 228600L : 914400L;
