@@ -46,7 +46,7 @@ def documented_release_version() -> str:
     # preparation, which the guidance must not pin yet; validate_docs skips it the same way.
     released = (
         match
-        for match in re.finditer(r"^## (\d+\.\d+\.\d+) — (.+)$", read("CHANGELOG.md"), re.MULTILINE)
+        for match in re.finditer(r"^## (\d+\.\d+\.\d+) - (.+)$", read("CHANGELOG.md"), re.MULTILINE)
         if match.group(2).strip().lower() != "unreleased"
     )
     match = next(released, None)

@@ -116,7 +116,7 @@ def validate_release_metadata() -> list[str]:
 
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     headings = re.finditer(
-        r"^##\s+([0-9]+\.[0-9]+\.[0-9]+)\s+—\s+(.+)$", changelog, re.MULTILINE
+        r"^##\s+([0-9]+\.[0-9]+\.[0-9]+)\s+-\s+(.+)$", changelog, re.MULTILINE
     )
     first_released = next(
         (match for match in headings if match.group(2).strip().lower() != "unreleased"),

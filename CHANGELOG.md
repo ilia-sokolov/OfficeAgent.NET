@@ -3,7 +3,22 @@
 Notable changes per release. The body of each version section is also the text used for the
 corresponding GitHub release.
 
-## 1.4.0 — 2026-12-09
+## 1.4.1 - Unreleased
+
+### Security
+
+- **System.Text.Json 10.0.16 for the netstandard2.0 builds.** `OfficeAgent.AgentFramework` and
+  `OfficeAgent.AzureBlob` brought in System.Text.Json 10.0.13 and 10.0.9 through
+  Microsoft.Extensions.AI and Azure.Core, both affected by two .NET denial of service
+  vulnerabilities, [CVE-2026-128145](https://github.com/advisories/GHSA-jhxf-6qff-p2jg) and
+  [CVE-2026-136570](https://github.com/advisories/GHSA-mr7c-36pq-2g89). Both packages now
+  reference 10.0.16 directly. On net10.0 the runtime's own copy is used, so the fix there is a
+  .NET 10.0.16 runtime.
+- **The container runs on .NET 10.0.16.** The 1.4.0 image was built on .NET 10.0.15; the SDK and
+  ASP.NET base images are now pinned to their 10.0.16 builds. The standalone executables and the
+  `officeagent-engine` wheels of 1.4.0 already bundle the 10.0.16 runtime.
+
+## 1.4.0 - 2026-12-09
 
 ### Added
 
@@ -140,7 +155,7 @@ corresponding GitHub release.
   `FormatException` reached the caller instead of `OpenXmlPackageRejectedException`. The check
   now looks past `System.Xml` as it already did past the core library.
 
-## 1.3.2 — 2026-11-26
+## 1.3.2 - 2026-11-26
 
 ### Fixed
 
@@ -161,7 +176,7 @@ corresponding GitHub release.
   JSON text, so the plan is parsed and validated as usual. A value of the wrong shape gets the
   tool's own diagnostic. The schemas still declare a string.
 
-## 1.3.1 — 2026-11-23
+## 1.3.1 - 2026-11-23
 
 ### Security
 
@@ -198,7 +213,7 @@ corresponding GitHub release.
   NuGet tool, the bundles and the image
   ([#89](https://github.com/ilia-sokolov/OfficeAgent.NET/issues/89)).
 
-## 1.3.0 — 2026-11-11
+## 1.3.0 - 2026-11-11
 
 ### Added
 
@@ -530,7 +545,7 @@ corresponding GitHub release.
   refusal as any other damaged package, from every entry point. None could read or write outside
   the document.
 
-## 1.2.0 — 2026-10-14
+## 1.2.0 - 2026-10-14
 
 ### Added
 
@@ -650,7 +665,7 @@ corresponding GitHub release.
   was created but never started, so `--rm` never removed it. It now removes the container with
   `docker rm -f`, once at the deadline and again after the client process has exited.
 
-## 1.1.0 — 2026-09-30
+## 1.1.0 - 2026-09-30
 
 ### Added
 
@@ -697,7 +712,7 @@ corresponding GitHub release.
   description said the snapshot detects drift only in Word and PowerPoint XML. They now include
   Excel workbook, worksheet, table and note XML, as the Excel format has covered since 0.9.
 
-## 1.0.0 — 2026-09-23
+## 1.0.0 - 2026-09-23
 
 ### Breaking changes and migration
 
@@ -813,7 +828,7 @@ corresponding GitHub release.
   Mode". It declared no compatibility mode, so Word treated it as a Word 2007 file with newer
   layout and features off. Documents you supply keep the mode they have.
 
-## 0.9.0 — 2026-09-20
+## 0.9.0 - 2026-09-20
 
 ### Breaking changes and migration
 
@@ -899,7 +914,7 @@ corresponding GitHub release.
   object initializers, so a result cannot hold a success state and a failure code at once, and
   the failure contract is documented in [Visual rendering](docs/rendering.md#reading-the-result).
 
-## 0.8.0 — 2026-09-12
+## 0.8.0 - 2026-09-12
 
 - Added ordered Word document assembly with source formatting compatibility checks, native
   part/identifier import, isolated section headers, hash-bound preview/commit, multi-source
@@ -948,7 +963,7 @@ corresponding GitHub release.
 - Propagated the hosted gateway's authenticated principal into audit receipts and aligned the
   package, tool-schema, workflow, snapshot, rendering, support, and security documentation.
 
-## 0.7.0 — 2026-09-09
+## 0.7.0 - 2026-09-09
 
 Word review became a first-class workflow, and the server no longer needs storage to run.
 
