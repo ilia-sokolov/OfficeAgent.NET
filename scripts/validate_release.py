@@ -26,7 +26,7 @@ def main() -> int:
         errors.append(f"release tag {sys.argv[1]} does not match Directory.Build.props")
 
     changelog = (validate_docs.ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    heading = re.search(rf"^##\s+{re.escape(version)}\s+—\s+(.+)$", changelog, re.MULTILINE)
+    heading = re.search(rf"^##\s+{re.escape(version)}\s+-\s+(.+)$", changelog, re.MULTILINE)
     if not heading:
         errors.append(f"CHANGELOG has no dated {version} heading")
     elif heading.group(1).strip().lower() == "unreleased":

@@ -24,7 +24,7 @@ def documented_release_version() -> str:
     # preparation, which validate_docs skips the same way.
     released = (
         match
-        for match in re.finditer(r"^## (\d+\.\d+\.\d+) — (.+)$", changelog, re.MULTILINE)
+        for match in re.finditer(r"^## (\d+\.\d+\.\d+) - (.+)$", changelog, re.MULTILINE)
         if match.group(2).strip().lower() != "unreleased"
     )
     match = next(released, None)
