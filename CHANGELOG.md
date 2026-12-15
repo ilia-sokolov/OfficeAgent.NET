@@ -3,7 +3,7 @@
 Notable changes per release. The body of each version section is also the text used for the
 corresponding GitHub release.
 
-## 1.4.1 - Unreleased
+## 1.4.1 - 2026-12-15
 
 ### Security
 
@@ -26,6 +26,11 @@ corresponding GitHub release.
   from a layout such as Title Only holds its title with no position of its own, so the slide
   looked empty and a new table landed on the title. Placeholders now count at the position
   they take from the layout or the master, and a text box also goes below tables and charts.
+- **SharePoint says what to do when it refuses access.** A 401 now says the sign-in may have
+  expired and to sign in again, or, for a connection that signs in as an app, to ask an
+  administrator to renew its credentials. A 403 says whether reading or changing the file was
+  refused and to ask the site or library owner for access. Thanks to
+  [@flaviomartil](https://github.com/flaviomartil) ([#134](https://github.com/ilia-sokolov/OfficeAgent.NET/pull/134)).
 
 ## 1.4.0 - 2026-12-09
 
