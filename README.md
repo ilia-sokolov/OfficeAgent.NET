@@ -11,6 +11,8 @@
 [![good first issues](https://img.shields.io/github/issues/ilia-sokolov/OfficeAgent.NET/good%20first%20issue?label=good%20first%20issues)](https://github.com/ilia-sokolov/OfficeAgent.NET/labels/good%20first%20issue)
 [![license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
+[OfficeAgent documentation](https://ilia-sokolov.github.io/OfficeAgent.NET/) · [C# example](https://ilia-sokolov.github.io/OfficeAgent.NET/dotnet/) · [Agents and MCP](https://ilia-sokolov.github.io/OfficeAgent.NET/agents/) · [Python](https://ilia-sokolov.github.io/officeagent-python/) · [Examples by task](https://ilia-sokolov.github.io/OfficeAgent.NET/recipes/)
+
 OfficeAgent.NET lets an AI agent or a .NET application edit your own Word, PowerPoint
 and Excel files without breaking them:
 
