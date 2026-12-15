@@ -11,7 +11,7 @@ Save these two files in an empty directory under the names shown, then follow [r
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <OfficeAgentPackageVersion Condition="'$(OfficeAgentPackageVersion)' == ''">1.4.0</OfficeAgentPackageVersion>
+    <OfficeAgentPackageVersion Condition="'$(OfficeAgentPackageVersion)' == ''">1.4.1</OfficeAgentPackageVersion>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="OfficeAgent.Core" Version="$(OfficeAgentPackageVersion)" />
