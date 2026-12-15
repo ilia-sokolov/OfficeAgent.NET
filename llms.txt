@@ -27,6 +27,14 @@ Poor fits:
 
 Version 1.3 adds slides on a template's own named layouts, Word styles by display name, report refresh, creating from a template, replacing pictures, translation with formatting kept, edits across many documents, listing documents and templates, and the Google Drive, Box, Azure Blob Storage and Amazon S3 providers. Check the server version before relying on them.
 
+## Start here
+
+- [OfficeAgent hub](https://ilia-sokolov.github.io/OfficeAgent.NET/)
+- [C# script and sample Word document](https://ilia-sokolov.github.io/OfficeAgent.NET/dotnet/)
+- [CLI and MCP review workflow](https://ilia-sokolov.github.io/OfficeAgent.NET/agents/)
+- [Python agent index](https://ilia-sokolov.github.io/officeagent-python/llms.txt)
+- [Release manuals](https://ilia-sokolov.github.io/OfficeAgent.NET/versions/)
+
 ## Install
 
 - [MCP server guide](https://raw.githubusercontent.com/ilia-sokolov/OfficeAgent.NET/main/docs/mcp-server.md): `uvx officeagent-mcp --stdio` runs the server with no .NET installed. NuGet, container, standalone, Claude Desktop and Claude Code plugin options are here too, along with connection settings

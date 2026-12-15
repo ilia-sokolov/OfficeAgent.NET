@@ -1,0 +1,85 @@
+site_name: OfficeAgent
+site_url: https://ilia-sokolov.github.io/OfficeAgent.NET/
+site_description: Edit Word, PowerPoint and Excel files with C#, Python, the CLI or MCP. Run a Word review and inspect the resulting document.
+repo_url: https://github.com/ilia-sokolov/OfficeAgent.NET
+repo_name: OfficeAgent.NET
+edit_uri: ""
+theme:
+  name: material
+  font: false
+  icon:
+    logo: material/file-document-edit-outline
+  palette:
+    primary: custom
+    accent: teal
+  features:
+    - navigation.footer
+    - content.code.copy
+    - search.suggest
+    - search.highlight
+extra_css:
+  - styles.css
+plugins:
+  - search
+markdown_extensions:
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - tables
+  - attr_list
+  - md_in_html
+  - toc:
+      permalink: true
+validation:
+  links:
+    anchors: warn
+nav:
+  - Start here: index.md
+  - C# developers: dotnet.md
+  - Agents, MCP and CLI: agents.md
+  - Python ↗: https://ilia-sokolov.github.io/officeagent-python/
+  - Examples by task: recipes.md
+  - Versions: versions.md
+  - Learn:
+      - Documentation map: guide.md
+      - Choose an integration: choose-officeagent.md
+      - First application: getting-started.md
+      - Concepts: concepts.md
+      - Plans and anchors: document-plans.md
+      - Open XML SDK: sdk-interoperability.md
+  - Document workflows:
+      - Templates and comparison: document-workflows.md
+      - Word revisions: pending-revisions.md
+      - Word assembly: document-assembly.md
+      - PowerPoint: powerpoint.md
+      - Excel: excel.md
+      - Refresh a report: report-refresh.md
+      - Translation and bulk edits: translation-and-bulk-edits.md
+      - Rendering: rendering.md
+  - Connect an agent:
+      - MCP server: mcp-server.md
+      - Command line: cli.md
+      - Agent Framework: agent-integration.md
+      - Discover capabilities: capability-discovery.md
+      - Install skills: skill-installation.md
+  - Run in production:
+      - Deployment: deployment.md
+      - Document providers: document-providers.md
+      - Ingestion limits: ingestion-limits.md
+      - Operations: operations.md
+      - Troubleshooting: troubleshooting.md
+      - Recovery: recovery.md
+  - Reference:
+      - C# API: csharp-api.md
+      - Wire contract: wire-contract.md
+      - Library bridge: library-bridge.md
+      - Compatibility: compatibility.md
+      - Upgrade to 1.0: upgrading-to-1.0.md
+  - Evidence:
+      - Native Office checks: native-compatibility.md
+      - Word preservation: word-preservation-evidence.md
+      - Conformance: conformance.md
+      - Benchmarks: benchmarks.md
+      - Adoption checks: adoption-validation.md
+  - Contribute:
+      - Maintenance: maintenance.md
+      - Releasing: releasing.md

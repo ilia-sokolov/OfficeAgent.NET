@@ -1,5 +1,7 @@
 # OfficeAgent.NET documentation
 
+[OfficeAgent documentation](https://ilia-sokolov.github.io/OfficeAgent.NET/) · [C# example](https://ilia-sokolov.github.io/OfficeAgent.NET/dotnet/) · [Agents and MCP](https://ilia-sokolov.github.io/OfficeAgent.NET/agents/) · [Python](https://ilia-sokolov.github.io/officeagent-python/) · [Examples by task](https://ilia-sokolov.github.io/OfficeAgent.NET/recipes/)
+
 OfficeAgent.NET gives agents a structured, validated way to create, inspect, and edit
 Word documents, PowerPoint decks, and Excel workbooks. It supports document generation, targeted changes,
 rich content operations, review workflows, and several hosting and storage models. Use
