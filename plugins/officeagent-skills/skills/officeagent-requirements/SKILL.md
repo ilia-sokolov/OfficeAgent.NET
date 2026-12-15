@@ -5,30 +5,10 @@ description: Explain what the OfficeAgent skills need when the OfficeAgent tools
 
 # When the OfficeAgent tools are missing
 
-The `word-document-review` skill, and the document workflows in `officeagent-integration`,
-work through the OfficeAgent MCP server. This plugin contains skills only: it does not include
-or start that server. The server comes with the **OfficeAgent** plugin (`officeagent`),
-published by the same OfficeAgent.NET project.
+This plugin provides instructions only. Check which interface can access the requested file.
 
-## 1. Check the tools
+- For an MCP request, a session attachment or a managed document ID, use the configured OfficeAgent tools. Check the tools the host exposes and call `list_connections` when available. If the required tools are missing, explain that the **OfficeAgent** plugin (`officeagent`) supplies the MCP server. Never copy a managed document elsewhere to bypass a missing connection.
+- For an authorised local file with Python and `officeagent` already available, follow the [Python agent guide](https://ilia-sokolov.github.io/officeagent-python/agents/). The library can edit DOCX, PPTX and XLSX files without an MCP server. If only the local CLI is available, check `officeagent --help` for the operation.
+- For a developer choosing a dependency, use `officeagent-integration`.
 
-If tools named `list_connections`, `inspect_document` and `apply_plan` are available, the server
-is connected. Call `list_connections` and continue with the user's task instead of this skill.
-
-## 2. If they are missing, say so plainly
-
-Tell the user, in one or two sentences, that editing their files this way needs the OfficeAgent
-server, which comes with the OfficeAgent plugin, and that they can ask again once its tools
-appear. Do not install packages, run setup commands or change MCP configuration yourself.
-
-## 3. Help without the server, honestly
-
-Until the tools are available you can still:
-
-- read text the user pastes, and point out what to change and why;
-- draft the exact replacement wording, clause by clause, for the user to apply in Word with
-  Track Changes on;
-- plan a deck or template fill as a list of slides, shapes or fields and their new content.
-
-Do not produce a rewritten copy of the file and present it as the original with its formatting,
-comments and revisions kept. Only the OfficeAgent tools edit the real package that way.
+Do not install packages, run setup commands or change MCP configuration from this skill. If no suitable route is available, offer to draft replacement text or plan a template fill. Distinguish proposed changes from a saved and verified file.

@@ -1,21 +1,17 @@
 ---
 name: word-document-review
-description: Review and edit existing Word documents (.docx) through OfficeAgent with tracked changes, comments, revision decisions, table updates, footnotes, or page-layout changes. Use when a user asks to revise, redline, mark up, or resolve review state in an existing Word file. Do not use for read-only extraction, summarization, or creating a new document.
+description: Review and edit existing Word documents (.docx) through OfficeAgent MCP tools with tracked changes, comments, revision decisions, table updates, footnotes, or page-layout changes. Use when a user asks to revise, redline, mark up, or resolve review state in an existing Word file. Do not use for read-only extraction, summarization, or creating a new document.
 ---
 
 # Reviewing an existing Word document
 
-OfficeAgent edits the real `.docx` package. A clause you replace keeps its numbering,
-its comments, and its style; a redline you write is one Word shows in the review pane and
-a human can accept or reject. That is the whole point of using it instead of extracting
-text, rewriting it, and handing back a new file: **the document that comes out is the one
-that went in, minus the edit you made.**
+## Choose the route before opening the file
 
-Working that way means never guessing where something is. Every edit names a location the
-server gave you and the text expected there, so an edit that would land in the wrong place
-fails instead.
+Use the server workflow below for an MCP request, a registered document, or a file available through the host's storage or session connection. Keep that boundary even when Python is available. If the required connection is missing, report that before proceeding.
 
-## First: how is the document reaching the server?
+For an authorised local DOCX in a Python workflow, follow the [Python tracked changes guide](https://ilia-sokolov.github.io/officeagent-python/word-tracked-changes/) or the installed `docx-tracked-changes` skill instead. For a local shell workflow, check the [CLI commands](https://ilia-sokolov.github.io/OfficeAgent.NET/cli/). Preserve prior reviews, preview the proposed changes, respect approval requirements and verify the saved copy in either workflow.
+
+## How is the document reaching the server?
 
 Look at what `list_connections` returns, or at the tools you have. This decides everything
 that follows, and getting it wrong is the most common way a session falls apart.

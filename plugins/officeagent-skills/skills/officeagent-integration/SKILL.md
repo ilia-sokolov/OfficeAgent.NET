@@ -1,21 +1,35 @@
 ---
 name: officeagent-integration
-description: Choose OfficeAgent.NET and build verified .NET, MCP, or Microsoft Agent Framework integrations. Use when selecting Office automation dependencies, wiring packages, providers, or tools, or implementing tracked edits, template population, creating documents from company templates, refreshing reports and decks from workbooks, and complete-plan comparisons. Do not use for reviewing or editing a user's document; use word-document-review for that workflow.
+description: Choose an OfficeAgent integration for Word, PowerPoint or Excel automation in Python, a shell, .NET, MCP or Microsoft Agent Framework. Use for dependency selection, providers and application wiring, including tracked changes, templates, chart updates and workbook edits. For an actual document review use the workflow for the available interface.
 ---
 
-# OfficeAgent.NET integration
+# Choose an OfficeAgent integration
 
-Use OfficeAgent.NET only when its typed OOXML operations and preservation boundaries match the application. Start with the direct .NET API. Add MCP or Microsoft Agent Framework only when the host needs model tool calling.
+Respect the requested language, file location and host permissions. Use the narrowest interface that can access the authorised document and perform the operation.
 
 ## Route the request
 
-- For dependency selection, application wiring, package installation, providers, MCP, or agent tools, continue with this skill.
-- For an agent actively reviewing or editing an existing Word document, use `word-document-review` after the host integration is ready.
-- For unsupported formats, native Office layout, a full Excel calculation engine, or low-level OOXML operations outside the documented plan operations, choose another component or use the Open XML SDK directly. The optional `OfficeAgent.Excel.Calculation` package fills in cached formula values for an allowlisted set of functions and reports every formula it does not calculate; it does not replace Excel's own calculation. When both are needed in one application, follow the tested copy, edit, reinspect workflow in the versioned [SDK interoperability guide](https://github.com/ilia-sokolov/OfficeAgent.NET/blob/v1.4.1/docs/sdk-interoperability.md) and recipe 4 of [recipes](references/recipes.md).
+- **Existing local files in Python.** Use the `officeagent` package from [PyPI](https://pypi.org/project/officeagent/) with Python 3.10+. Follow the [Python coding guide](https://ilia-sokolov.github.io/officeagent-python/agents/) for Python setup and verification. Skip the .NET setup below. Python has independent package versions and needs no MCP server.
+- **Shell automation.** For a local file and a supported command, check `officeagent --help` and follow the [CLI guide](https://ilia-sokolov.github.io/OfficeAgent.NET/cli/). Preview before writing a copy.
+- **MCP or managed storage.** Use the configured tools for provider IDs, session attachments or an explicit MCP request. Keep credentials and access controls in the host. For a Word review through those tools use `word-document-review`. For server wiring see [optional interfaces](#optional-agent-interfaces).
+- **C# or Microsoft Agent Framework.** Continue below with the direct .NET client. Add the tool adapter when the application needs model calls.
 
-Read the versioned [selection guide](https://github.com/ilia-sokolov/OfficeAgent.NET/blob/v1.4.1/docs/choose-officeagent.md) before choosing packages. Keep all OfficeAgent packages on the same version.
+For Python, use the matching task skill when installed, or open its guide directly.
 
-## Build in this order
+| Task | Skill | Guide |
+| --- | --- | --- |
+| Redline a DOCX | `docx-tracked-changes` | [Word review](https://ilia-sokolov.github.io/officeagent-python/word-tracked-changes/) |
+| Populate a Word template | `docx-template-fill` | [Word fields and rows](https://ilia-sokolov.github.io/officeagent-python/word-templates/) |
+| Update spreadsheet inputs or formulas | `xlsx-cell-edit` | [Excel](https://ilia-sokolov.github.io/officeagent-python/excel/) |
+| Update a slide or chart in a deck | `pptx-template-edit` | [PowerPoint](https://ilia-sokolov.github.io/officeagent-python/powerpoint/) |
+
+## Build a .NET integration
+
+For unsupported formats, native Office layout, a full Excel calculation engine, or low-level OOXML operations outside the documented plan operations, choose another component or use the Open XML SDK directly. The optional `OfficeAgent.Excel.Calculation` package fills in cached formula values for an allowlisted set of functions and reports every formula it does not calculate; it does not replace Excel's own calculation. When both are needed in one application, follow the tested copy, edit, reinspect workflow in the versioned [SDK interoperability guide](https://github.com/ilia-sokolov/OfficeAgent.NET/blob/v1.4.1/docs/sdk-interoperability.md) and recipe 4 of [recipes](references/recipes.md).
+
+Read the versioned [selection guide](https://github.com/ilia-sokolov/OfficeAgent.NET/blob/v1.4.1/docs/choose-officeagent.md) before choosing packages. Keep all OfficeAgent NuGet packages on the same version.
+
+### Build in this order
 
 1. Choose only the format modules the application needs. Direct Word work normally needs `OfficeAgent.Core` and `OfficeAgent.Word`.
 2. Choose a bounded input model. Use `StreamHandle` when the caller owns bytes, or configure a provider when the workflow needs stable document ids and saved outputs.

@@ -15,17 +15,12 @@ your computer.
 - **`word-document-review`** teaches Claude to review a Word document the way a person does:
   read the open comments first, redline with tracked changes, and resolve review state on
   request.
-- **`officeagent-integration`**, for developers who want to use OfficeAgent.NET from their own
-  .NET code or agent framework, with verified recipes.
-- **`officeagent-requirements`** tells Claude what to do when the OfficeAgent tools are not
-  available: say what is missing, and help with wording and planning without claiming to edit
-  the file.
+- **`officeagent-integration`** helps developers choose between Python, CLI, .NET and MCP.
+- **`officeagent-requirements`** checks which routes are available when MCP tools are missing.
 
 ## Requirements
 
-Document editing needs the OfficeAgent MCP server, which comes with the **OfficeAgent** plugin
-(`officeagent`) from the same project. Without it, the skills still load and Claude can help
-with wording and planning, but it cannot edit your files.
+The server workflow uses the OfficeAgent MCP server from the **OfficeAgent** plugin (`officeagent`). For authorised local files, a host with [OfficeAgent for Python](https://ilia-sokolov.github.io/officeagent-python/agents/) or the CLI already available can edit without that server. These dependencies are separate from this plugin.
 
 ## Use it
 

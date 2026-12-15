@@ -9,6 +9,8 @@ The v1.4.1 release workflow packages two optional agent skills as GitHub release
 
 A skill is guidance and bundled recipe material. Installing one does not install the .NET runtime, NuGet packages, `OfficeAgent.Mcp`, or an agent framework. Install only the skill that matches the work.
 
+For Python workflows, see the independent [Python agent guide](https://ilia-sokolov.github.io/officeagent-python/agents/). Its Word, Excel and PowerPoint skills are maintained in [officeagent-python](https://github.com/ilia-sokolov/officeagent-python). The two release archives above follow the .NET version schedule.
+
 ## Install a released skill
 
 The examples pin release `v1.4.1`. Replace `$skillName` only with one of the names above, and keep the skill and OfficeAgent packages on the same release.
