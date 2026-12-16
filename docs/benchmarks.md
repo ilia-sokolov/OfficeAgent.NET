@@ -25,6 +25,34 @@ that costs are measured by the agent-selection evaluation, not here, and they ar
 The `mcp-*` scenarios below count the protocol traffic of a **fixed** workflow, which is a
 property of the product; they say nothing about how many calls a model would choose to make.
 
+## What an agent session sends
+
+An MCP client sends the server's instructions and tool definitions to the model with every
+request of a session, and each tool result once. `scripts/measure_agent_context.py` starts the
+server once per setup and measures both, then runs one fixed workflow on the
+[sample documents](../samples/documents): open the Word, PowerPoint and Excel samples, find a
+word, preview one tracked change and apply it as a new document.
+
+```bash
+python scripts/measure_agent_context.py --server src/OfficeAgent.Mcp/bin/Release/net10.0/OfficeAgent.Mcp.exe
+```
+
+For 1.5.0, in characters, with one sample connection:
+
+| Setup | Tools | Instructions | Tool definitions | Every request | Workflow results | Ten-request session |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1.4 (Full profile, full guidance, standard results) | 17 | 26,256 | 33,238 | 59,494 (~14,873 tokens) | 22,394 | 617,334 (~154,333 tokens) |
+| Full profile, 1.5 defaults | 18 | 6,959 | 23,957 | 30,916 (~7,729 tokens) | 22,394 | 331,554 (~82,888 tokens) |
+| Full profile, compact results | 18 | 6,959 | 23,957 | 30,916 (~7,729 tokens) | 15,822 | 324,982 (~81,245 tokens) |
+| Edit profile | 9 | 4,465 | 12,844 | 17,309 (~4,327 tokens) | 15,822 | 188,912 (~47,228 tokens) |
+
+Characters are exact for a build; tokens depend on the model's tokenizer, and the column divides
+by four only as a guide. The ten-request session counts the per-request text ten times plus the
+results once. A client with prompt caching pays less for the repeated part, but it still fills
+the context window. Guides fetched with `get_guide` add their size when a model asks for them.
+The .NET tests hold the two smaller setups under their budgets: `GuidanceTests` for the full
+profile and `EditProfileTests` for the Edit profile.
+
 ## What is measured
 
 Eight scenarios, each driven through the provider-backed .NET client against fixtures committed
