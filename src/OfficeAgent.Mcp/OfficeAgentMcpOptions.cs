@@ -139,6 +139,17 @@ public sealed class OfficeAgentMcpOptions
     public string Guidance { get; set; } = "OnDemand";
 
     /// <summary>
+    /// Gets or sets how tool results are written: <c>Standard</c>, the same bytes as 1.4, or
+    /// <c>Compact</c>, the same results in fewer tokens: encoded once, quotes and non-ASCII text
+    /// written as themselves, null values and empty lists left out, no outline beside the
+    /// paragraphs it repeats, and in the full profile no <c>summary</c> beside the
+    /// <c>changes</c> it repeats. Empty (the default) means <c>Compact</c> for the Copilot
+    /// profile and <c>Standard</c> for the full profile; 2.0 makes <c>Compact</c> the default
+    /// everywhere. Bound as a string, so a typo names the bad value at startup.
+    /// </summary>
+    public string ResponseFormat { get; set; } = "";
+
+    /// <summary>
     /// Gets or sets whether the HTTP transport is stateless: no MCP session, every request on
     /// its own. Turn it on to run more than one replica behind a load balancer, together with a
     /// shared registration store (<c>RegistrationStoreUri</c> on SharePoint connections). A

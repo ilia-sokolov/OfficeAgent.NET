@@ -15,6 +15,13 @@ corresponding GitHub release.
   `officeagent://guide/{topic}` resources. Set `Guidance=Full` for the 1.4 text. In the library,
   set `OfficeAgentToolsOptions.Guidance` to `OnDemand` and use
   `OfficeAgentTools.CorePromptGuidance`; `OfficeAgentTools.Guide(topic)` returns a guide.
+- **Compact results.** `ResponseFormat=Compact` writes the same results in fewer tokens: each
+  result is encoded once rather than as a JSON string holding JSON, quotes and non-ASCII text
+  are written as themselves rather than as `\uXXXX`, null values and empty lists are left out,
+  a read leaves out the outline beside the paragraphs it repeats, and in the full profile a
+  result leaves out the `summary` beside the `changes` it repeats. Reading the sample contract
+  is 37% smaller, and 62% smaller in Russian. It is the default for the Copilot profile; the full
+  profile keeps `Standard`, the 1.4 bytes, until 2.0.
 - **Review before saving in Microsoft 365 Copilot.** With `ToolProfile=Copilot`, the new
   `ReviewBeforeSave` setting makes `revise_document` and `update_workbook` preview instead of
   saving. Microsoft 365 Copilot shows their result in the review view with Apply and Discard, and

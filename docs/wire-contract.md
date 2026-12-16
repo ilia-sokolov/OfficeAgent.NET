@@ -6368,6 +6368,7 @@ OfficeAgent:Receipts: ReceiptStoreOptions = {"StoreUri":"","ManagedIdentityClien
 OfficeAgent:RecentSaves: RecentSaveStoreOptions = {"StoreUri":"","ManagedIdentityClientId":""}
 OfficeAgent:RequirePlanSnapshot: Boolean = false
 OfficeAgent:RequireSensitivityLabel: Boolean = false
+OfficeAgent:ResponseFormat: String = ""
 OfficeAgent:ReviewApp: Boolean = true
 OfficeAgent:ReviewBeforeSave: Boolean = false
 OfficeAgent:RevisionAuthorFromActor: Boolean = false

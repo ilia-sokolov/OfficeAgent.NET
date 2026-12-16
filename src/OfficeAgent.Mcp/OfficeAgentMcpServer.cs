@@ -342,7 +342,30 @@ public static class OfficeAgentMcpServer
         if (hasConnections && (options.AllowRegistration || creationEnabled))
             toolList.Add(ConnectionsTool(tools, options, creationEnabled));
 
+        if (CompactResponsesOn(options))
+        {
+            var keepSummary = ParseToolProfile(options.ToolProfile) == OfficeAgentToolProfile.Copilot;
+            toolList = toolList.Select(tool => CompactResponses.Wrap(tool, keepSummary)).ToList();
+        }
         return toolList;
+    }
+
+    /// <summary>
+    /// Whether results are written in the compact format: as configured, or by profile when
+    /// <see cref="OfficeAgentMcpOptions.ResponseFormat"/> is empty, which is compact for the
+    /// Copilot profile, whose callers are models only, and standard for the full profile.
+    /// </summary>
+    internal static bool CompactResponsesOn(OfficeAgentMcpOptions options)
+    {
+        var value = options.ResponseFormat;
+        if (string.IsNullOrWhiteSpace(value))
+            return ParseToolProfile(options.ToolProfile) != OfficeAgentToolProfile.Full;
+        return value.Trim().ToLowerInvariant() switch
+        {
+            "compact" => true,
+            "standard" => false,
+            _ => throw new InvalidOperationException($"OfficeAgent:ResponseFormat is '{value}'. Expected Standard or Compact.")
+        };
     }
 
     /// <summary>
