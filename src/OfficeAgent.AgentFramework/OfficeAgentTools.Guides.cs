@@ -143,3 +143,41 @@ public sealed partial class OfficeAgentTools
             "\"operations\" for the JSON of every plan operation, or \"plan\" for snapshots, anchors, tables and images, templates, comparison and merge. " +
             "Call it with the document's format before the first plan, and whenever a plan needs an operation or rule you have not seen."));
 }
+
+public sealed partial class OfficeAgentTools
+{
+    /// <summary>
+    /// The tools of <see cref="OfficeAgentToolProfile.Edit"/>, in the order they are returned.
+    /// </summary>
+    public static IReadOnlyList<string> EditTools { get; } = new[]
+    {
+        "get_guide", "list_documents", "open_document", "find_in_document", "preview_plan", "apply_plan", "edit_document"
+    };
+
+    /// <summary>
+    /// System-prompt guidance to append to <see cref="CorePromptGuidance"/> for
+    /// <see cref="OfficeAgentToolProfile.Edit"/>: how its tools fit together.
+    /// </summary>
+    public const string EditPromptGuidance = """
+
+        Working with the tools
+        - When the user names a file you have no id for, open_document(connectionId, source) registers it and returns its inspection in one call. When the user describes a file instead of naming it, find it with list_documents(connectionId, nameContains, recursive) and ask when several match.
+        - When you already know the text to change, edit_document(connectionId, source, planJson) applies the plan in one call; a target may name the text directly, { "find": "Acme Corp" }, instead of a paraId. Text that matches more than once fails with ambiguous-anchor and lists the candidates: re-issue with "match": n from that list, or "match": "all" for every one.
+        - Otherwise use the ids from open_document: find_in_document for anchors, preview_plan, then apply_plan.
+        """;
+
+    private AIFunction[] EditFunctions(OfficeAgentToolsOptions options)
+    {
+        if (!options.AllowRegistration || !options.AllowConnectionAddressing)
+            throw new InvalidOperationException("The Edit tool profile opens documents by source, so it needs registration on (OfficeAgent:AllowRegistration=true in the MCP server) and AllowConnectionAddressing.");
+        var all = AsAIFunctions(new OfficeAgentToolsOptions
+        {
+            AllowRegistration = true,
+            AllowConnectionAddressing = true,
+            StrictToolSchemas = options.StrictToolSchemas,
+            SourceDescription = options.SourceDescription,
+            Guidance = OfficeAgentGuidance.OnDemand
+        });
+        return EditTools.Select(name => all.Single(f => f.Name == name)).ToArray();
+    }
+}

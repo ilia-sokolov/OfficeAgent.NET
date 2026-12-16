@@ -2265,6 +2265,7 @@ OnDemand = 1
 public enum OfficeAgentToolProfile : System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable
 Full = 0
 Copilot = 1
+Edit = 2
 ```
 
 ### `OfficeAgent.AgentFramework.OfficeAgentTools`
@@ -2319,6 +2320,11 @@ Building a deck from a template
 - A slide duplicated in one plan cannot be edited in that same plan. Duplicate, move and remove slides in a first plan, apply it, inspect again, then change the copies in a second plan.
 - Remove the template's example slides you did not use, so the finished deck holds only your slides.
 - Some content cannot be changed in place: fillTable refuses a table with merged cells, setChartData refuses scatter and bubble charts, and SmartArt and other diagrams cannot be edited. Tell the user which slide needs a manual touch rather than rebuilding it from scratch.";
+public const string EditPromptGuidance = "
+Working with the tools
+- When the user names a file you have no id for, open_document(connectionId, source) registers it and returns its inspection in one call. When the user describes a file instead of naming it, find it with list_documents(connectionId, nameContains, recursive) and ask when several match.
+- When you already know the text to change, edit_document(connectionId, source, planJson) applies the plan in one call; a target may name the text directly, { \"find\": \"Acme Corp\" }, instead of a paraId. Text that matches more than once fails with ambiguous-anchor and lists the candidates: re-issue with \"match\": n from that list, or \"match\": \"all\" for every one.
+- Otherwise use the ids from open_document: find_in_document for anchors, preview_plan, then apply_plan.";
 public const string EphemeralPromptGuidance = "
 Session documents (a connection whose documents this server holds for you)
 - A session connection behaves like any other: create_document makes a document in it, and inspect_document / find_in_document / preview_plan / apply_plan address it by (connectionId, documentId). The difference is that the bytes never leave the server, so the id is all you ever pass.
@@ -2514,6 +2520,7 @@ Working with an Excel workbook
 - setCell writes a scalar or a formula: { \"op\": \"setCell\", \"target\": { \"sheetId\": 7, \"address\": \"B2\" }, \"value\": \"42\" } or use \"formula\": \"SUM(B2:B8)\". OfficeAgent clears the cached result and asks Excel to recalculate on open. On a connection that calculates formulas (calculatesFormulas in describe_capabilities), the preview_plan/apply_plan result has a calculation section: each formula's value, the formulas left notCalculated and why, and newErrors. Fix a new #DIV/0!, #REF! or #N/A it lists rather than leaving it; such a plan may be refused with formula-error.
 - appendTableRows targets a spreadsheetTable node from inspection and requires one value per table column. It refuses to overwrite populated cells below the table and preserves other worksheet content.
 - Excel comments are legacy cell notes. Add one with a cell target and action Add; remove one with the cellComment node returned by inspection and action Remove.";
+public static IReadOnlyList<string> EditTools { get; }
 public static IReadOnlyList<string> GuideTopics { get; }
 public IRecentSaveStore? RecentSaves { get; init; }
 public bool RequirePlanSnapshot { get; init; }

@@ -539,6 +539,7 @@ public sealed partial class OfficeAgentTools
 
         var schema = options.StrictToolSchemas ? StrictSchemaOptions : RelaxedSchemaOptions;
         if (options.Profile == OfficeAgentToolProfile.Copilot) return CopilotFunctions(schema, options);
+        if (options.Profile == OfficeAgentToolProfile.Edit) return EditFunctions(options);
         var functions = new List<AIFunction>();
         if (options.Guidance == OfficeAgentGuidance.OnDemand) functions.Add(GuideFunction(schema));
         if (options.AllowConnectionAddressing) functions.AddRange(CoreFunctions(schema, options.Guidance));

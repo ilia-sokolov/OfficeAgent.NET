@@ -20,8 +20,14 @@ corresponding GitHub release.
   are written as themselves rather than as `\uXXXX`, null values and empty lists are left out,
   a read leaves out the outline beside the paragraphs it repeats, and in the full profile a
   result leaves out the `summary` beside the `changes` it repeats. Reading the sample contract
-  is 37% smaller, and 62% smaller in Russian. It is the default for the Copilot profile; the full
-  profile keeps `Standard`, the 1.4 bytes, until 2.0.
+  is 37% smaller, and 62% smaller in Russian. It is the default for the Copilot profile and the
+  new Edit profile; the full profile keeps `Standard`, the 1.4 bytes, until 2.0.
+- **An Edit tool profile.** `ToolProfile=Edit` publishes the seven plan tools an agent needs to
+  open, read and edit documents (`get_guide`, `list_documents`, `open_document`,
+  `find_in_document`, `preview_plan`, `apply_plan`, `edit_document`) with short instructions and
+  compact results: about 17,300 characters with each request instead of 59,500. The Azure
+  template accepts `toolProfile` `Edit`. In the library, `OfficeAgentToolProfile.Edit` with
+  `OfficeAgentTools.EditPromptGuidance`.
 - **Review before saving in Microsoft 365 Copilot.** With `ToolProfile=Copilot`, the new
   `ReviewBeforeSave` setting makes `revise_document` and `update_workbook` preview instead of
   saving. Microsoft 365 Copilot shows their result in the review view with Apply and Discard, and

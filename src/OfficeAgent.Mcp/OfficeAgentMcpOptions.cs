@@ -144,7 +144,7 @@ public sealed class OfficeAgentMcpOptions
     /// written as themselves, null values and empty lists left out, no outline beside the
     /// paragraphs it repeats, and in the full profile no <c>summary</c> beside the
     /// <c>changes</c> it repeats. Empty (the default) means <c>Compact</c> for the Copilot
-    /// profile and <c>Standard</c> for the full profile; 2.0 makes <c>Compact</c> the default
+    /// and Edit profiles and <c>Standard</c> for the full profile; 2.0 makes <c>Compact</c> the default
     /// everywhere. Bound as a string, so a typo names the bad value at startup.
     /// </summary>
     public string ResponseFormat { get; set; } = "";

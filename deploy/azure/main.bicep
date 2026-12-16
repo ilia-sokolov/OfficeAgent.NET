@@ -70,8 +70,8 @@ param requireSensitivityLabel bool = false
 @description('Author tracked changes and comments with the signed-in user\'s display name.')
 param revisionAuthorFromActor bool = false
 
-@description('Tools to publish. Copilot: ten job-shaped tools for Copilot Studio and Microsoft 365 Copilot. Full: every tool, for coding agents and custom hosts.')
-@allowed([ 'Copilot', 'Full' ])
+@description('Tools to publish. Copilot: ten job-shaped tools for Copilot Studio and Microsoft 365 Copilot. Full: every tool, for coding agents and custom hosts. Edit: seven plan tools to open, read and edit documents, for coding agents that only edit.')
+@allowed([ 'Copilot', 'Full', 'Edit' ])
 param toolProfile string = 'Copilot'
 
 @description('With toolProfile Copilot: revise_document and update_workbook save nothing themselves; Microsoft 365 Copilot shows the changes with Apply and Discard, and only Apply saves. Leave off for Copilot Studio, which does not show them.')
@@ -180,7 +180,7 @@ var serverSettings = [
   // A retried call must not apply the same plan twice. The Copilot profile's tools build their
   // plan inside each call, so a snapshot cannot stop a retry there; under this setting they would
   // refuse every direct save. ReviewBeforeSave protects them instead: Apply carries the snapshot.
-  { name: 'OfficeAgent__RequirePlanSnapshot', value: toolProfile == 'Full' ? 'true' : 'false' }
+  { name: 'OfficeAgent__RequirePlanSnapshot', value: toolProfile == 'Copilot' ? 'false' : 'true' }
   { name: 'OfficeAgent__ReviewBeforeSave', value: string(reviewBeforeSave && toolProfile == 'Copilot') }
   { name: 'OfficeAgent__RevisionAuthorFromActor', value: string(revisionAuthorFromActor) }
   { name: 'OfficeAgent__ToolProfile', value: toolProfile }

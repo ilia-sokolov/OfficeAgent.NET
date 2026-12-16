@@ -21,7 +21,16 @@ public enum OfficeAgentToolProfile
     /// cannot write plans: list and find files, read, revise, review, fill a template, build a
     /// deck, update a workbook, and save an attachment.
     /// </summary>
-    Copilot
+    Copilot,
+
+    /// <summary>
+    /// The plan tools an agent needs to open, read and edit documents it is given by name:
+    /// <c>open_document</c>, <c>find_in_document</c>, <c>preview_plan</c>, <c>apply_plan</c>,
+    /// <c>edit_document</c>, <c>list_documents</c> and <c>get_guide</c>, with guidance on demand.
+    /// Needs <see cref="OfficeAgentToolsOptions.AllowRegistration"/>. Pair it with
+    /// <see cref="OfficeAgentTools.CorePromptGuidance"/> and <see cref="OfficeAgentTools.EditPromptGuidance"/>.
+    /// </summary>
+    Edit
 }
 
 /// <summary>One edit <c>revise_document</c> makes: text to find, and what to do there.</summary>

@@ -62,6 +62,13 @@ public static class OfficeAgentMcpServer
                     ? CopilotInventory(options, registrationEnabled, creationEnabled)
                     : string.Empty);
 
+        if (ParseToolProfile(options.ToolProfile) == OfficeAgentToolProfile.Edit)
+            return OfficeAgentTools.CorePromptGuidance + OfficeAgentTools.EditPromptGuidance
+                + (options.RequirePlanSnapshot ? OfficeAgentTools.SnapshotRequiredPromptGuidance : string.Empty)
+                + (includeConnectionInventory
+                    ? ConnectionInventory(options, registrationEnabled, creationEnabled)
+                    : string.Empty);
+
         return (ParseGuidance(options.Guidance) == OfficeAgentGuidance.OnDemand
                 ? OfficeAgentTools.CorePromptGuidance
                 : OfficeAgentTools.SystemPromptGuidance)
@@ -353,7 +360,7 @@ public static class OfficeAgentMcpServer
     /// <summary>
     /// Whether results are written in the compact format: as configured, or by profile when
     /// <see cref="OfficeAgentMcpOptions.ResponseFormat"/> is empty, which is compact for the
-    /// Copilot profile, whose callers are models only, and standard for the full profile.
+    /// Copilot and Edit profiles, whose callers are models only, and standard for the full profile.
     /// </summary>
     internal static bool CompactResponsesOn(OfficeAgentMcpOptions options)
     {
@@ -395,7 +402,7 @@ public static class OfficeAgentMcpServer
         ParseToolProfile(options.ToolProfile) == OfficeAgentToolProfile.Copilot;
 
     private static bool ReviewLinked(string name, OfficeAgentMcpOptions options) =>
-        ParseToolProfile(options.ToolProfile) == OfficeAgentToolProfile.Full
+        ParseToolProfile(options.ToolProfile) != OfficeAgentToolProfile.Copilot
             ? options.ReviewApp && name == ReviewApp.PreviewTool
             : ReviewsBeforeSave(options) && ReviewedCopilotTools.Contains(name);
 
@@ -409,12 +416,13 @@ public static class OfficeAgentMcpServer
     {
         if (options is null) throw new ArgumentNullException(nameof(options));
         var previews = HasConnections(options) &&
-            (ParseToolProfile(options.ToolProfile) == OfficeAgentToolProfile.Full
+            (ParseToolProfile(options.ToolProfile) != OfficeAgentToolProfile.Copilot
                 ? options.ReviewApp
                 : ReviewsBeforeSave(options) && RegistrationEnabled(options));
         var resources = previews ? new List<McpServerResource> { ReviewApp.Resource() } : new List<McpServerResource>();
-        if (ParseToolProfile(options.ToolProfile) == OfficeAgentToolProfile.Full &&
-            ParseGuidance(options.Guidance) == OfficeAgentGuidance.OnDemand)
+        if (ParseToolProfile(options.ToolProfile) == OfficeAgentToolProfile.Edit ||
+            (ParseToolProfile(options.ToolProfile) == OfficeAgentToolProfile.Full &&
+             ParseGuidance(options.Guidance) == OfficeAgentGuidance.OnDemand))
             resources.AddRange(GuideResources.All());
         return resources;
     }
@@ -838,7 +846,7 @@ public static class OfficeAgentMcpServer
         throw new InvalidOperationException($"OfficeAgent:Guidance is '{value}'. Expected OnDemand or Full.");
     }
 
-    /// <summary>Reads <c>ToolProfile</c>: <c>Full</c> (or empty) or <c>Copilot</c>, ignoring case.</summary>
+    /// <summary>Reads <c>ToolProfile</c>: <c>Full</c> (or empty), <c>Copilot</c> or <c>Edit</c>, ignoring case.</summary>
     internal static OfficeAgentToolProfile ParseToolProfile(string? value)
     {
         if (string.IsNullOrWhiteSpace(value)) return OfficeAgentToolProfile.Full;
@@ -847,7 +855,7 @@ public static class OfficeAgentMcpServer
             Enum.TryParse<OfficeAgentToolProfile>(trimmed, ignoreCase: true, out var profile) &&
             Enum.IsDefined(typeof(OfficeAgentToolProfile), profile))
             return profile;
-        throw new InvalidOperationException($"OfficeAgent:ToolProfile is '{value}'. Expected Full or Copilot.");
+        throw new InvalidOperationException($"OfficeAgent:ToolProfile is '{value}'. Expected Full, Copilot or Edit.");
     }
 
     /// <summary>
