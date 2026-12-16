@@ -128,6 +128,16 @@ public sealed class OfficeAgentToolsOptions
     /// and <c>save_attachment</c> behave as before.
     /// </summary>
     public bool ReviewBeforeSave { get; init; }
+
+    /// <summary>
+    /// Gets how much guidance the tool descriptions carry. <see cref="OfficeAgentGuidance.Full"/>
+    /// (the default) keeps every operation's example in <c>preview_plan</c>; pair it with
+    /// <see cref="OfficeAgentTools.SystemPromptGuidance"/>. <see cref="OfficeAgentGuidance.OnDemand"/>
+    /// shortens <c>preview_plan</c> and the inline-content tools to a few examples and adds
+    /// <c>get_guide</c>, which returns the rest by topic; pair it with
+    /// <see cref="OfficeAgentTools.CorePromptGuidance"/>. The Copilot profile is not affected.
+    /// </summary>
+    public OfficeAgentGuidance Guidance { get; init; } = OfficeAgentGuidance.Full;
 }
 
 /// <summary>
@@ -530,7 +540,8 @@ public sealed partial class OfficeAgentTools
         var schema = options.StrictToolSchemas ? StrictSchemaOptions : RelaxedSchemaOptions;
         if (options.Profile == OfficeAgentToolProfile.Copilot) return CopilotFunctions(schema, options);
         var functions = new List<AIFunction>();
-        if (options.AllowConnectionAddressing) functions.AddRange(CoreFunctions(schema));
+        if (options.Guidance == OfficeAgentGuidance.OnDemand) functions.Add(GuideFunction(schema));
+        if (options.AllowConnectionAddressing) functions.AddRange(CoreFunctions(schema, options.Guidance));
 
         if (options.AllowRegistration && options.AllowConnectionAddressing)
         {
@@ -645,7 +656,7 @@ public sealed partial class OfficeAgentTools
                 "planJson is optional and authors the document before it is returned; several operations in one call turn nothing into a finished document. " +
                 "Pass planJson \"\" for an empty document. The starting anchor differs by format: a Word document has one empty paragraph at { \"paraId\": \"auto-0000\", \"expect\": \"\" }; a deck has one empty title placeholder at { \"paraId\": \"slide256/shape2/p0\", \"expect\": \"\" }. " +
                 "Returns {isValid, committed, receipt, name, contentBase64, contentBytes, changes, errors, calculation}. contentBase64 is the finished document - hand it to the host to save, or pass it straight back to edit_document_content to keep working. It is null when the plan failed, and then nothing was created.\n\n" +
-                PlanOperations)));
+                (options.Guidance == OfficeAgentGuidance.OnDemand ? PlanOperationsBrief : PlanOperations))));
             functions.Add(AIFunctionFactory.Create(InspectDocumentContent, Opts(schema,
                 "inspect_document_content",
                 "Inspect a document supplied inline as base64, with no storage connection involved. " +
@@ -663,7 +674,7 @@ public sealed partial class OfficeAgentTools
                 "Returns {isValid, committed, receipt, name, contentBase64, contentBytes, changes, errors, calculation}. contentBase64 carries the edited document and is null on a preview or a failure. " +
                 "Nothing is stored anywhere: the returned document is the only copy, so pass it on or hand it to the host before dropping it. " +
                 "Pass back the contentBase64 you were given, complete and unchanged - content that arrives altered or truncated is refused as invalid-argument, because it is no longer a readable package.\n\n" +
-                PlanOperations)));
+                (options.Guidance == OfficeAgentGuidance.OnDemand ? PlanOperationsBrief : PlanOperations))));
         }
         if (options.AllowEphemeralDocuments)
         {
@@ -772,7 +783,7 @@ public sealed partial class OfficeAgentTools
             "{ \"op\": \"setCell\", \"target\": { \"sheetId\": 7, \"address\": \"B2\" }, \"formula\": \"SUM(B3:B8)\" }\n" +
             "{ \"op\": \"appendTableRows\", \"target\": { \"kind\": \"spreadsheetTable\", \"path\": \"table#7/Sales\" }, \"rows\": [[\"APAC\",\"15\"]] }";
 
-    private AIFunction[] CoreFunctions(AIJsonSchemaCreateOptions schema) => new[]
+    private AIFunction[] CoreFunctions(AIJsonSchemaCreateOptions schema, OfficeAgentGuidance guidance) => new[]
     {
         AIFunctionFactory.Create(DescribeCapabilities, Opts(schema,
             "describe_capabilities",
@@ -791,7 +802,7 @@ public sealed partial class OfficeAgentTools
             "preview_plan",
             "Dry-run a DocumentPlan JSON against (connectionId, documentId). Returns {isValid, committed, receipt, sourceDocumentId, outputConnectionId, outputDocumentId, outputVersion, outputName, outputContentType, changes, errors, calculation}; the output fields are null and committed is false. " +
             "Plan shape: { \"snapshot\": { \"eTag\": \"<snapshot string from inspect_document>\" }, \"revision\": { \"author\": \"Review Bot\", \"timestampUtc\": \"2026-09-09T10:00:00Z\" }, \"operations\": [ ... ] }. revision controls Word's displayed revision identity; omit timestampUtc to use one engine timestamp for the whole apply. The snapshot detects drift in Word text-host XML, PowerPoint slide/notes XML, and Excel workbook, worksheet, table and note XML; other parts rely on anchors and provider version checks. Omit it only intentionally. Omit contractVersion for legacy 0.2 behavior, or set it to exactly \"0.2\". Other values fail with contract-mismatch. Unknown properties and enum values fail with invalid-json. " +
-            PlanOperations)),
+            (guidance == OfficeAgentGuidance.OnDemand ? PlanOperationsBrief : PlanOperations))),
         AIFunctionFactory.Create(ApplyPlan, Opts(schema,
             "apply_plan",
             "Apply a DocumentPlan JSON to (connectionId, documentId) and save through the provider. Returns {isValid, committed, writeOutcome, possibleOutput, receipt, sourceDocumentId, outputConnectionId, outputDocumentId, outputVersion, outputName, outputContentType, changes, errors, calculation}; non-applicable values are null. The receipt hashes the effective plan and exact input/output bytes and keeps the host-authenticated actor separate from the plan's display revision author. saveMode: 'Replace' (default, overwrites the source after an optimistic version check), 'NewVersion' (keeps the source and mints a new id under the same connection), 'NewDocument' (mints a fresh id with an optional newName for display). Plan-validation and operation-conflict failures have writeOutcome 'notWritten'. A provider failure after a write began may instead return 'unknown' or 'writtenNotRegistered' with possibleOutput; never retry those blindly or report the document unchanged until the host reconciles the possible output.")),

@@ -7,6 +7,14 @@ corresponding GitHub release.
 
 ### Added
 
+- **Half the text with every request.** The MCP server now sends short instructions and a short
+  `preview_plan`, and a new `get_guide` tool returns the rest by topic: `word`, `powerpoint`,
+  `excel`, `operations` (the JSON of every operation) and `plan`. An agent reads the PowerPoint
+  rules only when it edits a deck. Instructions and tool definitions fall from about 59,500 to
+  about 31,000 characters for the default tools. The guides are also published as
+  `officeagent://guide/{topic}` resources. Set `Guidance=Full` for the 1.4 text. In the library,
+  set `OfficeAgentToolsOptions.Guidance` to `OnDemand` and use
+  `OfficeAgentTools.CorePromptGuidance`; `OfficeAgentTools.Guide(topic)` returns a guide.
 - **Review before saving in Microsoft 365 Copilot.** With `ToolProfile=Copilot`, the new
   `ReviewBeforeSave` setting makes `revise_document` and `update_workbook` preview instead of
   saving. Microsoft 365 Copilot shows their result in the review view with Apply and Discard, and

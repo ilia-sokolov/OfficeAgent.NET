@@ -37,7 +37,8 @@ public class McpServerTests
         var tools = OfficeAgentMcpServer.BuildToolset(options);
 
         var names = tools.Select(t => t.ProtocolTool.Name).ToArray();
-        Assert.Equal(17, names.Length);
+        Assert.Equal(18, names.Length);
+        Assert.Contains("get_guide", names);
         Assert.Contains("open_document", names);
         Assert.Contains("list_documents", names);
         Assert.Contains("find_templates", names);
@@ -69,7 +70,7 @@ public class McpServerTests
 
         options.AllowCreation = true;
         var names = OfficeAgentMcpServer.BuildToolset(options).Select(t => t.ProtocolTool.Name).ToArray();
-        Assert.Equal(22, names.Length);
+        Assert.Equal(23, names.Length);
         Assert.Contains("create_document", names);
         Assert.Contains("populate_template_batch", names);
 
@@ -89,7 +90,7 @@ public class McpServerTests
 
         var names = OfficeAgentMcpServer.BuildToolset(options).Select(t => t.ProtocolTool.Name).ToArray();
 
-        Assert.Equal(8, names.Length);
+        Assert.Equal(9, names.Length);
         Assert.DoesNotContain("list_documents", names);
         Assert.DoesNotContain("find_templates", names);
         Assert.DoesNotContain("populate_template_batch", names);
@@ -107,7 +108,7 @@ public class McpServerTests
 
         options.AllowCreation = true;
         names = OfficeAgentMcpServer.BuildToolset(options).Select(t => t.ProtocolTool.Name).ToArray();
-        Assert.Equal(14, names.Length);
+        Assert.Equal(15, names.Length);
         Assert.Contains("create_document", names);
         Assert.Contains("populate_template_batch", names);
         Assert.Contains("discover_template", names);
@@ -236,7 +237,7 @@ public class McpServerTests
             .ToArray();
 
         Assert.Equal(
-            new[] { "create_document_content", "inspect_document_content", "edit_document_content" }.OrderBy(n => n),
+            new[] { "create_document_content", "inspect_document_content", "edit_document_content", "get_guide" }.OrderBy(n => n),
             names.OrderBy(n => n));
     }
 

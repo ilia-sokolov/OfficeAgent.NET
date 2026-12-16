@@ -62,7 +62,9 @@ public static class OfficeAgentMcpServer
                     ? CopilotInventory(options, registrationEnabled, creationEnabled)
                     : string.Empty);
 
-        return OfficeAgentTools.SystemPromptGuidance
+        return (ParseGuidance(options.Guidance) == OfficeAgentGuidance.OnDemand
+                ? OfficeAgentTools.CorePromptGuidance
+                : OfficeAgentTools.SystemPromptGuidance)
             + (options.RequirePlanSnapshot ? OfficeAgentTools.SnapshotRequiredPromptGuidance : string.Empty)
             + (registrationEnabled ? RegistrationGuidance(options) : string.Empty)
             + (creationEnabled ? OfficeAgentTools.CreationPromptGuidance : string.Empty)
@@ -325,7 +327,8 @@ public static class OfficeAgentMcpServer
                 // to pass a source no connection accepts.
                 SourceDescription = HasStorage(options) ? StorageConnections.SourceDescription(options) : null,
                 Profile = ParseToolProfile(options.ToolProfile),
-                ReviewBeforeSave = ReviewsBeforeSave(options)
+                ReviewBeforeSave = ReviewsBeforeSave(options),
+                Guidance = ParseGuidance(options.Guidance)
             })
             .Select(function => McpServerTool.Create(function, WithReviewLink(function.Name, ToolAnnotations.For(function.Name), options)))
             .ToList();
@@ -386,7 +389,11 @@ public static class OfficeAgentMcpServer
             (ParseToolProfile(options.ToolProfile) == OfficeAgentToolProfile.Full
                 ? options.ReviewApp
                 : ReviewsBeforeSave(options) && RegistrationEnabled(options));
-        return previews ? new List<McpServerResource> { ReviewApp.Resource() } : new List<McpServerResource>();
+        var resources = previews ? new List<McpServerResource> { ReviewApp.Resource() } : new List<McpServerResource>();
+        if (ParseToolProfile(options.ToolProfile) == OfficeAgentToolProfile.Full &&
+            ParseGuidance(options.Guidance) == OfficeAgentGuidance.OnDemand)
+            resources.AddRange(GuideResources.All());
+        return resources;
     }
 
     /// <summary>
@@ -794,6 +801,18 @@ public static class OfficeAgentMcpServer
             OutputFolder = string.IsNullOrWhiteSpace(connection.OutputFolder) ? null : connection.OutputFolder.Trim(),
             ReadOnly = connection.ReadOnly
         }, http, tokens, store);
+    }
+
+    /// <summary>Reads <c>Guidance</c>: <c>OnDemand</c> (or empty) or <c>Full</c>, ignoring case.</summary>
+    internal static OfficeAgentGuidance ParseGuidance(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return OfficeAgentGuidance.OnDemand;
+        var trimmed = value!.Trim();
+        if (!char.IsDigit(trimmed[0]) && trimmed[0] != '-' &&
+            Enum.TryParse<OfficeAgentGuidance>(trimmed, ignoreCase: true, out var guidance) &&
+            Enum.IsDefined(typeof(OfficeAgentGuidance), guidance))
+            return guidance;
+        throw new InvalidOperationException($"OfficeAgent:Guidance is '{value}'. Expected OnDemand or Full.");
     }
 
     /// <summary>Reads <c>ToolProfile</c>: <c>Full</c> (or empty) or <c>Copilot</c>, ignoring case.</summary>

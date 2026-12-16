@@ -129,6 +129,16 @@ public sealed class OfficeAgentMcpOptions
     public string ToolProfile { get; set; } = "Full";
 
     /// <summary>
+    /// Gets or sets how much guidance the full tool profile sends up front: <c>OnDemand</c>
+    /// (the default) sends short instructions and a short <c>preview_plan</c>, and publishes
+    /// <c>get_guide</c> and one <c>officeagent://guide/{topic}</c> resource per topic for the
+    /// rest; <c>Full</c> sends every rule and example with each request, as before 1.5. The
+    /// Copilot profile has its own short guidance and ignores this. Bound as a string, so a typo
+    /// names the bad value at startup.
+    /// </summary>
+    public string Guidance { get; set; } = "OnDemand";
+
+    /// <summary>
     /// Gets or sets whether the HTTP transport is stateless: no MCP session, every request on
     /// its own. Turn it on to run more than one replica behind a load balancer, together with a
     /// shared registration store (<c>RegistrationStoreUri</c> on SharePoint connections). A

@@ -135,7 +135,8 @@ public sealed class ReviewAppTests
         var tools = await server.Client.ListToolsAsync();
         Assert.DoesNotContain(tools, t => t.Name == "apply_reviewed_plan");
         Assert.All(tools, t => Assert.Null(t.ProtocolTool.Meta?["ui"]));
-        Assert.Empty(OfficeAgentMcpServer.CreateResources(options));
+        Assert.DoesNotContain(OfficeAgentMcpServer.CreateResources(options),
+            r => r.ProtocolResourceTemplate.UriTemplate.StartsWith("ui://", StringComparison.Ordinal));
     }
 
     [Fact]

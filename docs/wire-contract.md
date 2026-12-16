@@ -1552,6 +1552,25 @@ MCP annotations: title "Apply a reviewed edit plan"; readOnly false, destructive
 }
 ```
 
+### `get_guide` (MCP server only)
+
+MCP annotations: title "Get editing guidance"; readOnly true, destructive false, idempotent true, openWorld false.
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "topic": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "topic"
+  ],
+  "type": "object"
+}
+```
+
 ### `list_connections` (MCP server only)
 
 MCP annotations: title "List connections"; readOnly true, destructive false, idempotent true, openWorld false.
@@ -6318,6 +6337,7 @@ OfficeAgent:GoogleDriveConnections[]:Subject: String = ""
 OfficeAgent:GoogleDriveConnections[]:TemplateLocation: String = ""
 OfficeAgent:GoogleDriveConnections[]:TemplatesFolder: String = ""
 OfficeAgent:GoogleDriveConnections[]:UploadBaseUrl: String = "https://www.googleapis.com/upload/drive/v3"
+OfficeAgent:Guidance: String = "OnDemand"
 OfficeAgent:IManageConnections[]:AllowedExtensions: IList<String> = [".docx"]
 OfficeAgent:IManageConnections[]:ApiBasePath: String = "/work/api/v2"
 OfficeAgent:IManageConnections[]:CalculateFormulas: Boolean = false
@@ -7341,6 +7361,7 @@ Value = ""
 
 ```text
 AllowConnectionAddressing = true
+Guidance = Full
 Profile = Full
 StrictToolSchemas = true
 ```

@@ -39,6 +39,7 @@ internal static class ToolAnnotations
     internal static readonly IReadOnlyDictionary<string, Hints> ByName = new Dictionary<string, Hints>(StringComparer.Ordinal)
     {
         ["describe_capabilities"] = Reads("Describe capabilities"),
+        ["get_guide"] = Reads("Get editing guidance"),
         ["list_connections"] = Reads("List connections"),
         ["list_documents"] = Reads("List documents in a connection"),
         ["find_templates"] = Reads("Find templates"),
