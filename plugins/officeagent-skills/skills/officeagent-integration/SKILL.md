@@ -1,64 +1,49 @@
 ---
 name: officeagent-integration
-description: Choose an OfficeAgent integration for Word, PowerPoint or Excel automation in Python, a shell, .NET, MCP or Microsoft Agent Framework. Use for dependency selection, providers and application wiring, including tracked changes, templates, chart updates and workbook edits. For an actual document review use the workflow for the available interface.
+description: Help developers choose an OfficeAgent workflow for existing Word, Excel and PowerPoint files in Python, the CLI, .NET, MCP or Microsoft Agent Framework. Use for integration design, document access and verification.
 ---
 
-# Choose an OfficeAgent integration
+# Choose an OfficeAgent workflow
 
-Respect the requested language, file location and host permissions. Use the narrowest interface that can access the authorised document and perform the operation.
+Start with the user's requested interface and where the file lives. A local library cannot
+grant access to a managed document.
 
-## Route the request
+- **Managed file, session attachment or explicit MCP request.** Use the host's OfficeAgent
+  tools and document IDs. The separate OfficeAgent plugin supplies the MCP server. Check
+  that the required connection is available. For Word review use `word-document-review`.
+- **Authorised local file in Python.** The `officeagent` library works directly on existing
+  documents without an MCP server. Use the table below to plan the edit.
+- **Local CLI.** Check that the available interface supports the requested operation and
+  preview. If a capability is missing, explain the gap before suggesting a different route.
+- **C# application.** Start with the direct client. Keep model calls separate from document
+  access and validation.
 
-- **Existing local files in Python.** Use the `officeagent` package from [PyPI](https://pypi.org/project/officeagent/) with Python 3.10+. Follow the [Python coding guide](https://ilia-sokolov.github.io/officeagent-python/agents/) for Python setup and verification. Skip the .NET setup below. Python has independent package versions and needs no MCP server.
-- **Shell automation.** For a local file and a supported command, check `officeagent --help` and follow the [CLI guide](https://ilia-sokolov.github.io/OfficeAgent.NET/cli/). Preview before writing a copy.
-- **MCP or managed storage.** Use the configured tools for provider IDs, session attachments or an explicit MCP request. Keep credentials and access controls in the host. For a Word review through those tools use `word-document-review`. For server wiring see [optional interfaces](#optional-agent-interfaces).
-- **C# or Microsoft Agent Framework.** Continue below with the direct .NET client. Add the tool adapter when the application needs model calls.
+## Plan a Python edit
 
-For Python, use the matching task skill when installed, or open its guide directly.
+Use the matching Python skill when available. These skills are separate from this plugin.
 
-| Task | Skill | Guide |
+| Task | Python skill | Inspect and verify |
 | --- | --- | --- |
-| Redline a DOCX | `docx-tracked-changes` | [Word review](https://ilia-sokolov.github.io/officeagent-python/word-tracked-changes/) |
-| Populate a Word template | `docx-template-fill` | [Word fields and rows](https://ilia-sokolov.github.io/officeagent-python/word-templates/) |
-| Update spreadsheet inputs or formulas | `xlsx-cell-edit` | [Excel](https://ilia-sokolov.github.io/officeagent-python/excel/) |
-| Update a slide or chart in a deck | `pptx-template-edit` | [PowerPoint](https://ilia-sokolov.github.io/officeagent-python/powerpoint/) |
+| Redline a Word agreement | `docx-tracked-changes` | Find the intended occurrence. Check the revision author and text alongside earlier comments and revisions. |
+| Fill a Word template | `docx-template-fill` | Inspect field tags and repeating rows. Preview the whole batch and use its token with the unchanged inputs. Check row counts and remaining placeholders. |
+| Update Excel inputs or formulas | `xlsx-cell-edit` | Check sheet names and cell addresses. Verify stored formulas and recalculate in Excel before reporting totals. |
+| Update a slide or chart | `pptx-template-edit` | Identify the shape and chart from the deck. Verify the series, categories, embedded data and slide layout. |
 
-## Build a .NET integration
+## Design a .NET integration
 
-For unsupported formats, native Office layout, a full Excel calculation engine, or low-level OOXML operations outside the documented plan operations, choose another component or use the Open XML SDK directly. The optional `OfficeAgent.Excel.Calculation` package fills in cached formula values for an allowlisted set of functions and reports every formula it does not calculate; it does not replace Excel's own calculation. When both are needed in one application, follow the tested copy, edit, reinspect workflow in the versioned [SDK interoperability guide](https://github.com/ilia-sokolov/OfficeAgent.NET/blob/v1.4.1/docs/sdk-interoperability.md) and recipe 4 of [recipes](references/recipes.md).
+Use Core and the Word, Excel or PowerPoint modules the application needs. Keep their versions
+aligned. Python releases have their own version numbers. Use `StreamHandle` for caller-owned
+bytes or a bounded provider for stable document IDs and saved versions.
 
-Read the versioned [selection guide](https://github.com/ilia-sokolov/OfficeAgent.NET/blob/v1.4.1/docs/choose-officeagent.md) before choosing packages. Keep all OfficeAgent NuGet packages on the same version.
+Keep the direct client testable on its own. For Microsoft Agent Framework, expose
+`OfficeAgentTools` only with the capabilities the host grants. Registration and creation
+need separate permission. The host controls access and storage.
 
-### Build in this order
+## Verify the result
 
-1. Choose only the format modules the application needs. Direct Word work normally needs `OfficeAgent.Core` and `OfficeAgent.Word`.
-2. Choose a bounded input model. Use `StreamHandle` when the caller owns bytes, or configure a provider when the workflow needs stable document ids and saved outputs.
-3. Inspect and find before authoring a plan. Carry the inspection snapshot into the plan when covered-content drift must be detected.
-4. Preview the complete plan and handle every error before commit. Never treat preview as a future-write guarantee.
-5. Commit, retrieve the canonical output, and assert document semantics. Structural schema checks do not replace native Office or visual review.
-6. Add the optional interface only after the direct workflow passes:
-   - `OfficeAgent.AgentFramework` exposes `AIFunction` tools over the same client.
-   - `OfficeAgent.Mcp` hosts the same engine over stdio or streamable HTTP.
+Inspect the current file before planning edits. For comparisons, require a complete result
+and a plan. Preview all changes and resolve every error before saving. Respect any approval
+step. If the file changes, inspect it again, rebuild the plan and renew approval.
 
-The host owns credentials, authorization, storage roots, resource ceilings, and final file delivery. A skill installation does not install NuGet packages, the .NET runtime, or the MCP server.
-
-## Run the verified recipes
-
-Read [recipes](references/recipes.md). Its installed assets execute:
-
-- a tracked Word replacement plus an unsupported-operation refusal;
-- scalar and repeating-table template population;
-- a comparison that applies only when coverage is complete;
-- an Open XML SDK copy, edit, reinspect workflow plus a refused stale commit.
-
-Do not apply a comparison when `IsComplete` is false or `Plan` is null. On `stale-snapshot`, inspect again and rebuild the plan. On `expect-mismatch`, find the anchor again. On `unsupported-operation`, change the requested operation or format rather than retrying unchanged input. Never reuse an anchor, snapshot, or approved preview across an SDK edit, and never present an SDK edit as carrying an OfficeAgent receipt. There is no supported path that replaces a registered document with externally edited bytes through OfficeAgent; write the SDK output as a separate document and register it.
-
-## Optional agent interfaces
-
-Read [interface configuration](references/interfaces.md) for minimal package and host wiring. Keep the provider and direct `OfficeAgentClient` workflow testable independently of model calls.
-
-For Microsoft Agent Framework, follow the versioned [agent integration guide](https://github.com/ilia-sokolov/OfficeAgent.NET/blob/v1.4.1/docs/agent-integration.md). Expose registration or creation tools only when the host explicitly grants those capabilities.
-
-For MCP, use the OfficeAgent MCP server, which comes with the OfficeAgent plugin (`officeagent`), not with this one. Confirm the server appears in the client's tool list before relying on it. The skill archive alone cannot prove that runtime connection.
-
-For supported installation and removal of this skill, use the versioned [skill installation guide](https://github.com/ilia-sokolov/OfficeAgent.NET/blob/v1.4.1/docs/skill-installation.md).
+Save a separate copy when requested. Reopen the result and verify the requested changes
+before reporting success. Check visual layout in Office when it matters.

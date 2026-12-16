@@ -60,7 +60,9 @@ The [maintenance guide](docs/maintenance.md) describes the checks, the release p
 The [fuzz target](tests/OfficeAgent.Fuzz/README.md) feeds arbitrary bytes to inspection and runs
 locally; its README has the steps. After editing a skill under `skills/`, run
 `python scripts/sync_claude_plugin.py` to refresh the plugins' copies in `plugins/officeagent`
-and `plugins/officeagent-skills`.
+and `plugins/officeagent-skills`. Check the [directory-specific guidance](docs/releasing.md)
+when updating integration or access requirements. Those two skills in the directory variant
+are maintained by hand.
 
 ### Lock files
 

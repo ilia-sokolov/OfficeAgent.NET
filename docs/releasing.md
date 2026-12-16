@@ -443,15 +443,20 @@ When the hold ends, and once PyPI serves the new `officeagent-mcp`, move the plu
 exactly the version and wheel hashes in the lock rather than a bare `uvx` package. Then submit
 that commit to the directory.
 
-`plugins/officeagent-skills` is the directory variant that the hold does not block: Markdown,
-JSON and the icon, no MCP server and nothing that runs. The directory also refuses plugin text
-that tells Claude or the user to add a server the plugin does not declare, so the variant names
-the `officeagent` plugin as where the server comes from and gives no install command, launcher
-or client configuration. `python scripts/sync_claude_plugin.py --check` refuses such text and
-requires the `version` in its `plugin.json` to equal the release version. When preparing a
-release, set that version, run `python scripts/sync_claude_plugin.py` to regenerate its skill
-copies, and commit them with the release. If a skill's text that the script rewrites changes,
-the script stops and names the passage; update `REWRITES` or `MCP_SECTION` in it.
+The hold leaves `plugins/officeagent-skills` available for directory submission. This
+variant contains instructions, a manifest, a license and an icon. Keep setup commands,
+package manager names, settings files and shell variables out of all text, including
+the README and manifest. Keep web links in the top-level README and manifest link fields.
+Keep executable recipes and configuration guides in the full plugin.
+
+The integration and requirements skills in this variant are maintained by hand. Check
+both when changing supported workflows. The sync script shares the Word review skill
+with a local guidance paragraph specific to the directory.
+
+Set the skills-only manifest version to the release version. Run
+`python scripts/sync_claude_plugin.py`, inspect the diff and run
+`python scripts/sync_claude_plugin.py --check` before committing. The local checks catch
+known examples from directory feedback. Anthropic makes the final decision on submission.
 
 ## 3. Publish the MCP Registry entry
 

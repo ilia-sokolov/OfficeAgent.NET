@@ -2,8 +2,8 @@
 """Keep the Claude plugins in plugins/ in step with the repository.
 
 The plugin folder is what Anthropic's directory installs, so it carries its own copies of the
-agent skills, the licence and the icon. This script copies them from their sources, which stay
-the single place to edit them, and checks that the server version the plugin pins in
+agent skills, the licence and the icon. The directory variant has two hand-written skills and
+shares the Word review workflow. For the full plugin, check that the server version pinned in
 pyproject.toml, the version uv.lock resolved and the manifest's version all agree. Run it after
 changing a skill:
 
@@ -56,52 +56,52 @@ def locked_version() -> str | None:
     return match.group(1) if match else None
 
 
-# plugins/officeagent-skills is the skills-only variant for Anthropic's directory, which accepts
-# local MCP servers and code files only from Verified organizations, and refuses plugin text that
-# tells Claude or the user to add a server the plugin does not declare. It carries Markdown, JSON
-# and the icon, and nothing that runs. The README, the manifest and the officeagent-requirements
-# skill are written by hand there; everything else is generated from the same sources as the
-# plugin above, with the passages below rewritten to name the OfficeAgent plugin as where the
-# server comes from instead of saying how to install it.
+# The directory submission is instructions only. Keep the application recipes and
+# setup guides in the full plugin. Only the Word review workflow is shared.
 SKILLS_PLUGIN = ROOT / "plugins" / "officeagent-skills"
 SKILLS_PLUGIN_HANDWRITTEN = {
     SKILLS_PLUGIN / ".claude-plugin" / "plugin.json",
     SKILLS_PLUGIN / "README.md",
+    SKILLS_PLUGIN / "skills" / "officeagent-integration" / "SKILL.md",
     SKILLS_PLUGIN / "skills" / "officeagent-requirements" / "SKILL.md",
 }
 ALLOWED_SUFFIXES = {".md", ".json", ".png"}
-INTEGRATION = ROOT / "skills" / "officeagent-integration"
-SERVER_SOURCE = ("The OfficeAgent MCP server is not part of this plugin. It comes with the OfficeAgent "
-                 "plugin (`officeagent`) from the same project.")
-# (source file, text to replace, replacement); the text must occur exactly once in the source.
-REWRITES = [
-    (INTEGRATION / "references" / "recipes.md",
-     "Copy [IntegrationRecipes.csproj](../assets/IntegrationRecipes.csproj) and "
-     "[Program.cs](../assets/Program.cs) into an empty directory, then run:",
-     "Copy `IntegrationRecipes.csproj` and `Program.cs` from "
-     "[recipe-project](recipe-project.md) into an empty directory, then run:"),
-    (INTEGRATION / "SKILL.md",
-     "For MCP, install and configure `OfficeAgent.Mcp` separately using the versioned "
-     "[MCP guide](https://github.com/ilia-sokolov/OfficeAgent.NET/blob/v{version}/docs/mcp-server.md).",
-     "For MCP, use the OfficeAgent MCP server, which comes with the OfficeAgent plugin "
-     "(`officeagent`), not with this one."),
-]
-# interfaces.md: everything from this heading to the end of the file is replaced.
-MCP_HEADING = "## MCP"
-MCP_SECTION = [
-    "## MCP",
-    "",
-    SERVER_SOURCE + " Its connections, such as filesystem roots or SharePoint, iManage, Google "
-    "Drive, Box, Azure Blob Storage or Amazon S3, are configured in the server, not in model-supplied "
-    "plan JSON. Skill discovery and MCP connection discovery are separate checks: confirm that the "
-    "OfficeAgent tools are listed before relying on them.",
-    "",
-    "Use the versioned [agent integration guide](https://github.com/ilia-sokolov/OfficeAgent.NET/blob/"
-    "v{version}/docs/agent-integration.md) for the complete option and tool contracts.",
-]
-# Text that would tell Claude or the user how to start or add a server.
-INSTALL_TEXT = re.compile(r"mcp add|\buvx\b|\bnpx\b|dotnet tool install|pip install|mcpServers|--stdio|"
-                          r"officeagent-mcp")
+
+# Catch common examples from directory feedback, including setup instructions in
+# negated prose, code fences and the README. This is not the remote policy engine.
+COMMAND_TEXT = re.compile(
+    r"\b(?:install(?:ation|ed|ing|s)?|npm|npx|pnpm|yarn|pip3?|uvx?|nuget|dotnet|curl|wget|bash|"
+    r"powershell|mcpServers|SessionStart|allowedTools|user_config|officeagent-mcp)\b|"
+    r"\bmcp\s+add\b|--[a-z]|\$\{?[a-z_]|(?:\.mcp|settings(?:\.local)?|credentials)\.json\b|"
+    r"\b(?:CLAUDE\.md|package\.json|window\.top)\b|&#(?:\d+|x[\da-f]+);", re.I)
+ADDRESS_TEXT = re.compile(r"(?:https?|ftp)://|www\.|\b[\w-]+\.(?:com|org|net|io|dev|md|app)\b", re.I)
+LINK_FIELDS = {"homepage", "repository", "documentationUrl", "supportUrl", "privacyPolicyUrl"}
+
+
+def text_problems(path: Path) -> list[str]:
+    """Report likely directory problems, allowing web addresses in documented link fields."""
+    name = path.relative_to(SKILLS_PLUGIN)
+    found = []
+
+    def check(location: str, text: str, allow_address: bool = False) -> None:
+        match = COMMAND_TEXT.search(text)
+        if not match and not allow_address:
+            match = ADDRESS_TEXT.search(text)
+        if match:
+            found.append(f"{name}:{location} contains {match.group(0)!r} in directory plugin text")
+
+    if name.as_posix() == ".claude-plugin/plugin.json":
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        for key, value in manifest.items():
+            if key == "author" and isinstance(value, dict):
+                for field, item in value.items():
+                    check(f"author.{field}", str(item), field == "url")
+            else:
+                check(key, f"{key} {value}", key in LINK_FIELDS and isinstance(value, str))
+    else:
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            check(str(number), line, name.as_posix() in {"README.md", "LICENSE.md"})
+    return found
 
 
 def release_version() -> str:
@@ -112,60 +112,29 @@ def release_version() -> str:
     return match.group(1)
 
 
-def recipe_project() -> str:
-    """The integration recipes' project and program as one Markdown page."""
-    csproj = (INTEGRATION / "assets" / "IntegrationRecipes.csproj").read_text(encoding="utf-8").rstrip()
-    program = (INTEGRATION / "assets" / "Program.cs").read_text(encoding="utf-8").rstrip()
-    return ("# Recipe project\n\n"
-            "Save these two files in an empty directory under the names shown, then follow "
-            "[recipes](recipes.md).\n\n"
-            f"## IntegrationRecipes.csproj\n\n```xml\n{csproj}\n```\n\n"
-            f"## Program.cs\n\n```csharp\n{program}\n```\n")
-
-
-def rewrite(source: Path, content: bytes) -> bytes:
-    """Apply the skills plugin's rewrites to one source file, keeping its line endings."""
-    rules = [rule for rule in REWRITES if rule[0] == source]
-    if not rules and source != INTEGRATION / "references" / "interfaces.md":
-        return content
-    text = content.decode("utf-8")
-    newline = "\r\n" if "\r\n" in text else "\n"
-    version = release_version()
-    for _, old, new in rules:
-        old = old.format(version=version)
-        if text.count(old) != 1:
-            raise SystemExit(f"{source.relative_to(ROOT)} no longer contains, exactly once: {old}\n"
-                             "update REWRITES in this script")
-        text = text.replace(old, new.format(version=version))
-    if source == INTEGRATION / "references" / "interfaces.md":
-        marker = newline + MCP_HEADING + newline
-        if text.count(marker) != 1:
-            raise SystemExit(f"{source.relative_to(ROOT)} has no single '{MCP_HEADING}' section; "
-                             "update MCP_HEADING in this script")
-        text = text[:text.index(marker) + len(newline)] + newline.join(
-            line.format(version=version) for line in MCP_SECTION) + newline
-    return text.encode("utf-8")
-
-
 def skills_plugin_generated() -> dict[Path, bytes]:
-    """Every generated file of the skills-only plugin, with its expected content."""
-    files = {
+    """Share the review workflow without sending readers to external setup guides."""
+    review = Path("skills/word-document-review/SKILL.md")
+    content = (ROOT / review).read_bytes()
+    local = [line for line in content.splitlines() if line.startswith(b"For an authorised local DOCX ")]
+    if len(local) != 1:
+        raise SystemExit(f"Review the local DOCX guidance in {review} before syncing the directory plugin")
+    guidance = (b"For an authorised local DOCX, use the available OfficeAgent Python library or CLI "
+                b"when the user requests that workflow. For Python, use the docx-tracked-changes "
+                b"skill if available. Preserve prior reviews, preview the proposed changes, "
+                b"respect approval requirements and verify the saved copy.")
+    return {
         SKILLS_PLUGIN / "LICENSE.md": (ROOT / "LICENSE").read_bytes(),
         SKILLS_PLUGIN / "icon.png": (ROOT / "icon.png").read_bytes(),
+        SKILLS_PLUGIN / review: content.replace(local[0], guidance),
     }
-    for source in sorted((ROOT / "skills").rglob("*")):
-        relative = source.relative_to(ROOT / "skills")
-        if not source.is_file() or relative.parts[1] in ("assets", "agents"):
-            continue
-        content = rewrite(source, source.read_bytes())
-        files[SKILLS_PLUGIN / "skills" / relative] = content
-    files[SKILLS_PLUGIN / "skills" / "officeagent-integration" / "references" / "recipe-project.md"] = \
-        recipe_project().encode("utf-8")
-    return files
 
 
 def skills_plugin_problems() -> list[str]:
     found = []
+    for required in sorted(SKILLS_PLUGIN_HANDWRITTEN):
+        if not required.is_file():
+            found.append(f"Missing {required.relative_to(ROOT)}")
     generated = skills_plugin_generated()
     for target, content in generated.items():
         if not target.is_file() or target.read_bytes() != content:
@@ -178,32 +147,25 @@ def skills_plugin_problems() -> list[str]:
             found.append(f"{name} is neither generated nor a known hand-written file")
         if path.suffix.lower() not in ALLOWED_SUFFIXES:
             found.append(f"{name} is not Markdown, JSON or PNG, which the directory refuses")
+        if path.suffix.lower() in {".md", ".json"}:
+            found.extend(text_problems(path))
     for forbidden in (".mcp.json", "hooks"):
         if (SKILLS_PLUGIN / forbidden).exists():
             found.append(f"{SKILLS_PLUGIN.relative_to(ROOT)}/{forbidden} must not exist: the plugin runs nothing")
     version = release_version()
-    manifest = json.loads((SKILLS_PLUGIN / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+    manifest_path = SKILLS_PLUGIN / ".claude-plugin" / "plugin.json"
+    if not manifest_path.is_file():
+        return found
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     if manifest["version"] != version:
         found.append(f"officeagent-skills plugin.json version {manifest['version']} != release {version}")
     if "mcpServers" in manifest or "hooks" in manifest:
         found.append("officeagent-skills plugin.json must declare no MCP servers or hooks")
-    for path in sorted(SKILLS_PLUGIN.rglob("*")):
-        if path.is_file() and path.suffix.lower() in (".md", ".json"):
-            for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-                match = INSTALL_TEXT.search(line)
-                if match:
-                    found.append(f"{path.relative_to(ROOT)}:{number} mentions '{match.group(0)}': the "
-                                 "directory refuses text that adds a server the plugin does not declare")
     return found
 
 
 def sync_skills_plugin() -> None:
-    target_skills = SKILLS_PLUGIN / "skills"
-    for path in sorted(target_skills.rglob("*"), reverse=True):
-        if path.is_file() and path not in SKILLS_PLUGIN_HANDWRITTEN:
-            path.unlink()
-        elif path.is_dir() and not any(path.iterdir()):
-            path.rmdir()
+    # Leave unknown files for the checker to report instead of deleting local edits.
     for target, content in skills_plugin_generated().items():
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(content)

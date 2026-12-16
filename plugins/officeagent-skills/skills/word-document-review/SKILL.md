@@ -9,7 +9,7 @@ description: Review and edit existing Word documents (.docx) through OfficeAgent
 
 Use the server workflow below for an MCP request, a registered document, or a file available through the host's storage or session connection. Keep that boundary even when Python is available. If the required connection is missing, report that before proceeding.
 
-For an authorised local DOCX in a Python workflow, follow the [Python tracked changes guide](https://ilia-sokolov.github.io/officeagent-python/word-tracked-changes/) or the installed `docx-tracked-changes` skill instead. For a local shell workflow, check the [CLI commands](https://ilia-sokolov.github.io/OfficeAgent.NET/cli/). Preserve prior reviews, preview the proposed changes, respect approval requirements and verify the saved copy in either workflow.
+For an authorised local DOCX, use the available OfficeAgent Python library or CLI when the user requests that workflow. For Python, use the docx-tracked-changes skill if available. Preserve prior reviews, preview the proposed changes, respect approval requirements and verify the saved copy.
 
 ## How is the document reaching the server?
 

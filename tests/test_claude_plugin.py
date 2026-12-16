@@ -5,6 +5,8 @@ import re
 import sys
 import unittest
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -35,6 +37,51 @@ class PluginContentTests(unittest.TestCase):
         for section in ("## What it runs and what data it sends", "## Privacy Policy", "## Requirements"):
             self.assertIn(section, readme)
         self.assertIn(f"version {plugin_sync.pinned_version()}", readme)
+
+
+class SkillsOnlyDirectoryTests(unittest.TestCase):
+    def test_setup_examples_are_detected_even_in_prose_and_code_blocks(self) -> None:
+        with TemporaryDirectory() as tmp, patch.object(plugin_sync, "SKILLS_PLUGIN", Path(tmp)):
+            readme = Path(tmp) / "README.md"
+            for example in ("Do not install packages", "```\ndotnet restore\n```", "NuGet.Config",
+                            "npm", "$TOKEN", ".mcp.json", "officeagent --help", "SessionStart"):
+                with self.subTest(example=example):
+                    readme.write_text(example, encoding="utf-8")
+                    self.assertTrue(plugin_sync.text_problems(readme))
+
+    def test_link_exceptions_do_not_extend_to_skills_or_manifest_prose(self) -> None:
+        with TemporaryDirectory() as tmp, patch.object(plugin_sync, "SKILLS_PLUGIN", Path(tmp)):
+            root = Path(tmp)
+            url = "https://example.org/docs"
+            readme = root / "README.md"
+            readme.write_text(f"[Guide]({url})", encoding="utf-8")
+            self.assertEqual([], plugin_sync.text_problems(readme))
+            skill = root / "skills" / "example" / "SKILL.md"
+            skill.parent.mkdir(parents=True)
+            skill.write_text(f"[Guide]({url})", encoding="utf-8")
+            self.assertTrue(plugin_sync.text_problems(skill))
+            manifest_file = root / ".claude-plugin" / "plugin.json"
+            manifest_file.parent.mkdir()
+            fields = {"homepage": url, "author": {"url": url}, "description": url, "keywords": ["npm"]}
+            manifest_file.write_text(json.dumps(fields), encoding="utf-8")
+            errors = plugin_sync.text_problems(manifest_file)
+            self.assertEqual(2, len(errors))
+            self.assertIn("description", errors[0])
+            self.assertIn("keywords", errors[1])
+
+    def test_sync_keeps_directory_guidance_and_excludes_developer_recipes(self) -> None:
+        with TemporaryDirectory() as tmp, patch.object(plugin_sync, "SKILLS_PLUGIN", Path(tmp)):
+            integration = Path(tmp) / "skills" / "officeagent-integration"
+            integration.mkdir(parents=True)
+            skill = integration / "SKILL.md"
+            skill.write_bytes(b"Directory guidance")
+            plugin_sync.sync_skills_plugin()
+            self.assertEqual(b"Directory guidance", skill.read_bytes())
+            self.assertFalse((integration / "references").exists())
+            review = Path("skills/word-document-review/SKILL.md")
+            self.assertTrue((Path(tmp) / review).is_file())
+            self.assertEqual([], plugin_sync.text_problems(Path(tmp) / review))
+            self.assertTrue((PLUGIN / "skills/officeagent-integration/references/recipes.md").is_file())
 
 
 class PluginDirectoryRuleTests(unittest.TestCase):
