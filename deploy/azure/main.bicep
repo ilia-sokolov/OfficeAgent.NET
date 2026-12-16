@@ -14,6 +14,16 @@ param name string = 'officeagent'
 @description('Server image. Pin an exact version; review release notes before moving it.')
 param image string = 'ghcr.io/ilia-sokolov/officeagent-mcp:1.4.1'
 
+@description('Run the renderer image in its own internal container app, so the full and Edit profiles get render_document and render_preview. The Copilot profile has no render tools.')
+param rendering bool = false
+
+@description('Renderer image, at the same version as the server image.')
+param rendererImage string = 'ghcr.io/ilia-sokolov/officeagent-renderer:1.4.1'
+
+@secure()
+@description('Key the server sends the renderer. Generated for each deployment unless given.')
+param rendererKey string = newGuid()
+
 @description('Entra tenant of the signed-in users.')
 param tenantId string = subscription().tenantId
 
@@ -212,6 +222,13 @@ var receiptSettings = keepReceipts ? [
   { name: 'OfficeAgent__Receipts__StoreUri', value: '${blobEndpoint}receipts' }
   { name: 'OfficeAgent__Receipts__ManagedIdentityClientId', value: identity.properties.clientId }
 ] : []
+// The renderer is reachable only inside the environment, and only with the key.
+var renderingSettings = rendering ? [
+  { name: 'OfficeAgent__Rendering__Backend', value: 'Remote' }
+  { name: 'OfficeAgent__Rendering__Endpoint', value: 'https://${renderer!.properties.configuration.ingress.fqdn}/' }
+  { name: 'OfficeAgent__Rendering__ApiKey', secretRef: 'renderer-key' }
+] : []
+var rendererSecret = rendering ? [ { name: 'renderer-key', value: rendererKey } ] : []
 var telemetrySettings = applicationInsights ? [
   { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', secretRef: 'appinsights-connection-string' }
 ] : []
@@ -389,7 +406,7 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
         targetPort: 8080
         allowInsecure: false
       }
-      secrets: concat(clientSecret, telemetrySecret)
+      secrets: concat(clientSecret, telemetrySecret, rendererSecret)
     }
     template: {
       containers: [
@@ -397,8 +414,8 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
           name: 'officeagent-mcp'
           image: image
           resources: { cpu: json('0.5'), memory: '1Gi' }
-          env: concat(serverSettings, accessSettings, scaleSettings, receiptSettings, telemetrySettings, documentsConnection,
-            documentsCredential, documentsRegistrations, documentExtensions, outputSettings, templatesConnection)
+          env: concat(serverSettings, accessSettings, scaleSettings, receiptSettings, telemetrySettings, renderingSettings,
+            documentsConnection, documentsCredential, documentsRegistrations, documentExtensions, outputSettings, templatesConnection)
           volumeMounts: [
             { volumeName: 'data', mountPath: '/data' }
           ]
@@ -420,6 +437,50 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
       volumes: [
         { name: 'data', storageType: 'AzureFile', storageName: environmentStorage.name }
       ]
+    }
+  }
+}
+
+// LibreOffice and PDFium for render_document and render_preview, on an internal address. Each
+// render gets a fresh LibreOffice profile, but the container serves many renders; see
+// deploy/renderer/README.md for when to prefer one container per render.
+resource renderer 'Microsoft.App/containerApps@2024-03-01' = if (rendering) {
+  name: '${name}-renderer'
+  location: location
+  properties: {
+    managedEnvironmentId: managedEnvironment.id
+    configuration: {
+      ingress: {
+        external: false
+        targetPort: 8080
+        allowInsecure: false
+      }
+      secrets: [ { name: 'renderer-key', value: rendererKey } ]
+    }
+    template: {
+      containers: [
+        {
+          name: 'officeagent-renderer'
+          image: rendererImage
+          args: [ '--serve' ]
+          resources: { cpu: json('1.0'), memory: '2Gi' }
+          env: [ { name: 'OFFICEAGENT_RENDERER_KEY', secretRef: 'renderer-key' } ]
+          probes: [
+            {
+              type: 'Liveness'
+              httpGet: { path: '/healthz', port: 8080 }
+              initialDelaySeconds: 10
+              periodSeconds: 30
+            }
+          ]
+        }
+      ]
+      // One render at a time per instance; a busy instance answers 429 and more start.
+      scale: {
+        minReplicas: 1
+        maxReplicas: 3
+        rules: [ { name: 'renders', http: { metadata: { concurrentRequests: '1' } } } ]
+      }
     }
   }
 }

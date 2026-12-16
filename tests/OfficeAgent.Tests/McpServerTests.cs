@@ -598,7 +598,9 @@ public class McpServerTests
             AllowCreation = true,
             AllowInlineContent = true,
             EphemeralConnectionId = "session",
-            FileSystemConnections = { new FileSystemConnectionOptions { ConnectionId = "documents", RootPath = root.Path } }
+            FileSystemConnections = { new FileSystemConnectionOptions { ConnectionId = "documents", RootPath = root.Path } },
+            // Constructing the local renderer needs no LibreOffice; it publishes the render tools.
+            Rendering = { Backend = "Local" }
         };
         OfficeAgentMcpServer.AddOfficeAgentMcp(services, options);
         using var provider = services.BuildServiceProvider();

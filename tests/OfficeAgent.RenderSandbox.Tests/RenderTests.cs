@@ -93,7 +93,7 @@ public sealed class RenderTests
     [Fact]
     public async Task A_missing_image_reports_the_renderer_unavailable()
     {
-        var result = await Sandbox.Renderer(new OfficeAgent.Deploy.Renderer.SandboxLimits { Image = "officeagent-renderer:does-not-exist" })
+        var result = await Sandbox.Renderer(new OfficeAgent.Rendering.SandboxLimits { Image = "officeagent-renderer:does-not-exist" })
             .RenderAsync(new MemoryStream(Documents.Word(1)), new RenderOptions { FileName = "one.docx" });
         Assert.Equal(RenderFailureCodes.RendererUnavailable, result.FailureCode);
     }

@@ -30,6 +30,7 @@
     <ProjectReference Include="..\OfficeAgent.PowerPoint\OfficeAgent.PowerPoint.csproj" />
     <ProjectReference Include="..\OfficeAgent.Excel\OfficeAgent.Excel.csproj" />
     <ProjectReference Include="..\OfficeAgent.Excel.Calculation\OfficeAgent.Excel.Calculation.csproj" />
+    <ProjectReference Include="..\OfficeAgent.Rendering\OfficeAgent.Rendering.csproj" />
     <ProjectReference Include="..\OfficeAgent.Bridge\OfficeAgent.Bridge.csproj" />
   </ItemGroup>
 
@@ -50,5 +51,17 @@
     <!-- The review view (MCP Apps), served as ui://officeagent/review. -->
     <EmbeddedResource Include="ReviewApp.html" LogicalName="OfficeAgent.Mcp.ReviewApp.html" />
   </ItemGroup>
+
+  <!-- PDFium ships native builds for thirteen platforms. The tool carries the six this release
+       is built for, as the Python wheels do, which keeps the package near 30 MB rather than 74. -->
+  <PropertyGroup>
+    <OfficeAgentPdfiumRuntimes>;win-x64;win-arm64;osx-x64;osx-arm64;linux-x64;linux-arm64;</OfficeAgentPdfiumRuntimes>
+  </PropertyGroup>
+  <Target Name="KeepReleasedPdfiumRuntimes" AfterTargets="ResolvePackageAssets">
+    <ItemGroup>
+      <RuntimeTargetsCopyLocalItems Remove="@(RuntimeTargetsCopyLocalItems)"
+        Condition="$([System.String]::Copy('%(RuntimeTargetsCopyLocalItems.NuGetPackageId)').StartsWith('bblanchon.PDFium')) And !$(OfficeAgentPdfiumRuntimes.Contains(';%(RuntimeTargetsCopyLocalItems.RuntimeIdentifier);'))" />
+    </ItemGroup>
+  </Target>
 
 </Project>

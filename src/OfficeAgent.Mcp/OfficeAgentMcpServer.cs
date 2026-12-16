@@ -1,3 +1,4 @@
+using OfficeAgent.Rendering;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using ModelContextProtocol.AspNetCore;
@@ -334,6 +335,9 @@ public static class OfficeAgentMcpServer
                 // to pass a source no connection accepts.
                 SourceDescription = HasStorage(options) ? StorageConnections.SourceDescription(options) : null,
                 Profile = ParseToolProfile(options.ToolProfile),
+                Renderer = RendererFor(options.Rendering),
+                RenderDpi = options.Rendering.Dpi,
+                MaximumRenderedPages = options.Rendering.MaximumPages,
                 ReviewBeforeSave = ReviewsBeforeSave(options),
                 Guidance = ParseGuidance(options.Guidance)
             })
@@ -832,6 +836,58 @@ public static class OfficeAgentMcpServer
             OutputFolder = string.IsNullOrWhiteSpace(connection.OutputFolder) ? null : connection.OutputFolder.Trim(),
             ReadOnly = connection.ReadOnly
         }, http, tokens, store);
+    }
+
+    /// <summary>
+    /// The renderer <c>OfficeAgent:Rendering:Backend</c> names, or <see langword="null"/> for
+    /// <c>None</c>. A backend missing what it needs stops the server at startup.
+    /// </summary>
+    internal static IDocumentRenderer? RendererFor(OfficeAgentRenderingOptions rendering)
+    {
+        var backend = (rendering.Backend ?? string.Empty).Trim();
+        if (backend.Length == 0 || backend.Equals("none", StringComparison.OrdinalIgnoreCase)) return null;
+        if (backend.Equals("local", StringComparison.OrdinalIgnoreCase))
+            return new LibreOfficeDocumentRenderer(new LibreOfficeRendererOptions
+            {
+                LibreOfficeExecutable = string.IsNullOrWhiteSpace(rendering.LibreOfficePath) ? DefaultLibreOffice() : rendering.LibreOfficePath,
+                Rasterizer = PdfRasterizer.Pdfium
+            });
+        if (backend.Equals("sandbox", StringComparison.OrdinalIgnoreCase))
+            return new SandboxedDocumentRenderer(new SandboxLimits
+            {
+                DockerExecutable = string.IsNullOrWhiteSpace(rendering.ContainerEngine) ? "docker" : rendering.ContainerEngine,
+                Image = string.IsNullOrWhiteSpace(rendering.Image) ? RendererImage.Default : rendering.Image
+            });
+        if (backend.Equals("remote", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!Uri.TryCreate(rendering.Endpoint, UriKind.Absolute, out var endpoint))
+                throw new InvalidOperationException("OfficeAgent:Rendering:Backend is Remote, so OfficeAgent:Rendering:Endpoint must be the renderer service's https address.");
+            if (string.IsNullOrWhiteSpace(rendering.ApiKey))
+                throw new InvalidOperationException("OfficeAgent:Rendering:Backend is Remote, so OfficeAgent:Rendering:ApiKey must be the renderer service's key.");
+            try
+            {
+                return new RemoteDocumentRenderer(new RemoteRendererOptions { Endpoint = endpoint, ApiKey = rendering.ApiKey });
+            }
+            catch (ArgumentException error)
+            {
+                throw new InvalidOperationException("OfficeAgent:Rendering: " + error.Message, error);
+            }
+        }
+        throw new InvalidOperationException($"OfficeAgent:Rendering:Backend is '{rendering.Backend}'. Expected None, Local, Sandbox or Remote.");
+    }
+
+    private static string DefaultLibreOffice()
+    {
+        var candidates = OperatingSystem.IsWindows()
+            ? new[]
+            {
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "LibreOffice", "program", "soffice.exe"),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "LibreOffice", "program", "soffice.exe")
+            }
+            : OperatingSystem.IsMacOS()
+                ? new[] { "/Applications/LibreOffice.app/Contents/MacOS/soffice" }
+                : Array.Empty<string>();
+        return candidates.FirstOrDefault(File.Exists) ?? "soffice";
     }
 
     /// <summary>Reads <c>Guidance</c>: <c>OnDemand</c> (or empty) or <c>Full</c>, ignoring case.</summary>

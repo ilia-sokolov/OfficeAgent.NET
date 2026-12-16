@@ -21,6 +21,38 @@ public sealed class RenderingTests
     }
 
     [Fact]
+    public async Task Pdfium_rasterizes_the_pages_asked_for_and_counts_them_all()
+    {
+        var renderer = Renderer(libreOfficeArguments: new[] { "--pdf-pages=3" }, rasterizer: PdfRasterizer.Pdfium);
+
+        var result = await renderer.RenderAsync(
+            new MemoryStream(Package()), Options(dpi: 72, firstPage: 2));
+
+        Assert.True(result.Succeeded, result.Message);
+        Assert.Equal(new[] { 2, 3 }, result.Pages.Select(page => page.PageNumber));
+        Assert.Equal(3, result.DocumentPageCount);
+        var png = result.Pages[0].Content;
+        Assert.Equal(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }, png[..8]);
+        Assert.Equal(612, System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(16)));
+        Assert.Equal(792, System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(20)));
+    }
+
+    [Fact]
+    public async Task Pdfium_refuses_a_page_past_the_end_and_a_range_past_the_page_limit()
+    {
+        var renderer = Renderer(libreOfficeArguments: new[] { "--pdf-pages=3" }, rasterizer: PdfRasterizer.Pdfium);
+
+        var pastEnd = await renderer.RenderAsync(new MemoryStream(Package()), Options(firstPage: 4));
+        var tooMany = await renderer.RenderAsync(new MemoryStream(Package()), Options(maximumPages: 2, dpi: 36));
+        var backwards = await renderer.RenderAsync(new MemoryStream(Package()), Options(firstPage: 3, lastPage: 2));
+
+        Assert.Equal("invalid-render-options", pastEnd.FailureCode);
+        Assert.Contains("3 pages", pastEnd.Message);
+        Assert.Equal("page-limit-exceeded", tooMany.FailureCode);
+        Assert.Equal("invalid-render-options", backwards.FailureCode);
+    }
+
+    [Fact]
     public async Task Renderer_stops_the_process_tree_at_the_page_limit()
     {
         var renderer = Renderer(pdfArguments: new[] { "--pages=2" });
@@ -235,7 +267,8 @@ public sealed class RenderingTests
 
     private static LibreOfficeDocumentRenderer Renderer(
         IEnumerable<string>? libreOfficeArguments = null,
-        IEnumerable<string>? pdfArguments = null)
+        IEnumerable<string>? pdfArguments = null,
+        PdfRasterizer rasterizer = PdfRasterizer.Pdftoppm)
     {
         var worker = typeof(RenderWorkerMarker).Assembly.Location;
         return new LibreOfficeDocumentRenderer(new LibreOfficeRendererOptions
@@ -243,7 +276,8 @@ public sealed class RenderingTests
             LibreOfficeExecutable = "dotnet",
             LibreOfficePrefixArguments = new[] { worker }.Concat(libreOfficeArguments ?? Array.Empty<string>()).ToList(),
             PdfToPpmExecutable = "dotnet",
-            PdfToPpmPrefixArguments = new[] { worker }.Concat(pdfArguments ?? Array.Empty<string>()).ToList()
+            PdfToPpmPrefixArguments = new[] { worker }.Concat(pdfArguments ?? Array.Empty<string>()).ToList(),
+            Rasterizer = rasterizer
         });
     }
 
@@ -251,13 +285,19 @@ public sealed class RenderingTests
         int maximumPages = 10,
         TimeSpan? timeout = null,
         long maximumOutputBytes = 1024 * 1024,
-        long maximumWorkingSetBytes = 256L * 1024 * 1024) => new()
+        long maximumWorkingSetBytes = 256L * 1024 * 1024,
+        int dpi = 144,
+        int firstPage = 1,
+        int? lastPage = null) => new()
     {
         FileName = "sample.docx",
         MaximumPages = maximumPages,
         Timeout = timeout ?? TimeSpan.FromSeconds(10),
         MaximumInputBytes = 1024,
         MaximumOutputBytes = maximumOutputBytes,
-        MaximumWorkingSetBytes = maximumWorkingSetBytes
+        MaximumWorkingSetBytes = maximumWorkingSetBytes,
+        Dpi = dpi,
+        FirstPage = firstPage,
+        LastPage = lastPage
     };
 }

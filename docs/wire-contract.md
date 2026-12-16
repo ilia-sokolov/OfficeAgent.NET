@@ -6366,6 +6366,7 @@ OfficeAgent:IManageConnections[]:Username: String = ""
 OfficeAgent:OfficeTemplates: OfficeTemplateOptions = {"Enabled":false}
 OfficeAgent:Receipts: ReceiptStoreOptions = {"StoreUri":"","ManagedIdentityClientId":""}
 OfficeAgent:RecentSaves: RecentSaveStoreOptions = {"StoreUri":"","ManagedIdentityClientId":""}
+OfficeAgent:Rendering: OfficeAgentRenderingOptions = {"Backend":"None","LibreOfficePath":"","Image":"","ContainerEngine":"docker","Endpoint":"","ApiKey":"","Dpi":96,"MaximumPages":3}
 OfficeAgent:RequirePlanSnapshot: Boolean = false
 OfficeAgent:RequireSensitivityLabel: Boolean = false
 OfficeAgent:ResponseFormat: String = ""
@@ -6988,6 +6989,7 @@ RowIndices = []
 ```text
 Dpi = 144
 FileName = "document.docx"
+FirstPage = 1
 MaximumInputBytes = 104857600
 MaximumOutputBytes = 104857600
 MaximumPages = 200
@@ -7363,7 +7365,9 @@ Value = ""
 ```text
 AllowConnectionAddressing = true
 Guidance = Full
+MaximumRenderedPages = 3
 Profile = Full
+RenderDpi = 96
 StrictToolSchemas = true
 ```
 
@@ -7569,6 +7573,27 @@ LibreOfficeExecutable = "soffice"
 LibreOfficePrefixArguments = []
 PdfToPpmExecutable = "pdftoppm"
 PdfToPpmPrefixArguments = []
+Rasterizer = Pdftoppm
+```
+
+### `OfficeAgent.Rendering.RemoteRendererOptions`
+
+```text
+ApiKey = ""
+NetworkAllowance = 00:00:20
+```
+
+### `OfficeAgent.Rendering.SandboxLimits`
+
+```text
+Cpus = 1
+DockerExecutable = "docker"
+Environment = {}
+Image = "ghcr.io/ilia-sokolov/officeagent-renderer:1.4.1"
+MemoryBytes = 1073741824
+Pids = 256
+ScratchBytes = 268435456
+StartupAllowance = 00:00:20
 ```
 
 ### `OfficeAgent.SharePoint.AppOnlyOptions`

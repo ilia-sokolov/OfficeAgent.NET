@@ -272,6 +272,53 @@ public sealed class OfficeAgentMcpOptions
     /// <summary>Gets or sets the Amazon S3 connections to expose.</summary>
     public IList<AmazonS3ConnectionOptions> AmazonS3Connections { get; set; } =
         new List<AmazonS3ConnectionOptions>();
+
+    /// <summary>
+    /// Gets or sets how <c>render_document</c> and <c>render_preview</c> render pages. Off by
+    /// default: the tools appear only when a backend is set.
+    /// </summary>
+    public OfficeAgentRenderingOptions Rendering { get; set; } = new();
+}
+
+/// <summary>The <c>OfficeAgent:Rendering</c> settings.</summary>
+public sealed class OfficeAgentRenderingOptions
+{
+    /// <summary>
+    /// Gets or sets where pages are rendered. <c>None</c> (the default) publishes no render
+    /// tools. <c>Local</c> runs LibreOffice on this machine and PDFium in this process, for
+    /// documents you trust. <c>Sandbox</c> runs the renderer image in a fresh, locked-down
+    /// container per render, for documents you do not; it needs a Linux container engine.
+    /// <c>Remote</c> sends documents to the renderer image running as a service at
+    /// <see cref="Endpoint"/>.
+    /// </summary>
+    public string Backend { get; set; } = "None";
+
+    /// <summary>
+    /// Gets or sets the LibreOffice command for <c>Local</c>. Empty finds <c>soffice</c> on the
+    /// path, or in its usual place on Windows and macOS.
+    /// </summary>
+    public string LibreOfficePath { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets the renderer image for <c>Sandbox</c>. Empty uses the image published with
+    /// this release; pin a digest in production.
+    /// </summary>
+    public string Image { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the container engine command for <c>Sandbox</c>. Defaults to <c>docker</c>.</summary>
+    public string ContainerEngine { get; set; } = "docker";
+
+    /// <summary>Gets or sets the renderer service's https address for <c>Remote</c>.</summary>
+    public string Endpoint { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the renderer service's key for <c>Remote</c>. Keep it in a secret store.</summary>
+    public string ApiKey { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the resolution of rendered pages, 36 to 300. Defaults to 96 DPI.</summary>
+    public int Dpi { get; set; } = 96;
+
+    /// <summary>Gets or sets how many page images one call returns at most, 1 to 10. Defaults to 3.</summary>
+    public int MaximumPages { get; set; } = 3;
 }
 
 /// <summary>One rooted filesystem connection.</summary>

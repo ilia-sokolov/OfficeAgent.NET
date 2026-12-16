@@ -40,6 +40,8 @@ internal static class ToolAnnotations
     {
         ["describe_capabilities"] = Reads("Describe capabilities"),
         ["get_guide"] = Reads("Get editing guidance"),
+        ["render_document"] = Reads("Render document pages"),
+        ["render_preview"] = Reads("Render an edit before applying it"),
         ["list_connections"] = Reads("List connections"),
         ["list_documents"] = Reads("List documents in a connection"),
         ["find_templates"] = Reads("Find templates"),

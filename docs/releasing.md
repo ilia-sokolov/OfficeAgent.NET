@@ -127,7 +127,9 @@ Move the deployment definitions to the release. `scripts/check_deployment_defini
 fails the build until each names the release version and `azuredeploy.json` is rebuilt:
 
 - `param image` in [`deploy/azure/main.bicep`](../deploy/azure/main.bicep) to
-  `ghcr.io/ilia-sokolov/officeagent-mcp:$VERSION`;
+  `ghcr.io/ilia-sokolov/officeagent-mcp:$VERSION`, and `param rendererImage` to
+  `ghcr.io/ilia-sokolov/officeagent-renderer:$VERSION`, which the publish workflow builds and
+  pushes beside the server image;
 - [`deploy/azure/azuredeploy.json`](../deploy/azure/azuredeploy.json), regenerated from it, which
   the Deploy to Azure button reads from `main`:
 

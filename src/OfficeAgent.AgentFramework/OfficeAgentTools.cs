@@ -138,6 +138,19 @@ public sealed class OfficeAgentToolsOptions
     /// <see cref="OfficeAgentTools.CorePromptGuidance"/>. The Copilot profile is not affected.
     /// </summary>
     public OfficeAgentGuidance Guidance { get; init; } = OfficeAgentGuidance.Full;
+
+    /// <summary>
+    /// Gets the renderer behind <c>render_document</c> and <c>render_preview</c>, or
+    /// <see langword="null"/> (the default) for no render tools. The full and Edit profiles
+    /// publish them; the Copilot profile does not.
+    /// </summary>
+    public IDocumentRenderer? Renderer { get; init; }
+
+    /// <summary>Gets the resolution the render tools use, 36 to 300. Defaults to 96 DPI.</summary>
+    public int RenderDpi { get; init; } = 96;
+
+    /// <summary>Gets how many page images one render call returns at most, 1 to 10. Defaults to 3.</summary>
+    public int MaximumRenderedPages { get; init; } = 3;
 }
 
 /// <summary>
@@ -542,7 +555,11 @@ public sealed partial class OfficeAgentTools
         if (options.Profile == OfficeAgentToolProfile.Edit) return EditFunctions(options);
         var functions = new List<AIFunction>();
         if (options.Guidance == OfficeAgentGuidance.OnDemand) functions.Add(GuideFunction(schema));
-        if (options.AllowConnectionAddressing) functions.AddRange(CoreFunctions(schema, options.Guidance));
+        if (options.AllowConnectionAddressing)
+        {
+            functions.AddRange(CoreFunctions(schema, options.Guidance));
+            functions.AddRange(RenderFunctions(schema, options));
+        }
 
         if (options.AllowRegistration && options.AllowConnectionAddressing)
         {

@@ -1470,6 +1470,8 @@ public sealed class RenderOptions
 public RenderOptions();
 public int Dpi { get; init; }
 public string FileName { get; init; }
+public int FirstPage { get; init; }
+public int? LastPage { get; init; }
 public long MaximumInputBytes { get; init; }
 public long MaximumOutputBytes { get; init; }
 public int MaximumPages { get; init; }
@@ -1481,6 +1483,7 @@ public TimeSpan Timeout { get; init; }
 
 ```csharp
 public sealed class RenderResult
+public int? DocumentPageCount { get; }
 public string? FailureCode { get; }
 public string? Message { get; }
 public int PageCount { get; }
@@ -1489,6 +1492,7 @@ public bool Succeeded { get; }
 public bool TryGetPages(out IReadOnlyList<RenderedPage> pages);
 public static RenderResult Failure(string failureCode, string message);
 public static RenderResult Success(IReadOnlyList<RenderedPage> pages);
+public static RenderResult Success(IReadOnlyList<RenderedPage> pages, int documentPageCount);
 public void EnsureSucceeded();
 ```
 
@@ -2582,7 +2586,10 @@ public bool AllowEphemeralDocuments { get; init; }
 public bool AllowInlineContent { get; init; }
 public bool AllowRegistration { get; init; }
 public OfficeAgentGuidance Guidance { get; init; }
+public int MaximumRenderedPages { get; init; }
 public OfficeAgentToolProfile Profile { get; init; }
+public int RenderDpi { get; init; }
+public IDocumentRenderer? Renderer { get; init; }
 public bool ReviewBeforeSave { get; init; }
 public string? SourceDescription { get; init; }
 public bool StrictToolSchemas { get; init; }
@@ -3403,6 +3410,7 @@ public OfficeAgentClient WithTemplateLimits(TemplateBatchLimits limits);
 public Task RemoveAsync(DocumentReference reference, CancellationToken cancellationToken = default);
 public Task RemoveAsync(string connectionId, string documentId, CancellationToken cancellationToken = default);
 public Task<ApplyResult> ApplyAsync(DocumentHandle handle, DocumentPlan plan, ApplyOptions? options = null, CancellationToken cancellationToken = default);
+public Task<ApplyResult> ApplyWithoutSavingAsync(string connectionId, string documentId, DocumentPlan plan, CancellationToken cancellationToken = default);
 public Task<ApplyResult> CommitAsync(DocumentHandle handle, DocumentPlan plan, CancellationToken cancellationToken = default);
 public Task<ApplyResult> PreviewWithReceiptAsync(DocumentReference reference, DocumentPlan plan, CancellationToken cancellationToken = default);
 public Task<ApplyResult> PreviewWithReceiptAsync(string connectionId, string documentId, DocumentPlan plan, CancellationToken cancellationToken = default);
@@ -3910,6 +3918,65 @@ public string LibreOfficeExecutable { get; set; }
 public IList<string> LibreOfficePrefixArguments { get; set; }
 public string PdfToPpmExecutable { get; set; }
 public IList<string> PdfToPpmPrefixArguments { get; set; }
+public PdfRasterizer Rasterizer { get; set; }
+```
+
+### `OfficeAgent.Rendering.PdfRasterizer`
+
+```csharp
+public enum PdfRasterizer : System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable
+Pdftoppm = 0
+Pdfium = 1
+```
+
+### `OfficeAgent.Rendering.RemoteDocumentRenderer`
+
+```csharp
+public sealed class RemoteDocumentRenderer : OfficeAgent.Abstractions.IDocumentRenderer
+public RemoteDocumentRenderer(RemoteRendererOptions options, HttpClient? httpClient = null);
+public Task<RenderResult> RenderAsync(Stream document, RenderOptions options, CancellationToken cancellationToken = default);
+```
+
+### `OfficeAgent.Rendering.RemoteRendererOptions`
+
+```csharp
+public sealed class RemoteRendererOptions
+public RemoteRendererOptions();
+public string ApiKey { get; init; }
+public Uri? Endpoint { get; init; }
+public TimeSpan NetworkAllowance { get; init; }
+```
+
+### `OfficeAgent.Rendering.RendererImage`
+
+```csharp
+public static class RendererImage
+public const string Repository = "ghcr.io/ilia-sokolov/officeagent-renderer";
+public static string Default { get; }
+```
+
+### `OfficeAgent.Rendering.SandboxLimits`
+
+```csharp
+public sealed class SandboxLimits
+public SandboxLimits();
+public double Cpus { get; init; }
+public string DockerExecutable { get; init; }
+public IReadOnlyDictionary<string, string> Environment { get; init; }
+public string Image { get; init; }
+public long MemoryBytes { get; init; }
+public int Pids { get; init; }
+public long ScratchBytes { get; init; }
+public TimeSpan StartupAllowance { get; init; }
+```
+
+### `OfficeAgent.Rendering.SandboxedDocumentRenderer`
+
+```csharp
+public sealed class SandboxedDocumentRenderer : OfficeAgent.Abstractions.IDocumentRenderer
+public SandboxedDocumentRenderer(SandboxLimits? limits = null);
+public IReadOnlyList<string> RunArguments(string containerName);
+public Task<RenderResult> RenderAsync(Stream document, RenderOptions options, CancellationToken cancellationToken = default);
 ```
 
 ## OfficeAgent.SharePoint

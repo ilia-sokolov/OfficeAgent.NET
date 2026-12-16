@@ -270,7 +270,7 @@ public sealed class ReviewAppTests
         return inner.RootElement.Clone();
     }
 
-    private sealed class Server : IAsyncDisposable
+    internal sealed class Server : IAsyncDisposable
     {
         private readonly WebApplication _app;
 

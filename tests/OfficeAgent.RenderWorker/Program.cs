@@ -46,9 +46,10 @@ internal static class Program
         {
             var output = args[Array.IndexOf(args, "--outdir") + 1];
             var input = args[^1];
+            var pdfPages = Value(args, "--pdf-pages=");
             await File.WriteAllBytesAsync(
                 Path.Combine(output, Path.GetFileNameWithoutExtension(input) + ".pdf"),
-                new byte[] { 0x25, 0x50, 0x44, 0x46 }).ConfigureAwait(false);
+                pdfPages > 0 ? Pdf(pdfPages) : new byte[] { 0x25, 0x50, 0x44, 0x46 }).ConfigureAwait(false);
             GC.KeepAlive(memory);
             return 0;
         }
@@ -63,6 +64,34 @@ internal static class Program
         }
         GC.KeepAlive(memory);
         return 0;
+    }
+
+    /// <summary>A valid PDF of US Letter pages, each with a black square in its top left corner.</summary>
+    private static byte[] Pdf(int pages)
+    {
+        var objects = new List<string>
+        {
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [" + string.Join(" ", Enumerable.Range(0, pages).Select(i => $"{3 + i * 2} 0 R")) + $"] /Count {pages} >>"
+        };
+        const string content = "0 0 0 rg 72 648 72 72 re f";
+        for (var page = 0; page < pages; page++)
+        {
+            objects.Add($"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents {4 + page * 2} 0 R >>");
+            objects.Add($"<< /Length {content.Length} >>\nstream\n{content}\nendstream");
+        }
+        var text = new System.Text.StringBuilder("%PDF-1.4\n");
+        var offsets = new List<int>();
+        for (var index = 0; index < objects.Count; index++)
+        {
+            offsets.Add(text.Length);
+            text.Append($"{index + 1} 0 obj\n{objects[index]}\nendobj\n");
+        }
+        var xref = text.Length;
+        text.Append($"xref\n0 {objects.Count + 1}\n0000000000 65535 f \n");
+        foreach (var offset in offsets) text.Append($"{offset:D10} 00000 n \n");
+        text.Append($"trailer\n<< /Size {objects.Count + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n");
+        return System.Text.Encoding.ASCII.GetBytes(text.ToString());
     }
 
     private static int Value(IEnumerable<string> args, string prefix) =>

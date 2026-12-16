@@ -28,6 +28,26 @@ corresponding GitHub release.
   compact results: about 17,300 characters with each request instead of 59,500. The Azure
   template accepts `toolProfile` `Edit`. In the library, `OfficeAgentToolProfile.Edit` with
   `OfficeAgentTools.EditPromptGuidance`.
+- **See the pages.** `render_document` returns pages of a Word, PowerPoint or Excel document as
+  PNG images, and `render_preview` applies a plan in memory, saves nothing, and returns the pages
+  that look different, so an agent can see an overflowing placeholder or a table broken across a
+  page before it applies the plan. Set `OfficeAgent:Rendering:Backend` to `Local` (LibreOffice on
+  this machine), `Sandbox` (a fresh locked-down container per render) or `Remote` (the renderer
+  service). The full and Edit profiles publish them; a call returns at most 3 pages at 96 DPI by
+  default. In the library, `OfficeAgentToolsOptions.Renderer`, `RenderDpi` and
+  `MaximumRenderedPages`, and `OfficeAgentClient.ApplyWithoutSavingAsync`.
+- **A published renderer image.** `ghcr.io/ilia-sokolov/officeagent-renderer` is released with
+  each version: LibreOffice and PDFium, with no Poppler, so it can be published. It runs one
+  container per render, as before, or as a service with `--serve` and a key. The Azure
+  template's new `rendering` parameter deploys it as an internal container app beside the server.
+- **PDFium.** `LibreOfficeRendererOptions.Rasterizer` chooses `Pdfium` (BSD licensed, shipped in
+  the package for Windows, Linux and macOS on x64 and arm64) or `Pdftoppm`, which stays the
+  default. `RenderOptions.FirstPage` and `LastPage` render part of a document, and
+  `RenderResult.DocumentPageCount` says how many pages it has.
+- **The sandboxed renderer is part of the package.** `SandboxedDocumentRenderer` and
+  `SandboxLimits` moved from the deployment reference into `OfficeAgent.Rendering`, in the
+  `OfficeAgent.Rendering` namespace, and default to the published image. `RemoteDocumentRenderer`
+  sends documents to the renderer service.
 - **Review before saving in Microsoft 365 Copilot.** With `ToolProfile=Copilot`, the new
   `ReviewBeforeSave` setting makes `revise_document` and `update_workbook` preview instead of
   saving. Microsoft 365 Copilot shows their result in the review view with Apply and Discard, and

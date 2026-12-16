@@ -147,7 +147,9 @@ public sealed partial class OfficeAgentTools
 public sealed partial class OfficeAgentTools
 {
     /// <summary>
-    /// The tools of <see cref="OfficeAgentToolProfile.Edit"/>, in the order they are returned.
+    /// The tools of <see cref="OfficeAgentToolProfile.Edit"/>, in the order they are returned;
+    /// <c>render_document</c> and <c>render_preview</c> follow when
+    /// <see cref="OfficeAgentToolsOptions.Renderer"/> is set.
     /// </summary>
     public static IReadOnlyList<string> EditTools { get; } = new[]
     {
@@ -176,8 +178,14 @@ public sealed partial class OfficeAgentTools
             AllowConnectionAddressing = true,
             StrictToolSchemas = options.StrictToolSchemas,
             SourceDescription = options.SourceDescription,
-            Guidance = OfficeAgentGuidance.OnDemand
+            Guidance = OfficeAgentGuidance.OnDemand,
+            Renderer = options.Renderer,
+            RenderDpi = options.RenderDpi,
+            MaximumRenderedPages = options.MaximumRenderedPages
         });
-        return EditTools.Select(name => all.Single(f => f.Name == name)).ToArray();
+        return EditTools.Concat(new[] { "render_document", "render_preview" })
+            .Select(name => all.SingleOrDefault(f => f.Name == name))
+            .Where(function => function is not null)
+            .ToArray()!;
     }
 }

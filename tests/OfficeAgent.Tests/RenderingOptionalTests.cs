@@ -13,8 +13,9 @@ using OfficeAgent.Word;
 namespace OfficeAgent.Tests;
 
 /// <summary>
-/// Rendering is optional: nothing outside OfficeAgent.Rendering depends on it, structural
-/// preview works without it, and discovery reports whether a host registered one.
+/// Rendering is optional: no library depends on OfficeAgent.Rendering (only the MCP server, a
+/// host that runs it when OfficeAgent:Rendering:Backend is set), structural preview works
+/// without it, and discovery reports whether a host registered one.
 /// </summary>
 public sealed class RenderingOptionalTests
 {
@@ -25,7 +26,7 @@ public sealed class RenderingOptionalTests
         {
             typeof(DocumentPlan).Assembly, typeof(OfficeAgentClient).Assembly, typeof(WordModule).Assembly,
             typeof(PowerPointModule).Assembly, typeof(ExcelModule).Assembly, typeof(OfficeAgentTools).Assembly,
-            typeof(SharePointDocumentProvider).Assembly, typeof(OfficeAgent.Mcp.OfficeAgentMcpOptions).Assembly,
+            typeof(SharePointDocumentProvider).Assembly,
             typeof(OfficeAgent.IManage.IManageDocumentProvider).Assembly,
             typeof(OfficeAgent.AzureBlob.AzureBlobDocumentProvider).Assembly,
             typeof(OfficeAgent.AmazonS3.AmazonS3DocumentProvider).Assembly,
