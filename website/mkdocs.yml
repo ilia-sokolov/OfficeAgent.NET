@@ -36,6 +36,7 @@ nav:
   - Start here: index.md
   - C# developers: dotnet.md
   - Agents, MCP and CLI: agents.md
+  - VS Code and Cursor: editors.md
   - Python ↗: https://ilia-sokolov.github.io/officeagent-python/
   - Examples by task: recipes.md
   - Versions: versions.md

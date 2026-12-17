@@ -4,6 +4,7 @@ Start with the included files and check the result before using your own documen
 
 | Task | Start with | What to check |
 | --- | --- | --- |
+| Calculate Excel formulas | [C# evaluator](excel.md#formula-calculation) · [MCP configuration](editors.md#calculate-excel-formulas) · [Python recalculation](https://ilia-sokolov.github.io/officeagent-python/excel/) | Inspect errors and skipped formulas before using totals. |
 | Redline a contract | [C# script](dotnet.md) · [Agent prompt](agents.md) · [Python](https://ilia-sokolov.github.io/officeagent-python/word-tracked-changes/) | The earlier revision and comment remain available for review. |
 | Accept or reject proposed text | [Pending revisions](pending-revisions.md) · [Python](https://ilia-sokolov.github.io/officeagent-python/recipes/revisions/) | Inspect which revisions are supported before deciding. |
 | Compare Word drafts | [C# project](https://github.com/ilia-sokolov/OfficeAgent.NET/tree/v{{version}}/samples/DocumentComparison) · [Comparison guide](document-workflows.md#compare-two-word-documents) | Review differences and the documented comparison limits. |

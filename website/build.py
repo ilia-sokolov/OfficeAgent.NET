@@ -12,6 +12,8 @@ import yaml
 from mkdocs.commands.build import build
 from mkdocs.config import load_config
 
+from editor_config import editor_settings
+
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 OUTPUT = ROOT / "artifacts/site"
@@ -75,9 +77,12 @@ def render(version, hub=False):
                 f"- [Manual {v}]({base}v{v}/) · [Release notes]({config['repo_url']}/releases/tag/v{v})"
                 for v in VERSIONS
             )
+            editor = editor_settings(version)
             for page in (HERE / "pages").glob("*.md"):
                 text = page.read_text(encoding="utf-8").replace("{{version}}", version)
                 text = text.replace("{{review}}", code.strip()).replace("{{manuals}}", versions)
+                for key, value in editor.items():
+                    text = text.replace("{{" + key + "}}", value)
                 (folder / page.name).write_text(text, encoding="utf-8")
             index = (ROOT / "llms.txt").read_text(encoding="utf-8")
             (folder / "llms.txt").write_text(index.replace("/OfficeAgent.NET/main/", f"/OfficeAgent.NET/{tag}/"), encoding="utf-8")

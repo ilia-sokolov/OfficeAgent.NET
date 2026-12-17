@@ -32,7 +32,8 @@ Office installed.
 
 | Use it from | Start with |
 | --- | --- |
-| Claude Code, Codex, Cursor or any MCP client, with no .NET installed | `uvx officeagent-mcp --stdio`, pointed at a folder as in [Try a Word edit](#try-a-word-edit) |
+| VS Code with Copilot or Cursor | [Review the VS Code setup](https://ilia-sokolov.github.io/OfficeAgent.NET/editors/#vs-code-with-copilot) or [configure Cursor](https://ilia-sokolov.github.io/OfficeAgent.NET/editors/#cursor) with a session connection |
+| Claude Code, Codex or any MCP client, with no .NET installed | `uvx officeagent-mcp --stdio`, pointed at a folder as in [Try a Word edit](#try-a-word-edit) |
 | Claude Desktop | the one-click bundle in [Standalone downloads](docs/mcp-server.md#standalone-downloads) |
 | A .NET application, with or without an agent | `dotnet add package OfficeAgent.Word`, then [Getting started](docs/getting-started.md) |
 | Python code, or an agent that writes and runs Python, with no .NET installed | `pip install officeagent`, then the [officeagent README](https://github.com/ilia-sokolov/officeagent-python) |

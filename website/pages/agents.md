@@ -2,6 +2,9 @@
 
 A coding agent with shell access can call the CLI. An MCP host can discover operations and pass document IDs between tools. In a .NET application, [expose tools in process](agent-integration.md). For Python scripts, see the [Python coding agent guide](https://ilia-sokolov.github.io/officeagent-python/agents/).
 
+[Set up VS Code or Cursor](editors.md){ .md-button .md-button--primary }
+[Calculate Excel formulas](editors.md#calculate-excel-formulas)
+
 ## Try a local edit from the terminal
 
 Use a fresh directory with [services-agreement.docx](examples/services-agreement.docx) and the .NET 10 SDK. The same tool supplies the CLI and the MCP server. [Other installation options](mcp-server.md) include standalone builds.
