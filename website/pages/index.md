@@ -35,6 +35,10 @@ A customer asks for 45 days to pay. The document already contains a proposed int
 
 ## Find your next step
 
+[Set up VS Code](editors.md#vs-code-with-copilot){ .md-button }
+[Set up Cursor](editors.md#cursor){ .md-button }
+[Calculate Excel formulas](editors.md#calculate-excel-formulas)
+
 - [Choose a task](recipes.md) for Word templates, PowerPoint layouts, Excel formulas and report updates.
 - [Compare OfficeAgent with the Open XML SDK](choose-officeagent.md#officeagentnet-or-the-open-xml-sdk-directly) before choosing a library.
 - [Check what was tested in Office](native-compatibility.md) and [what survives a Word edit](word-preservation-evidence.md).

@@ -1,11 +1,12 @@
 """Verify published links and exercise the exact example downloads."""
+import json
 import re
 import shutil
 import subprocess
 import tempfile
 import zipfile
 from pathlib import Path
-from urllib.parse import unquote, urljoin, urlsplit
+from urllib.parse import parse_qs, unquote, urljoin, urlsplit
 from xml.etree import ElementTree
 
 SITE = Path(__file__).resolve().parents[1] / "artifacts/site"
@@ -34,6 +35,21 @@ def check_links():
     if errors:
         raise ValueError(f"{len(errors)} broken links, first ten: {errors[:10]}")
     print(f"Checked {len(links)} internal links on {len(pages)} pages")
+
+
+def check_editor_link():
+    page = (SITE / "editors/index.html").read_text(encoding="utf-8")
+    link, = re.findall(r'href="(https://vscode\.dev/redirect\?url=[^"]+)"', page)
+    uri, = parse_qs(urlsplit(link).query)["url"]
+    assert uri.startswith("vscode:mcp/install?")
+    config = json.loads(unquote(urlsplit(uri).query))
+    assert config["name"] == "officeagent" and config["command"] == "uvx"
+    assert config["args"][1:] == ["--stdio"]
+    version = config["args"][0].removeprefix("officeagent-mcp==")
+    assert f"OfficeAgent.Word@{version}" in (SITE / "examples/Review.cs").read_text()
+    assert config["env"]["OfficeAgent__EphemeralConnectionId"] == "session"
+    assert not any("FileSystemConnections" in key for key in config["env"])
+    assert ".cursor/mcp.json" in page and "{{cursor_config}}" not in page
 
 
 def check_review(path):
@@ -65,4 +81,5 @@ def run_example():
 
 if __name__ == "__main__":
     check_links()
+    check_editor_link()
     run_example()
