@@ -25,6 +25,19 @@ public sealed class RenderOptions
 
     /// <summary>Gets the maximum accepted input package size.</summary>
     public long MaximumInputBytes { get; init; } = 100L * 1024 * 1024;
+
+    /// <summary>
+    /// Gets the first page to render, one-based. Defaults to 1. A slide is a page; a workbook
+    /// is laid out as its print layout pages, sheet by sheet.
+    /// </summary>
+    public int FirstPage { get; init; } = 1;
+
+    /// <summary>
+    /// Gets the last page to render, one-based, or <see langword="null"/> (the default) for the
+    /// last page of the document. <see cref="MaximumPages"/> limits the pages rendered, not the
+    /// pages the document has.
+    /// </summary>
+    public int? LastPage { get; init; }
 }
 
 /// <summary>One rendered page image.</summary>
@@ -73,6 +86,24 @@ public sealed class RenderResult
         Message = message;
         _pages = pages;
     }
+
+    /// <summary>
+    /// Creates a successful result carrying the rendered pages in document order, and how many
+    /// pages the whole document has.
+    /// </summary>
+    public static RenderResult Success(IReadOnlyList<RenderedPage> pages, int documentPageCount)
+    {
+        var result = Success(pages);
+        result.DocumentPageCount = documentPageCount;
+        return result;
+    }
+
+    /// <summary>
+    /// Gets how many pages the whole document has, which can be more than were rendered, or
+    /// <see langword="null"/> when the renderer did not report it.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? DocumentPageCount { get; private set; }
 
     /// <summary>Creates a successful result carrying the rendered pages in document order.</summary>
     public static RenderResult Success(IReadOnlyList<RenderedPage> pages)

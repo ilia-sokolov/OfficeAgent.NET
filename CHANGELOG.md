@@ -3,6 +3,90 @@
 Notable changes per release. The body of each version section is also the text used for the
 corresponding GitHub release.
 
+## 1.5.0 - Unreleased
+
+### Added
+
+- **Half the text with every request.** The MCP server now sends short instructions and a short
+  `preview_plan`, and a new `get_guide` tool returns the rest by topic: `word`, `powerpoint`,
+  `excel`, `operations` (the JSON of every operation) and `plan`. An agent reads the PowerPoint
+  rules only when it edits a deck. Instructions and tool definitions fall from about 59,500 to
+  about 31,000 characters for the default tools. The guides are also published as
+  `officeagent://guide/{topic}` resources. Set `Guidance=Full` for the 1.4 text. In the library,
+  set `OfficeAgentToolsOptions.Guidance` to `OnDemand` and use
+  `OfficeAgentTools.CorePromptGuidance`; `OfficeAgentTools.Guide(topic)` returns a guide.
+- **Compact results.** `ResponseFormat=Compact` writes the same results in fewer tokens: each
+  result is encoded once rather than as a JSON string holding JSON, quotes and non-ASCII text
+  are written as themselves rather than as `\uXXXX`, null values and empty lists are left out,
+  a read leaves out the outline beside the paragraphs it repeats, and in the full profile a
+  result leaves out the `summary` beside the `changes` it repeats. Reading the sample contract
+  is 37% smaller, and 62% smaller in Russian. It is the default for the Copilot profile and the
+  new Edit profile; the full profile keeps `Standard`, the 1.4 bytes, until 2.0.
+- **An Edit tool profile.** `ToolProfile=Edit` publishes the seven plan tools an agent needs to
+  open, read and edit documents (`get_guide`, `list_documents`, `open_document`,
+  `find_in_document`, `preview_plan`, `apply_plan`, `edit_document`) with short instructions and
+  compact results: about 17,300 characters with each request instead of 59,500. The Azure
+  template accepts `toolProfile` `Edit`. In the library, `OfficeAgentToolProfile.Edit` with
+  `OfficeAgentTools.EditPromptGuidance`.
+- **See the pages.** `render_document` returns pages of a Word, PowerPoint or Excel document as
+  PNG images, and `render_preview` applies a plan in memory, saves nothing, and returns the pages
+  that look different, so an agent can see an overflowing placeholder or a table broken across a
+  page before it applies the plan. Set `OfficeAgent:Rendering:Backend` to `Local` (LibreOffice on
+  this machine), `Sandbox` (a fresh locked-down container per render) or `Remote` (the renderer
+  service). The full and Edit profiles publish them; a call returns at most 3 pages at 96 DPI by
+  default. In the library, `OfficeAgentToolsOptions.Renderer`, `RenderDpi` and
+  `MaximumRenderedPages`, and `OfficeAgentClient.ApplyWithoutSavingAsync`.
+- **A published renderer image.** `ghcr.io/ilia-sokolov/officeagent-renderer` is released with
+  each version: LibreOffice and PDFium, with no Poppler, so it can be published. It runs one
+  container per render, as before, or as a service with `--serve` and a key. The Azure
+  template's new `rendering` parameter deploys it as an internal container app beside the server.
+- **PDFium.** `LibreOfficeRendererOptions.Rasterizer` chooses `Pdfium` (BSD licensed, shipped in
+  the package for Windows, Linux and macOS on x64 and arm64) or `Pdftoppm`, which stays the
+  default. `RenderOptions.FirstPage` and `LastPage` render part of a document, and
+  `RenderResult.DocumentPageCount` says how many pages it has.
+- **The sandboxed renderer is part of the package.** `SandboxedDocumentRenderer` and
+  `SandboxLimits` moved from the deployment reference into `OfficeAgent.Rendering`, in the
+  `OfficeAgent.Rendering` namespace, and default to the published image. `RemoteDocumentRenderer`
+  sends documents to the renderer service.
+- **Review before saving in Microsoft 365 Copilot.** With `ToolProfile=Copilot`, the new
+  `ReviewBeforeSave` setting makes `revise_document` and `update_workbook` preview instead of
+  saving. Microsoft 365 Copilot shows their result in the review view with Apply and Discard, and
+  only Apply saves, through `apply_reviewed_plan`, if the document is unchanged since the
+  preview. The result carries a `review` block with the plan as previewed, its targets bound and
+  the document's snapshot added. Off by default; it needs `ReviewApp`, and any other profile stops
+  the server at startup. In the library, set `OfficeAgentToolsOptions.ReviewBeforeSave`.
+- **The review shows each change in the document, and the person chooses.** For
+  `revise_document` the view shows the heading, the paragraph with the old text struck through
+  and the new text underlined, the paragraphs around it and the comment; for `update_workbook`,
+  each cell in a small grid with its row and column labels, its old and new value and the
+  difference. Each change has a Keep switch, its replacement text, comment or value is edited in
+  place, and Apply saves only the kept changes ("Apply 2 of 3"). A strip shows where each change
+  sits in the document; the changes show as markup, final or original text; the keyboard moves,
+  keeps, edits and applies; and after Apply the view lists what was saved and left out. The server validates the chosen plan in full and still saves it
+  only if the document is unchanged since the preview, and the view tells the model what was left
+  out or edited. The `review` block carries the changes as `items`.
+- **A retried Copilot save is not applied twice.** `revise_document` and `update_workbook`
+  recognise the same request from the same user on the same source within 15 minutes of a save,
+  while the document is still as that save left it, and answer with the first result and
+  `alreadySaved: true`. A comment is no longer added twice, and a retried replacement no longer
+  reports its text as not found. Several instances share the record through the new
+  `RecentSaves:StoreUri`, which the Azure template sets when `maxReplicas` is above 1. In the
+  library, `OfficeAgentTools.RecentSaves` takes a shared `IRecentSaveStore`.
+
+### Fixed
+
+- **The review view keeps its buttons in sight.** It reports its height whenever it changes, so a
+  host that narrows the frame no longer cuts off Apply and Discard.
+- **`revise_document` can replace a text and comment on it in one change.** A change with both
+  `replaceWith` and `comment` was refused with `anchor-not-found`, because the comment looked for
+  the new text before it existed. The comment now anchors on the text being replaced.
+- **The Azure template's default deployment can save Copilot edits.** It set
+  `RequirePlanSnapshot=true` with the Copilot profile, under which `revise_document` and
+  `update_workbook` were refused with a message naming `inspect_document`, a tool that profile
+  does not have. The template now sets it only with `toolProfile` `Full`, and adds
+  `reviewBeforeSave`. Under `RequirePlanSnapshot`, the two tools now say that the server needs
+  `ReviewBeforeSave` or the setting off, and save nothing.
+
 ## 1.4.1 - 2026-12-15
 
 ### Security

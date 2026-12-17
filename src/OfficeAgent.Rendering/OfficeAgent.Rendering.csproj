@@ -9,4 +9,13 @@
     <ProjectReference Include="..\OfficeAgent.Abstractions\OfficeAgent.Abstractions.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- PDFium for PdfRasterizer.Pdfium: Apache-2.0 builds of Google's BSD-licensed PDFium,
+         without V8. The platform packages, not the bblanchon.PDFium meta package, which also
+         brings Android, iOS and WebAssembly builds. -->
+    <PackageReference Include="bblanchon.PDFium.Linux" Version="161.0.8206" />
+    <PackageReference Include="bblanchon.PDFium.macOS" Version="161.0.8206" />
+    <PackageReference Include="bblanchon.PDFium.Win32" Version="161.0.8206" />
+  </ItemGroup>
+
 </Project>

@@ -1,13 +1,20 @@
-# Sandboxed renderer reference
+# Renderer image
 
-A tested way to run the optional renderer on untrusted documents. Each render runs in a fresh,
-locked-down Linux container. The document goes in on stdin and the page images come out on
-stdout, so the container needs no network and no host mount. Rendering stays optional: nothing
-outside `OfficeAgent.Rendering` depends on it, and structural preview works without it.
+The image that renders Word, PowerPoint and Excel pages for documents you do not trust,
+published with each release as `ghcr.io/ilia-sokolov/officeagent-renderer:<version>`. LibreOffice
+writes a PDF and PDFium turns it into PNG pages. It runs two ways:
 
-This is a deployment reference, not a supported library type. Copy
-[`host/SandboxedDocumentRenderer.cs`](host/SandboxedDocumentRenderer.cs) into your host and
-register it as the `IDocumentRenderer`. Discovery then reports `renderingAvailable: true`.
+- **One container per render** (`SandboxedDocumentRenderer` in `OfficeAgent.Rendering`, the MCP
+  server's `Sandbox` backend). The document goes in on stdin and the page images come out on
+  stdout, so the container needs no network and no host mount, and is removed after the render.
+  This is the isolation the checklist below proves.
+- **As a service** (`--serve`, `RemoteDocumentRenderer`, the MCP server's `Remote` backend), for
+  a host with no container engine, such as an Azure container app. It renders each request in a
+  fresh LibreOffice profile, but the container lives across requests; see
+  [residual risks](#residual-risks).
+
+Rendering stays optional: structural preview works without it. Register either renderer as the
+`IDocumentRenderer` and discovery reports `renderingAvailable: true`.
 
 ## What it contains
 
@@ -15,8 +22,7 @@ register it as the `IDocumentRenderer`. Discovery then reports `renderingAvailab
 | --- | --- |
 | `Dockerfile` | The image. Base image pinned by digest, every package pinned by version |
 | `officeagent-hardening.xcd` | LibreOffice registry layer, finalized so no profile can override it |
-| `worker/` | The in-container worker: bounded stdin request, `LibreOfficeDocumentRenderer`, JSON result on stdout |
-| `host/SandboxedDocumentRenderer.cs` | The host side: an `IDocumentRenderer` that runs one container per render |
+| `worker/` | The in-container worker: bounded stdin request, `LibreOfficeDocumentRenderer` with PDFium, JSON result on stdout; or the same over HTTP with `--serve` |
 | `test/officeagent-permissive.xcd` | Test only: the control image for the hardening tests. Never deploy it |
 
 ## Build
@@ -32,8 +38,24 @@ LibreOffice and Poppler builds the image pins. The bundled runtime is the one th
 the SDK doing the publish, so runtime security fixes reach the image only when you rebuild it
 with a current .NET 10 SDK.
 
-Build the image yourself. It contains GPL-licensed Poppler, so redistributing it carries GPL
-obligations; see [Provenance](#provenance).
+Or pull the published image, pinned by digest:
+
+```bash
+docker pull ghcr.io/ilia-sokolov/officeagent-renderer:1.5.0
+```
+
+## As a service
+
+```bash
+docker run -d -p 8080:8080 -e OFFICEAGENT_RENDERER_KEY=<a key of 32 characters or more> \
+  ghcr.io/ilia-sokolov/officeagent-renderer:1.5.0 --serve
+```
+
+`POST /render` takes the stdin protocol as its body with `Authorization: Bearer <key>` and
+returns the same JSON; `GET /healthz` answers `ok`. A replica renders one document at a time
+(`OFFICEAGENT_RENDERER_CONCURRENCY` raises it) and answers 429 when busy. The service keeps to
+its own ceilings whatever the caller asks: 2 minutes, 100 MiB in, 200 pages, 100 MiB out, 36 to
+300 DPI. Run it on an internal address only, as the Azure template does.
 
 The pins make the build fail rather than drift when Debian supersedes a security update. When
 that happens, update the pins, rebuild, and rerun the reference tests as a recorded change.
@@ -77,6 +99,12 @@ output.
   included, but cannot prove the settings are the reason. Treat them as defense in depth.
 - **The container is the boundary, not a guarantee against a kernel or engine escape.** It
   protects the host as far as the container runtime does.
+- **The service shares one container across requests.** With `--serve`, every document runs in
+  a fresh LibreOffice profile and scratch directory, but a document that compromised LibreOffice
+  could stay in the container and see the documents rendered after it. The checklist above
+  applies to one container per render. Use the service for documents from your own
+  organization, keep it on an internal address with no outbound network, and restart replicas
+  regularly; use one container per render for documents from outside.
 - **Pagination is LibreOffice's**, and can differ from Word's; see [rendering](../../docs/rendering.md).
 
 ## Portability
@@ -93,9 +121,13 @@ claimed.
 | `debian:bookworm-slim` | `sha256:3783cc01769c7b2b1b83a5c5ad96c815348e28ed7da68e2e3687004faa906251` (Debian 12.15) | Debian packages under their own licences |
 | .NET runtime, bundled with the worker | The runtime of the SDK that publishes it (10.0.5 with SDK 10.0.201) | MIT |
 | LibreOffice (`libreoffice-*-nogui`) | `4:7.4.7-1+deb12u14`, reporting `LibreOffice 7.4.7.2` | MPL-2.0, Apache-2.0 |
-| Poppler (`poppler-utils`) | `22.12.0-2+deb12u3`, reporting `pdftoppm version 22.12.0` | GPL-2 or GPL-3 |
+| PDFium (`bblanchon.PDFium.Linux` NuGet package, in the worker) | `161.0.8206`, built without V8 or XFA | BSD-3-Clause (PDFium), Apache-2.0 (the build) |
 | `fonts-dejavu-core` | `2.37-6` | Bitstream Vera, GPL-2+ |
 | `fonts-liberation2` | `2.1.5-1` | SIL OFL 1.1, GPL-2+ |
 | `fontconfig` | `2.14.1-4` | permissive (Keith Packard notice) |
 
 Licences were read from `/usr/share/doc/*/copyright` in the built image.
+
+The Debian packages in the published image are unmodified builds from Debian, whose sources
+Debian publishes for each pinned version. The image adds the worker, which is MIT licensed, and
+PDFium.

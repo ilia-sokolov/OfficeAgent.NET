@@ -728,6 +728,32 @@ public sealed partial class OfficeAgentClient
             cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Applies a plan to a provider document in memory and returns the edited document in
+    /// <see cref="ApplyResult.Output"/> without saving it anywhere, for example to render the
+    /// pages a plan would change before anyone applies it. Nothing is written through the
+    /// provider and the receipt has no output reference.
+    /// </summary>
+    public async Task<ApplyResult> ApplyWithoutSavingAsync(
+        string connectionId,
+        string documentId,
+        DocumentPlan plan,
+        CancellationToken cancellationToken = default)
+    {
+        if (DocumentPlanCompatibility.RejectedResult(plan) is { } rejected)
+            return rejected;
+
+        var reference = ReferenceFor(connectionId, documentId);
+        plan = await ResolveImageReferencesAsync(plan, cancellationToken).ConfigureAwait(false);
+        var provider = _providers.Resolve(reference);
+        using var content = await OpenWithTelemetryAsync(provider, reference, cancellationToken).ConfigureAwait(false);
+        return await ApplyAsync(
+            new StreamHandle(content.Stream, content.Reference.Name),
+            plan,
+            WithCalculation(Attributed(dryRun: false, explicitActor: null), provider),
+            cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>Commits a plan and saves the result through the selected provider.</summary>
     public Task<ProviderApplyResult> CommitAsync(
         DocumentReference reference,

@@ -7,11 +7,16 @@
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <AssemblyName>officeagent-render-worker</AssemblyName>
     <!-- The worker runs only inside the renderer image. Microsoft publishes no .NET 10 image on
-         Debian 12, whose LibreOffice and Poppler builds the image pins, so the worker carries its
+         Debian 12, whose LibreOffice build the image pins, so the worker carries its
          own .NET 10 runtime instead of relying on a runtime image. -->
     <RuntimeIdentifier>linux-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- For the service mode the Remote rendering backend calls. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\src\OfficeAgent.Rendering\OfficeAgent.Rendering.csproj" />

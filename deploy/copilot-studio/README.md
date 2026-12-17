@@ -29,7 +29,7 @@ template's authentication or your own gateway. It needs these settings; the Azur
 | Setting | Value | Why |
 | --- | --- | --- |
 | `OfficeAgent__StrictToolSchemas` | `false` | Copilot Studio asks the user for every required input the model leaves out |
-| `OfficeAgent__RequirePlanSnapshot` | `true` | A retried call cannot apply the same plan twice |
+| `OfficeAgent__RequirePlanSnapshot` | `true` with `ToolProfile=Full`; `false` with `ToolProfile=Copilot` | A retried call cannot apply the same plan twice. The Copilot profile builds each plan inside the call, so it refuses every direct save under this setting |
 
 Edit the file you are using and replace the placeholders:
 

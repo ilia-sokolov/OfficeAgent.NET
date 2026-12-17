@@ -69,8 +69,9 @@ public sealed class HardeningTests
     [Fact]
     public void The_backend_is_the_pinned_version()
     {
-        var versions = Sandbox.Probe("soffice --version; pdftoppm -v 2>&1 | head -1");
+        var versions = Sandbox.Probe("soffice --version; ls /opt/officeagent/worker/libpdfium.so; command -v pdftoppm || echo no-poppler");
         Assert.Contains("LibreOffice 7.4.7.2", versions.Stdout);
-        Assert.Contains("pdftoppm version 22.12.0", versions.Stdout);
+        Assert.Contains("libpdfium.so", versions.Stdout);
+        Assert.Contains("no-poppler", versions.Stdout);
     }
 }

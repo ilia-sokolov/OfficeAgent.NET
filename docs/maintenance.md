@@ -91,7 +91,7 @@ Every package reference in `src`, from its project file. There is no central
 | `OfficeAgent.Excel` | `DocumentFormat.OpenXml` 3.5.1, **`ExcelNumberFormat` 1.1.0** (new in 1.3, MIT), `Microsoft.Extensions.DependencyInjection.Abstractions` 8.0.2; `Microsoft.Bcl.TimeProvider` 8.0.1 on netstandard2.0 |
 | `OfficeAgent.Excel.Calculation` | `ClosedXML` `[0.105.1, 0.106.0)`, `DocumentFormat.OpenXml` 3.5.1, `Microsoft.Extensions.DependencyInjection.Abstractions` 8.0.2 |
 | `OfficeAgent.AgentFramework` | `Microsoft.Extensions.AI` and `Microsoft.Extensions.AI.Abstractions` 10.11.0 |
-| `OfficeAgent.Rendering` | None; it starts LibreOffice and Poppler as external processes |
+| `OfficeAgent.Rendering` | PDFium native builds (`bblanchon.PDFium.Linux`, `.macOS`, `.Win32`); it starts LibreOffice, and Poppler when chosen, as external processes |
 | `OfficeAgent.SharePoint`, `OfficeAgent.IManage`, `OfficeAgent.GoogleDrive`, `OfficeAgent.Box` | `Microsoft.Extensions.DependencyInjection.Abstractions` 8.0.2; `System.Text.Json` 8.0.6 and `System.Net.Http` 4.3.4 on netstandard2.0. No vendor SDK: each calls its service's REST API |
 | `OfficeAgent.AzureBlob` | **`Azure.Storage.Blobs` 12.30.1** and **`Azure.Identity` 1.21.0** (new in 1.3), `Microsoft.Extensions.DependencyInjection.Abstractions` 10.0.9, which matches what `Azure.Core` brings |
 | `OfficeAgent.AmazonS3` | **`AWSSDK.S3` 4.0.104.4** (new in 1.3), `Microsoft.Extensions.DependencyInjection.Abstractions` 8.0.2; `System.Text.Json` 8.0.6 on netstandard2.0 |

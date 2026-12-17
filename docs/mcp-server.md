@@ -293,13 +293,25 @@ A connection whose value cannot be read - a `MaximumBytes` that is not a number,
 | `EphemeralConnectionId` | empty | Id of a session connection whose documents the server holds in memory for the life of the process - `"session"` by convention. Adds `import_document_content` / `export_document_content` and makes the ordinary connection-addressed tools usable with no storage. With no configuration of any kind, the effective value is `session`. |
 | `EphemeralMaximumTotalBytes` | 100 MB | Total the session connection may hold at once. The store is process memory, so this bound is what keeps a long session from growing without limit. |
 | `EphemeralCalculateFormulas` / `EphemeralRejectFormulaErrors` | `false` / `false` | Calculation for the session connection, as `FileSystemConnections[n]:CalculateFormulas` and `RejectFormulaErrors` do for a folder. Applies to the zero-configuration session connection too. See [formula calculation](excel.md#formula-calculation). |
-| `ToolProfile` | `Full` | Which tools the server publishes. `Full` is every tool below. `Copilot` is ten job-shaped tools with flat arguments and short instructions, for Microsoft Copilot Studio and Microsoft 365 Copilot; see [the Copilot profile](#the-copilot-profile). Any other value stops the server at startup. |
+| `ToolProfile` | `Full` | Which tools the server publishes. `Full` is every tool below. `Copilot` is ten job-shaped tools with flat arguments and short instructions, for Microsoft Copilot Studio and Microsoft 365 Copilot; see [the Copilot profile](#the-copilot-profile). `Edit` is the seven plan tools an agent needs to open, read and edit documents, with short instructions; see [the Edit profile](#the-edit-profile). Any other value stops the server at startup. |
+| `Guidance` | `OnDemand` | How much editing guidance goes out with every request, full profile only. `OnDemand` sends short instructions and a short `preview_plan`, and publishes `get_guide` and one `officeagent://guide/{topic}` resource per topic (`word`, `powerpoint`, `excel`, `operations`, `plan`) for the rest, which halves the text sent with each request. `Full` sends every rule and example each time, as 1.4 did. Any other value stops the server at startup. |
+| `ResponseFormat` | empty | How tool results are written. `Standard` is the same bytes as 1.4. `Compact` is the same results in fewer tokens: each result is encoded once rather than as a JSON string holding JSON, quotes and non-ASCII text are written as themselves rather than as `\uXXXX`, null values and empty lists are left out, a read leaves out the outline when it returns the paragraphs the outline repeats, and in the full profile a result leaves out the Markdown `summary` beside the `changes` it repeats. A read is about 37% smaller in English and 60% smaller in Russian. Empty means `Compact` for the Copilot and Edit profiles and `Standard` for the full profile; 2.0 makes `Compact` the default everywhere. Any other value stops the server at startup. |
+| `Rendering:Backend` | `None` | Where `render_document` and `render_preview` render pages; `None` publishes neither, and the Copilot profile never has them. `Local` runs LibreOffice on this machine and PDFium in this process, for documents you trust; nothing to install besides LibreOffice. `Sandbox` runs the renderer image (`ghcr.io/ilia-sokolov/officeagent-renderer` at this release) in a fresh, locked-down container per render, for documents you do not trust; it needs a Linux container engine. `Remote` sends documents to that image running as a service, as the Azure template's `rendering` parameter deploys it. Any other value, or a `Remote` backend without its endpoint and key, stops the server at startup. See [visual rendering](rendering.md). |
+| `Rendering:LibreOfficePath` | empty | The LibreOffice command for `Local`. Empty finds `soffice` on `PATH`, or in its usual place on Windows and macOS. |
+| `Rendering:Image` | empty | The renderer image for `Sandbox`. Empty uses the image of this release; pin a digest in production. |
+| `Rendering:ContainerEngine` | `docker` | The container engine command for `Sandbox`. |
+| `Rendering:Endpoint` | empty | The renderer service's https address for `Remote`. |
+| `Rendering:ApiKey` | empty | The renderer service's key for `Remote`, its `OFFICEAGENT_RENDERER_KEY`. Keep it in a secret store. |
+| `Rendering:Dpi` | `96` | Resolution of rendered pages, 36 to 300. |
+| `Rendering:MaximumPages` | `3` | Page images one render call returns at most, 1 to 10. |
 | `StrictToolSchemas` | `true` | List every tool parameter as required, including those with a default, as OpenAI strict function calling requires. Set `false` for Microsoft Copilot Studio, which asks the user for every required input the model leaves out and cannot send an empty string: under strict schemas it asks for a `newName` before every in-place save. With `false`, parameters that have a default are optional; nothing else in the schemas changes. |
 | `RevisionAuthorFromActor` | `false` | Author tracked changes and comments with the signed-in user's display name on an `onBehalfOf` SharePoint connection. The plan's author stays on the receipt. Without a signed-in user nothing changes. See [identity](deployment.md#authentication--identity). |
-| `RequirePlanSnapshot` | `false` | Refuse a `preview_plan`, `apply_plan` or `edit_document` plan without a non-empty `snapshot.eTag`, with `snapshot-required`, before the document is read. `edit_documents` is refused outright, because one plan cannot carry a snapshot for several documents. A plan bound to its snapshot is refused as `stale-snapshot` once the document changes, so a retried call cannot apply the same plan twice - for example, append a table row a second time. Turn it on so that holds even when the model forgets to copy the snapshot. |
+| `RequirePlanSnapshot` | `false` | Refuse a `preview_plan`, `apply_plan` or `edit_document` plan without a non-empty `snapshot.eTag`, with `snapshot-required`, before the document is read. `edit_documents` is refused outright, because one plan cannot carry a snapshot for several documents. A plan bound to its snapshot is refused as `stale-snapshot` once the document changes, so a retried call cannot apply the same plan twice - for example, append a table row a second time. Turn it on so that holds even when the model forgets to copy the snapshot. The Copilot profile's `revise_document` and `update_workbook` build their plan inside each call, so a retry would build a new one; under this setting they refuse with `snapshot-required` and save nothing, unless `ReviewBeforeSave` is on, where Apply carries the snapshot of the preview. |
 | `RequireSensitivityLabel` | `false` | Make documents only from templates that carry a Microsoft Purview sensitivity label. A label is kept on every save, so the new document carries the template's label; a template without one is refused with `sensitivity-label-required` and nothing is written. Results of `create_document` from a template and `fill_template` name the label the new document carries as `sensitivityLabel` (`{id, name}`, or null). |
 | `ReviewApp` | `true` | Offer the review view to hosts that support MCP Apps: `preview_plan`'s result is shown as a page with Apply and Discard, and Apply saves through `apply_reviewed_plan` only if the document is unchanged since the preview. Full profile only. See [review before it is saved](#review-before-it-is-saved). |
+| `ReviewBeforeSave` | `false` | With `ToolProfile=Copilot`, make `revise_document` and `update_workbook` preview instead of saving: the host shows their result in the review view, and only the person's Apply saves, through `apply_reviewed_plan`, if the document is unchanged since the preview. For Microsoft 365 Copilot, which shows MCP Apps. Needs `ReviewApp`; on with any other profile, the server stops at startup. Leave it off for a host that does not show MCP Apps, where nothing would ever be saved. See [review before it is saved](#review-before-it-is-saved). |
 | `StatelessHttp` | `false` | Serve HTTP with no MCP session, every request on its own, so several instances can run behind a load balancer. Use it with `RegistrationStoreUri` on SharePoint connections. A session connection (`EphemeralConnectionId`) cannot be used with it. See [running for an organization](#running-for-an-organization). |
+| `RecentSaves:StoreUri` / `RecentSaves:ManagedIdentityClientId` | empty / empty | An https Azure Blob Storage container URL where the Copilot profile's `revise_document` and `update_workbook` remember their saves for 15 minutes, so a retry that reaches another instance is still recognised (see [the Copilot profile](#the-copilot-profile)). One small blob per save under `recent-saves/`: versions, hashes, the document's name, link and ids, and a change count, never content. Delete them after a day with a lifecycle rule. Empty keeps them in process memory, which is enough for one instance. |
 | `Receipts:StoreUri` / `Receipts:ManagedIdentityClientId` | empty / empty | An https Azure Blob Storage container URL that every committed receipt is copied to, one blob each, written once. The identity is a user-assigned client id, `system`, or empty for `DefaultAzureCredential`. |
 | `AccessRules[n]:ConnectionId` / `ReadGroups` / `WriteGroups` | empty | Which Entra groups or app roles may read, and which may also write, each connection. Needs `TrustEasyAuthPrincipal`. See [running for an organization](#running-for-an-organization). |
 | `TrustEasyAuthPrincipal` | `false` | Read the signed-in user from the `X-MS-CLIENT-PRINCIPAL` header Container Apps or App Service authentication sets. Only behind authentication that refuses unauthenticated requests, which removes the header from incoming requests. |
@@ -484,8 +496,9 @@ settings behind it.
   The server then gets a token for its managed identity and presents it in place of
   `ClientSecret` in the On-Behalf-Of exchange.
 - **More than one instance.** Turn on `StatelessHttp` and give each SharePoint connection the same
-  `RegistrationStoreUri`, so a document id one instance hands out resolves on every other. The
-  identity needs Storage Blob Data Contributor on the container.
+  `RegistrationStoreUri`, so a document id one instance hands out resolves on every other. With
+  the Copilot profile, also set `RecentSaves:StoreUri`, so a retried save is recognised on any
+  instance. The identity needs Storage Blob Data Contributor on the containers.
 - **A record of every write.** `Receipts:StoreUri` copies each committed receipt (the plan, input
   and output hashes, the signed-in user, the output reference; never document content) to a blob
   that is written once. Put a time-based retention policy on the container and the record cannot
@@ -528,7 +541,7 @@ and open-world hints. The read-only tools change nothing outside the call. `appl
 destructive because they save over a document in place; the other writing tools only add documents or registrations. The [wire contract](wire-contract.md#tools) lists
 every tool's annotations.
 
-The MCP toolset is the projection of [the agent-integration surface](agent-integration.md): `describe_capabilities`, `inspect_document`, `find_in_document`, `preview_plan`, `apply_plan`, `compare_documents`, and `preview_document_merge`; `AllowRegistration` independently adds `register_document` / `remove_document`, the composites `open_document` / `edit_document` / `edit_documents` / `refresh_document`, and the read-only `list_documents` / `find_templates`, while `AllowCreation` adds `create_document`, the template trio `discover_template` / `preview_template_batch` / `populate_template_batch`, and `merge_documents` when at least one connection allows a creatable extension - `.docx`, `.pptx`, or `.xlsx` (SharePoint, iManage, Google Drive and Box also require their creation folder). Either opt-in adds `list_connections`, which returns `{connectionId, provider, canCreateDocuments, allowedExtensions, defaultChangeMode, defaultChangeGranularity, calculatesFormulas, listable, templatesFolder, templateLocation, readOnly}` entries. `listable` says `list_documents` works on the connection; `templateLocation` is `organization`, `workgroup`, `personal`, `connection` or null; `readOnly` is null where configuration does not say. `provider` is `filesystem`, `sharepoint`, `imanage`, `googledrive`, `box`, `azureblob`, `amazons3` or `session`. `canCreateDocuments` means the connection is configured for at least one creatable format; it is not a permission check or a readiness probe. `register_document` and `open_document` describe only the sources of the providers that are configured. The higher-level workflow contracts and their limits are documented in [template population and comparison](document-workflows.md) and [Word document assembly](document-assembly.md).
+The MCP toolset is the projection of [the agent-integration surface](agent-integration.md): `describe_capabilities`, `inspect_document`, `find_in_document`, `preview_plan`, `apply_plan`, `compare_documents`, and `preview_document_merge`, plus `get_guide` under `Guidance=OnDemand` (the default) and the read-only `render_document` / `render_preview` when `Rendering:Backend` is set; `AllowRegistration` independently adds `register_document` / `remove_document`, the composites `open_document` / `edit_document` / `edit_documents` / `refresh_document`, and the read-only `list_documents` / `find_templates`, while `AllowCreation` adds `create_document`, the template trio `discover_template` / `preview_template_batch` / `populate_template_batch`, and `merge_documents` when at least one connection allows a creatable extension - `.docx`, `.pptx`, or `.xlsx` (SharePoint, iManage, Google Drive and Box also require their creation folder). Either opt-in adds `list_connections`, which returns `{connectionId, provider, canCreateDocuments, allowedExtensions, defaultChangeMode, defaultChangeGranularity, calculatesFormulas, listable, templatesFolder, templateLocation, readOnly}` entries. `listable` says `list_documents` works on the connection; `templateLocation` is `organization`, `workgroup`, `personal`, `connection` or null; `readOnly` is null where configuration does not say. `provider` is `filesystem`, `sharepoint`, `imanage`, `googledrive`, `box`, `azureblob`, `amazons3` or `session`. `canCreateDocuments` means the connection is configured for at least one creatable format; it is not a permission check or a readiness probe. `register_document` and `open_document` describe only the sources of the providers that are configured. The higher-level workflow contracts and their limits are documented in [template population and comparison](document-workflows.md) and [Word document assembly](document-assembly.md).
 
 `list_documents(connectionId, folder, nameContains, extensions, recursive, templates, maximumResults, continuation)`
 lists a connection without registering anything and returns
@@ -614,6 +627,53 @@ support MCP Apps keep it from the model; elsewhere it is one more tool that appl
 that check. The view is a single self-contained page: it loads nothing from elsewhere and shows
 document text as text. Turn it off with `ReviewApp: false`.
 
+In the [Copilot profile](#the-copilot-profile), `ReviewBeforeSave: true` makes `revise_document`
+and `update_workbook` preview instead of saving, and links both to the view. Their result has
+`saved: false` and a `review` block: the connection, the document id, the plan as previewed
+(every `find` bound to the paragraph it matched, the document's snapshot added) and the
+preview's `inputSha256`. Apply sends that block to `apply_reviewed_plan`, which saves with the
+same check; `saveAsCopy=true` makes Apply save a new copy. The two tools are then published as
+non-destructive, because they save nothing; Microsoft 365 Copilot still asks the person to
+confirm the call, because they are not read-only (they register the document). Microsoft 365
+Copilot shows the view; leave the setting off
+for Copilot Studio and any other host that does not, where Apply would never be offered.
+`fill_template`, `build_deck` and `save_attachment` make new files and still save directly.
+
+The view shows these two tools' changes one by one, in the document. For a revision it shows the
+heading the change is under, the paragraph before, the paragraph itself with the old text struck
+through and the new text underlined, the paragraph after, and the comment. For a workbook it
+shows each cell in a small grid with its row and column labels (the cells in column A and row
+1), the old value and the new one, with the difference for numbers. Each change has a Keep
+switch, and its replacement text, comment or cell value can be edited in place (a value starting
+with `=` becomes a formula); Apply then reads "Apply 2 of 3" and saves only the kept changes,
+with the edits. A strip above the changes marks where each one sits in the document, the view
+can show them as markup, as the final text or as the original, and the keyboard moves between
+changes (arrows), keeps or leaves one out (Space), edits (E) and applies (Ctrl+Enter). After
+Apply it lists what was saved and what was left out. The `review` block carries this as `items`,
+at most 50: each names the plan operations it covers (`ops`, indexes into `planJson`), what the
+document reads there (`excerpt`, with `position` from 0 at the start of the document to 1 at its
+end, for a revision; `sheet`, `cell`, `row`, `column`, `before` and `after` for a cell) and the
+editable fields (`edits`: an operation index, the field, a label and the value). The view keeps
+the operations of the kept items, writes the edited values into them, and sends that plan to
+`apply_reviewed_plan`, which validates it in full like any plan and saves it only if the
+document is unchanged since the preview. The view tells the model which changes the person left
+out or edited. Without `items` (a larger review, or when the excerpts could not be read) the view
+lists the changes and Apply saves them all.
+With `RequirePlanSnapshot` on, `ReviewBeforeSave` is the only way these two tools save: Apply
+carries the preview's snapshot, so a repeated Apply is refused as `stale-snapshot`.
+
+### The Edit profile
+
+`ToolProfile=Edit` is for an agent that only edits documents. It publishes `get_guide`,
+`list_documents`, `open_document`, `find_in_document`, `preview_plan`, `apply_plan` and
+`edit_document`, plus `apply_reviewed_plan` when the review view is on and `list_connections`.
+Its instructions are the short core and a paragraph on how those tools fit together, its
+`preview_plan` lists the common operations, and `get_guide` returns the rest. Results are
+compact unless `ResponseFormat=Standard`. Instructions and tool definitions come to about 17,300
+characters a request, against about 59,500 for the full profile in 1.4. It needs
+`AllowRegistration`, because its tools open documents by source. With a rendering backend it
+also publishes `render_document` and `render_preview`.
+
 ### The Copilot profile
 
 Copilot Studio and Microsoft 365 Copilot pick among a few tools by their descriptions and do not
@@ -642,6 +702,19 @@ whether anything was saved, and `errors` with the same codes the full profile re
 `AllowRegistration` gates the tools that open a file and `AllowCreation` those that make one;
 access policy, read-only connections and the other settings apply as in the full profile.
 Array arguments sent as JSON text are read as the array.
+
+A host may retry a call that timed out although the first attempt saved. `revise_document` and
+`update_workbook` recognise such a retry: the same request from the same user on the same source,
+within 15 minutes of a save, while the document still has the version or the exact bytes that save
+left. They answer it with the first save's document, `alreadySaved: true` and a summary saying
+nothing was applied again, so a comment is not added twice and a repeated replacement is not
+reported as text not found. With `saveAsCopy=true` the unchanged source is compared, and a retry
+returns the copy already made. If the document changed in between, the request is applied again.
+The record is kept in process memory, or in `RecentSaves:StoreUri` when several instances run.
+
+Set `StrictToolSchemas=false` with this profile for Microsoft 365 Copilot too: with strict schemas,
+Copilot reported tool calls as failed without sending them to the server. To have people approve edits in Copilot before anything is saved, add
+`ReviewBeforeSave=true`; see [review before it is saved](#review-before-it-is-saved).
 
 ## Documents with no storage
 

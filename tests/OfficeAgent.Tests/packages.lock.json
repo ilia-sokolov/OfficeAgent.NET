@@ -134,6 +134,21 @@
           "System.IO.Hashing": "10.0.9"
         }
       },
+      "bblanchon.PDFium.Linux": {
+        "type": "Transitive",
+        "resolved": "161.0.8206",
+        "contentHash": "xzaR5578Lme+YTsA+QLe17YY9ALkTey7j3UYEuzQWTJJ1+J3VEY+g4TLE5gpCTFVdpI1fV3W/c+kQK6s9AC5rg=="
+      },
+      "bblanchon.PDFium.macOS": {
+        "type": "Transitive",
+        "resolved": "161.0.8206",
+        "contentHash": "2MraB0Ut2c9mfsYTtgf1uT8lBJcRH0JdXM6e5STmpeAKAwZWnCfgWPe+TwGpWV61EvyFfEkDF26qkUcOrDELfg=="
+      },
+      "bblanchon.PDFium.Win32": {
+        "type": "Transitive",
+        "resolved": "161.0.8206",
+        "contentHash": "dihY/yir6tgtLGjIZ3SzKsdhoJi9Qhj1/fVOGFiLz83Pr9CT0hVMv81byd/GYqKpmtfSyXY6YMynNgs90fU2uQ=="
+      },
       "ClosedXML": {
         "type": "Transitive",
         "resolved": "0.105.1",
@@ -539,8 +554,8 @@
       "hostedgateway": {
         "type": "Project",
         "dependencies": {
-          "OfficeAgent.AgentFramework": "[1.3.2, )",
-          "OfficeAgent.Mcp": "[1.3.2, )"
+          "OfficeAgent.AgentFramework": "[1.4.1, )",
+          "OfficeAgent.Mcp": "[1.4.1, )"
         }
       },
       "officeagent.abstractions": {
@@ -551,10 +566,10 @@
         "dependencies": {
           "Microsoft.Extensions.AI": "[10.11.0, )",
           "Microsoft.Extensions.AI.Abstractions": "[10.11.0, )",
-          "OfficeAgent.Abstractions": "[1.3.2, )",
-          "OfficeAgent.Core": "[1.3.2, )",
-          "OfficeAgent.PowerPoint": "[1.3.2, )",
-          "OfficeAgent.Word": "[1.3.2, )"
+          "OfficeAgent.Abstractions": "[1.4.1, )",
+          "OfficeAgent.Core": "[1.4.1, )",
+          "OfficeAgent.PowerPoint": "[1.4.1, )",
+          "OfficeAgent.Word": "[1.4.1, )"
         }
       },
       "officeagent.amazons3": {
@@ -562,29 +577,29 @@
         "dependencies": {
           "AWSSDK.S3": "[4.0.104.4, )",
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[8.0.2, )",
-          "OfficeAgent.Abstractions": "[1.3.2, )",
-          "OfficeAgent.Core": "[1.3.2, )"
+          "OfficeAgent.Abstractions": "[1.4.1, )",
+          "OfficeAgent.Core": "[1.4.1, )"
         }
       },
       "officeagent.apidocs": {
         "type": "Project",
         "dependencies": {
-          "OfficeAgent.Abstractions": "[1.3.2, )",
-          "OfficeAgent.AgentFramework": "[1.3.2, )",
-          "OfficeAgent.AmazonS3": "[1.3.2, )",
-          "OfficeAgent.AzureBlob": "[1.3.2, )",
-          "OfficeAgent.Box": "[1.3.2, )",
-          "OfficeAgent.Bridge": "[1.3.2, )",
-          "OfficeAgent.Core": "[1.3.2, )",
-          "OfficeAgent.Excel": "[1.3.2, )",
-          "OfficeAgent.Excel.Calculation": "[1.3.2, )",
-          "OfficeAgent.GoogleDrive": "[1.3.2, )",
-          "OfficeAgent.IManage": "[1.3.2, )",
-          "OfficeAgent.Mcp": "[1.3.2, )",
-          "OfficeAgent.PowerPoint": "[1.3.2, )",
-          "OfficeAgent.Rendering": "[1.3.2, )",
-          "OfficeAgent.SharePoint": "[1.3.2, )",
-          "OfficeAgent.Word": "[1.3.2, )"
+          "OfficeAgent.Abstractions": "[1.4.1, )",
+          "OfficeAgent.AgentFramework": "[1.4.1, )",
+          "OfficeAgent.AmazonS3": "[1.4.1, )",
+          "OfficeAgent.AzureBlob": "[1.4.1, )",
+          "OfficeAgent.Box": "[1.4.1, )",
+          "OfficeAgent.Bridge": "[1.4.1, )",
+          "OfficeAgent.Core": "[1.4.1, )",
+          "OfficeAgent.Excel": "[1.4.1, )",
+          "OfficeAgent.Excel.Calculation": "[1.4.1, )",
+          "OfficeAgent.GoogleDrive": "[1.4.1, )",
+          "OfficeAgent.IManage": "[1.4.1, )",
+          "OfficeAgent.Mcp": "[1.4.1, )",
+          "OfficeAgent.PowerPoint": "[1.4.1, )",
+          "OfficeAgent.Rendering": "[1.4.1, )",
+          "OfficeAgent.SharePoint": "[1.4.1, )",
+          "OfficeAgent.Word": "[1.4.1, )"
         }
       },
       "officeagent.azureblob": {
@@ -593,27 +608,27 @@
           "Azure.Identity": "[1.21.0, )",
           "Azure.Storage.Blobs": "[12.30.1, )",
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.9, )",
-          "OfficeAgent.Abstractions": "[1.3.2, )",
-          "OfficeAgent.Core": "[1.3.2, )"
+          "OfficeAgent.Abstractions": "[1.4.1, )",
+          "OfficeAgent.Core": "[1.4.1, )"
         }
       },
       "officeagent.box": {
         "type": "Project",
         "dependencies": {
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[8.0.2, )",
-          "OfficeAgent.Abstractions": "[1.3.2, )",
-          "OfficeAgent.Core": "[1.3.2, )"
+          "OfficeAgent.Abstractions": "[1.4.1, )",
+          "OfficeAgent.Core": "[1.4.1, )"
         }
       },
       "officeagent.bridge": {
         "type": "Project",
         "dependencies": {
-          "OfficeAgent.Abstractions": "[1.3.2, )",
-          "OfficeAgent.AgentFramework": "[1.3.2, )",
-          "OfficeAgent.Core": "[1.3.2, )",
-          "OfficeAgent.Excel": "[1.3.2, )",
-          "OfficeAgent.PowerPoint": "[1.3.2, )",
-          "OfficeAgent.Word": "[1.3.2, )"
+          "OfficeAgent.Abstractions": "[1.4.1, )",
+          "OfficeAgent.AgentFramework": "[1.4.1, )",
+          "OfficeAgent.Core": "[1.4.1, )",
+          "OfficeAgent.Excel": "[1.4.1, )",
+          "OfficeAgent.PowerPoint": "[1.4.1, )",
+          "OfficeAgent.Word": "[1.4.1, )"
         }
       },
       "officeagent.core": {
@@ -622,7 +637,7 @@
           "DocumentFormat.OpenXml": "[3.5.1, )",
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[8.0.2, )",
           "Microsoft.Extensions.Logging.Abstractions": "[8.0.3, )",
-          "OfficeAgent.Abstractions": "[1.3.2, )"
+          "OfficeAgent.Abstractions": "[1.4.1, )"
         }
       },
       "officeagent.excel": {
@@ -631,8 +646,8 @@
           "DocumentFormat.OpenXml": "[3.5.1, )",
           "ExcelNumberFormat": "[1.1.0, )",
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[8.0.2, )",
-          "OfficeAgent.Abstractions": "[1.3.2, )",
-          "OfficeAgent.Core": "[1.3.2, )"
+          "OfficeAgent.Abstractions": "[1.4.1, )",
+          "OfficeAgent.Core": "[1.4.1, )"
         }
       },
       "officeagent.excel.calculation": {
@@ -641,23 +656,23 @@
           "ClosedXML": "[0.105.1, 0.106.0)",
           "DocumentFormat.OpenXml": "[3.5.1, )",
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[8.0.2, )",
-          "OfficeAgent.Abstractions": "[1.3.2, )"
+          "OfficeAgent.Abstractions": "[1.4.1, )"
         }
       },
       "officeagent.googledrive": {
         "type": "Project",
         "dependencies": {
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[8.0.2, )",
-          "OfficeAgent.Abstractions": "[1.3.2, )",
-          "OfficeAgent.Core": "[1.3.2, )"
+          "OfficeAgent.Abstractions": "[1.4.1, )",
+          "OfficeAgent.Core": "[1.4.1, )"
         }
       },
       "officeagent.imanage": {
         "type": "Project",
         "dependencies": {
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[8.0.2, )",
-          "OfficeAgent.Abstractions": "[1.3.2, )",
-          "OfficeAgent.Core": "[1.3.2, )"
+          "OfficeAgent.Abstractions": "[1.4.1, )",
+          "OfficeAgent.Core": "[1.4.1, )"
         }
       },
       "officeagent.mcp": {
@@ -666,20 +681,21 @@
           "Azure.Monitor.OpenTelemetry.AspNetCore": "[1.6.0, )",
           "Microsoft.Extensions.AI": "[10.11.0, )",
           "ModelContextProtocol.AspNetCore": "[1.4.1, )",
-          "OfficeAgent.Abstractions": "[1.3.2, )",
-          "OfficeAgent.AgentFramework": "[1.3.2, )",
-          "OfficeAgent.AmazonS3": "[1.3.2, )",
-          "OfficeAgent.AzureBlob": "[1.3.2, )",
-          "OfficeAgent.Box": "[1.3.2, )",
-          "OfficeAgent.Bridge": "[1.3.2, )",
-          "OfficeAgent.Core": "[1.3.2, )",
-          "OfficeAgent.Excel": "[1.3.2, )",
-          "OfficeAgent.Excel.Calculation": "[1.3.2, )",
-          "OfficeAgent.GoogleDrive": "[1.3.2, )",
-          "OfficeAgent.IManage": "[1.3.2, )",
-          "OfficeAgent.PowerPoint": "[1.3.2, )",
-          "OfficeAgent.SharePoint": "[1.3.2, )",
-          "OfficeAgent.Word": "[1.3.2, )"
+          "OfficeAgent.Abstractions": "[1.4.1, )",
+          "OfficeAgent.AgentFramework": "[1.4.1, )",
+          "OfficeAgent.AmazonS3": "[1.4.1, )",
+          "OfficeAgent.AzureBlob": "[1.4.1, )",
+          "OfficeAgent.Box": "[1.4.1, )",
+          "OfficeAgent.Bridge": "[1.4.1, )",
+          "OfficeAgent.Core": "[1.4.1, )",
+          "OfficeAgent.Excel": "[1.4.1, )",
+          "OfficeAgent.Excel.Calculation": "[1.4.1, )",
+          "OfficeAgent.GoogleDrive": "[1.4.1, )",
+          "OfficeAgent.IManage": "[1.4.1, )",
+          "OfficeAgent.PowerPoint": "[1.4.1, )",
+          "OfficeAgent.Rendering": "[1.4.1, )",
+          "OfficeAgent.SharePoint": "[1.4.1, )",
+          "OfficeAgent.Word": "[1.4.1, )"
         }
       },
       "officeagent.powerpoint": {
@@ -687,14 +703,17 @@
         "dependencies": {
           "DocumentFormat.OpenXml": "[3.5.1, )",
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[8.0.2, )",
-          "OfficeAgent.Abstractions": "[1.3.2, )",
-          "OfficeAgent.Core": "[1.3.2, )"
+          "OfficeAgent.Abstractions": "[1.4.1, )",
+          "OfficeAgent.Core": "[1.4.1, )"
         }
       },
       "officeagent.rendering": {
         "type": "Project",
         "dependencies": {
-          "OfficeAgent.Abstractions": "[1.3.2, )"
+          "OfficeAgent.Abstractions": "[1.4.1, )",
+          "bblanchon.PDFium.Linux": "[161.0.8206, )",
+          "bblanchon.PDFium.Win32": "[161.0.8206, )",
+          "bblanchon.PDFium.macOS": "[161.0.8206, )"
         }
       },
       "officeagent.renderworker": {
@@ -704,8 +723,8 @@
         "type": "Project",
         "dependencies": {
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[8.0.2, )",
-          "OfficeAgent.Abstractions": "[1.3.2, )",
-          "OfficeAgent.Core": "[1.3.2, )"
+          "OfficeAgent.Abstractions": "[1.4.1, )",
+          "OfficeAgent.Core": "[1.4.1, )"
         }
       },
       "officeagent.word": {
@@ -713,8 +732,8 @@
         "dependencies": {
           "DocumentFormat.OpenXml": "[3.5.1, )",
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[8.0.2, )",
-          "OfficeAgent.Abstractions": "[1.3.2, )",
-          "OfficeAgent.Core": "[1.3.2, )"
+          "OfficeAgent.Abstractions": "[1.4.1, )",
+          "OfficeAgent.Core": "[1.4.1, )"
         }
       }
     }

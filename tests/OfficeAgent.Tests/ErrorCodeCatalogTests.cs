@@ -38,6 +38,7 @@ public sealed class ErrorCodeCatalogTests
         "custom-properties",
         "extended-properties",
         "non-body",             // a comparison coverage area name
+        "no-new-privileges",    // a container security option of the sandboxed renderer
         "on-behalf-of",         // configuration values for SharePoint authentication
         "app-only",
         "d-mmm-yy",             // Excel's built-in date number formats

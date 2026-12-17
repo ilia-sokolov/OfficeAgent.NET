@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using OfficeAgent.Abstractions;
 
-namespace OfficeAgent.Deploy.Renderer;
+namespace OfficeAgent.Rendering;
 
 /// <summary>Host-enforced limits for one sandboxed render container.</summary>
 public sealed class SandboxLimits
@@ -10,8 +10,11 @@ public sealed class SandboxLimits
     /// <summary>The Docker command. Defaults to <c>docker</c> on <c>PATH</c>.</summary>
     public string DockerExecutable { get; init; } = "docker";
 
-    /// <summary>The reference image, ideally pinned by digest.</summary>
-    public string Image { get; init; } = "officeagent-renderer:reference";
+    /// <summary>
+    /// The renderer image, ideally pinned by digest. Defaults to the published image of this
+    /// release, <c>ghcr.io/ilia-sokolov/officeagent-renderer</c> tagged with the package version.
+    /// </summary>
+    public string Image { get; init; } = RendererImage.Default;
 
     /// <summary>Hard memory limit for the container, swap included.</summary>
     public long MemoryBytes { get; init; } = 1024L * 1024 * 1024;
@@ -33,7 +36,8 @@ public sealed class SandboxLimits
 }
 
 /// <summary>
-/// Renders by running the reference worker in a fresh, locked-down container per document.
+/// Renders by running the renderer image in a fresh, locked-down container per document: the
+/// isolation to use for documents you do not trust. Needs a Linux container engine.
 /// </summary>
 /// <remarks>
 /// The container has no network, a read-only root filesystem, one size-capped in-memory scratch
@@ -134,7 +138,9 @@ public sealed class SandboxedDocumentRenderer : IDocumentRenderer
                     maximumInputBytes = options.MaximumInputBytes,
                     maximumWorkingSetBytes = options.MaximumWorkingSetBytes,
                     maximumPages = options.MaximumPages,
-                    maximumOutputBytes = options.MaximumOutputBytes
+                    maximumOutputBytes = options.MaximumOutputBytes,
+                    firstPage = options.FirstPage,
+                    lastPage = options.LastPage
                 }, Json);
                 try
                 {
@@ -184,7 +190,7 @@ public sealed class SandboxedDocumentRenderer : IDocumentRenderer
         }
     }
 
-    private static RenderResult Map(byte[] response, RenderOptions options)
+    internal static RenderResult Map(byte[] response, RenderOptions options)
     {
         WorkerResponse? parsed;
         try { parsed = JsonSerializer.Deserialize<WorkerResponse>(response, Json); }
@@ -201,7 +207,8 @@ public sealed class SandboxedDocumentRenderer : IDocumentRenderer
             return RenderResult.Failure(RenderFailureCodes.PageLimitExceeded, "Rendering exceeded the configured page-count limit.");
         if (pages.Sum(page => (long)page.Length) > options.MaximumOutputBytes)
             return RenderResult.Failure(RenderFailureCodes.OutputLimitExceeded, "Rendering exceeded the configured output-size limit.");
-        return RenderResult.Success(pages.Select((content, index) => new RenderedPage { PageNumber = index + 1, Content = content }).ToArray());
+        var rendered = pages.Select((content, index) => new RenderedPage { PageNumber = options.FirstPage + index, Content = content }).ToArray();
+        return parsed.DocumentPageCount is { } count ? RenderResult.Success(rendered, count) : RenderResult.Success(rendered);
     }
 
     // rm -f stops a running container and removes it in any state, including one that was
@@ -246,5 +253,5 @@ public sealed class SandboxedDocumentRenderer : IDocumentRenderer
         catch (IOException) { }
     }
 
-    private sealed record WorkerResponse(bool Succeeded, string? FailureCode, string? Message, byte[][]? Pages);
+    internal sealed record WorkerResponse(bool Succeeded, string? FailureCode, string? Message, byte[][]? Pages, int? DocumentPageCount = null);
 }

@@ -54,8 +54,8 @@ operation-specific package evidence and its native Office limits.
 - An authentication or authorization layer. The host owns identities, credentials,
   allowed storage roots, and access policy.
 
-Core previews are structural. The optional rendering package runs external
-LibreOffice and Poppler processes, but it does not provide Office's native layout
+Core previews are structural. The optional rendering package runs LibreOffice
+with PDFium or Poppler, but it does not provide Office's native layout
 engine or Excel calculation. See [Scope and limitations](../README.md#scope-and-limitations)
 and [Support and compatibility](../SUPPORT.md) before production use.
 

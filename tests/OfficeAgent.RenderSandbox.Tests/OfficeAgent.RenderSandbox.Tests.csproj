@@ -16,14 +16,12 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Compile Include="..\..\deploy\renderer\host\SandboxedDocumentRenderer.cs" Link="Reference\SandboxedDocumentRenderer.cs" />
-  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\OfficeAgent.Abstractions\OfficeAgent.Abstractions.csproj" />
     <ProjectReference Include="..\..\src\OfficeAgent.Core\OfficeAgent.Core.csproj" />
     <ProjectReference Include="..\..\src\OfficeAgent.PowerPoint\OfficeAgent.PowerPoint.csproj" />
+    <ProjectReference Include="..\..\src\OfficeAgent.Rendering\OfficeAgent.Rendering.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,3 +1,4 @@
+using OfficeAgent.Rendering;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using ModelContextProtocol.AspNetCore;
@@ -57,11 +58,21 @@ public static class OfficeAgentMcpServer
 
         if (ParseToolProfile(options.ToolProfile) == OfficeAgentToolProfile.Copilot)
             return OfficeAgentTools.CopilotPromptGuidance
+                + (ReviewsBeforeSave(options) && registrationEnabled ? OfficeAgentTools.CopilotReviewPromptGuidance : string.Empty)
                 + (includeConnectionInventory
                     ? CopilotInventory(options, registrationEnabled, creationEnabled)
                     : string.Empty);
 
-        return OfficeAgentTools.SystemPromptGuidance
+        if (ParseToolProfile(options.ToolProfile) == OfficeAgentToolProfile.Edit)
+            return OfficeAgentTools.CorePromptGuidance + OfficeAgentTools.EditPromptGuidance
+                + (options.RequirePlanSnapshot ? OfficeAgentTools.SnapshotRequiredPromptGuidance : string.Empty)
+                + (includeConnectionInventory
+                    ? ConnectionInventory(options, registrationEnabled, creationEnabled)
+                    : string.Empty);
+
+        return (ParseGuidance(options.Guidance) == OfficeAgentGuidance.OnDemand
+                ? OfficeAgentTools.CorePromptGuidance
+                : OfficeAgentTools.SystemPromptGuidance)
             + (options.RequirePlanSnapshot ? OfficeAgentTools.SnapshotRequiredPromptGuidance : string.Empty)
             + (registrationEnabled ? RegistrationGuidance(options) : string.Empty)
             + (creationEnabled ? OfficeAgentTools.CreationPromptGuidance : string.Empty)
@@ -217,7 +228,16 @@ public static class OfficeAgentMcpServer
                     $"connection creates nothing: remove OfficeAgent__SharePointConnections__{index}__CreationDriveId and " +
                     "CreationFolderItemId, or turn ReadOnly off.");
         }
-        ParseToolProfile(options.ToolProfile);
+        var profile = ParseToolProfile(options.ToolProfile);
+        if (options.ReviewBeforeSave && profile != OfficeAgentToolProfile.Copilot)
+            throw new InvalidOperationException(
+                "OfficeAgent:ReviewBeforeSave is on, but OfficeAgent:ToolProfile is not Copilot. ReviewBeforeSave changes the " +
+                "Copilot profile's revise_document and update_workbook; the full profile reviews with preview_plan. Set " +
+                "ToolProfile to Copilot, or turn ReviewBeforeSave off.");
+        if (options.ReviewBeforeSave && !options.ReviewApp)
+            throw new InvalidOperationException(
+                "OfficeAgent:ReviewBeforeSave is on, but OfficeAgent:ReviewApp is off, so no edit could ever be saved. " +
+                "Turn ReviewApp on, or turn ReviewBeforeSave off.");
         StorageConnections.Validate(options);
         if (options.AccessRules is { Count: > 0 } && !options.TrustEasyAuthPrincipal)
             throw new InvalidOperationException(
@@ -229,6 +249,10 @@ public static class OfficeAgentMcpServer
             !(Uri.TryCreate(options.Receipts!.StoreUri.Trim(), UriKind.Absolute, out var receiptUri) && receiptUri.Scheme == Uri.UriSchemeHttps))
             throw new InvalidOperationException(
                 $"OfficeAgent:Receipts:StoreUri is '{options.Receipts.StoreUri}'. Expected an https:// Azure Blob Storage container URL.");
+        if (!string.IsNullOrWhiteSpace(options.RecentSaves?.StoreUri) &&
+            !(Uri.TryCreate(options.RecentSaves!.StoreUri.Trim(), UriKind.Absolute, out var recentUri) && recentUri.Scheme == Uri.UriSchemeHttps))
+            throw new InvalidOperationException(
+                $"OfficeAgent:RecentSaves:StoreUri is '{options.RecentSaves.StoreUri}'. Expected an https:// Azure Blob Storage container URL.");
         if (options.StatelessHttp && HasEphemeral(options))
             throw new InvalidOperationException(
                 "StatelessHttp is on, but a session connection is configured. A session connection keeps documents for " +
@@ -281,7 +305,8 @@ public static class OfficeAgentMcpServer
             sp.GetRequiredService<ITrustedPrincipalAccessor>())
         {
             RequirePlanSnapshot = options.RequirePlanSnapshot,
-            RequireSensitivityLabel = options.RequireSensitivityLabel
+            RequireSensitivityLabel = options.RequireSensitivityLabel,
+            RecentSaves = CreateRecentSaveStore(options)
         });
         return services;
     }
@@ -309,13 +334,18 @@ public static class OfficeAgentMcpServer
                 // Names only the kinds of storage this server has, so an agent is never told
                 // to pass a source no connection accepts.
                 SourceDescription = HasStorage(options) ? StorageConnections.SourceDescription(options) : null,
-                Profile = ParseToolProfile(options.ToolProfile)
+                Profile = ParseToolProfile(options.ToolProfile),
+                Renderer = RendererFor(options.Rendering),
+                RenderDpi = options.Rendering.Dpi,
+                MaximumRenderedPages = options.Rendering.MaximumPages,
+                ReviewBeforeSave = ReviewsBeforeSave(options),
+                Guidance = ParseGuidance(options.Guidance)
             })
             .Select(function => McpServerTool.Create(function, WithReviewLink(function.Name, ToolAnnotations.For(function.Name), options)))
             .ToList();
 
-        // The review view previews with preview_plan and applies with apply_reviewed_plan.
-        if (options.ReviewApp && toolList.Any(tool => tool.ProtocolTool.Name == ReviewApp.PreviewTool))
+        // The review view shows a preview from a linked tool and applies with apply_reviewed_plan.
+        if (toolList.Any(tool => ReviewLinked(tool.ProtocolTool.Name, options)))
             toolList.Add(ReviewApp.ApplyReviewedTool(tools, options.StrictToolSchemas));
 
         // A tool is the reliable discovery channel for either staging capability; unlike
@@ -323,27 +353,82 @@ public static class OfficeAgentMcpServer
         if (hasConnections && (options.AllowRegistration || creationEnabled))
             toolList.Add(ConnectionsTool(tools, options, creationEnabled));
 
+        if (CompactResponsesOn(options))
+        {
+            var keepSummary = ParseToolProfile(options.ToolProfile) == OfficeAgentToolProfile.Copilot;
+            toolList = toolList.Select(tool => CompactResponses.Wrap(tool, keepSummary)).ToList();
+        }
         return toolList;
     }
 
-    /// <summary>Links <c>preview_plan</c> to the review view when the view is on.</summary>
-    private static McpServerToolCreateOptions WithReviewLink(string name, McpServerToolCreateOptions created, OfficeAgentMcpOptions options)
+    /// <summary>
+    /// Whether results are written in the compact format: as configured, or by profile when
+    /// <see cref="OfficeAgentMcpOptions.ResponseFormat"/> is empty, which is compact for the
+    /// Copilot and Edit profiles, whose callers are models only, and standard for the full profile.
+    /// </summary>
+    internal static bool CompactResponsesOn(OfficeAgentMcpOptions options)
     {
-        if (options.ReviewApp && name == ReviewApp.PreviewTool) created.Meta = ReviewApp.PreviewMeta();
-        return created;
+        var value = options.ResponseFormat;
+        if (string.IsNullOrWhiteSpace(value))
+            return ParseToolProfile(options.ToolProfile) != OfficeAgentToolProfile.Full;
+        return value.Trim().ToLowerInvariant() switch
+        {
+            "compact" => true,
+            "standard" => false,
+            _ => throw new InvalidOperationException($"OfficeAgent:ResponseFormat is '{value}'. Expected Standard or Compact.")
+        };
     }
 
     /// <summary>
-    /// The resources the server publishes: the review view, when it is on and
-    /// <c>preview_plan</c> is published.
+    /// Links the tools whose result the review view shows: <c>preview_plan</c> in the full
+    /// profile when the view is on, and the Copilot profile's <c>revise_document</c> and
+    /// <c>update_workbook</c> under <see cref="OfficeAgentMcpOptions.ReviewBeforeSave"/>. Those
+    /// two then save nothing themselves, so they are published as non-destructive writes: they
+    /// still register the document they preview.
+    /// </summary>
+    private static McpServerToolCreateOptions WithReviewLink(string name, McpServerToolCreateOptions created, OfficeAgentMcpOptions options)
+    {
+        if (!ReviewLinked(name, options)) return created;
+        created.Meta = ReviewApp.PreviewMeta();
+        if (name != ReviewApp.PreviewTool)
+        {
+            created.Destructive = false;
+            created.Idempotent = false;
+        }
+        return created;
+    }
+
+    /// <summary>The Copilot-profile tools that preview for the review view under <see cref="OfficeAgentMcpOptions.ReviewBeforeSave"/>.</summary>
+    internal static readonly IReadOnlyList<string> ReviewedCopilotTools = new[] { "revise_document", "update_workbook" };
+
+    private static bool ReviewsBeforeSave(OfficeAgentMcpOptions options) =>
+        options.ReviewBeforeSave && options.ReviewApp &&
+        ParseToolProfile(options.ToolProfile) == OfficeAgentToolProfile.Copilot;
+
+    private static bool ReviewLinked(string name, OfficeAgentMcpOptions options) =>
+        ParseToolProfile(options.ToolProfile) != OfficeAgentToolProfile.Copilot
+            ? options.ReviewApp && name == ReviewApp.PreviewTool
+            : ReviewsBeforeSave(options) && ReviewedCopilotTools.Contains(name);
+
+    /// <summary>
+    /// The resources the server publishes: the review view, when it is on and a tool that
+    /// previews for it is published (<c>preview_plan</c>, or the Copilot profile's
+    /// <c>revise_document</c> and <c>update_workbook</c> under
+    /// <see cref="OfficeAgentMcpOptions.ReviewBeforeSave"/>).
     /// </summary>
     public static IList<McpServerResource> CreateResources(OfficeAgentMcpOptions options)
     {
         if (options is null) throw new ArgumentNullException(nameof(options));
-        var previews = options.ReviewApp &&
-            ParseToolProfile(options.ToolProfile) == OfficeAgentToolProfile.Full &&
-            HasConnections(options);
-        return previews ? new List<McpServerResource> { ReviewApp.Resource() } : new List<McpServerResource>();
+        var previews = HasConnections(options) &&
+            (ParseToolProfile(options.ToolProfile) != OfficeAgentToolProfile.Copilot
+                ? options.ReviewApp
+                : ReviewsBeforeSave(options) && RegistrationEnabled(options));
+        var resources = previews ? new List<McpServerResource> { ReviewApp.Resource() } : new List<McpServerResource>();
+        if (ParseToolProfile(options.ToolProfile) == OfficeAgentToolProfile.Edit ||
+            (ParseToolProfile(options.ToolProfile) == OfficeAgentToolProfile.Full &&
+             ParseGuidance(options.Guidance) == OfficeAgentGuidance.OnDemand))
+            resources.AddRange(GuideResources.All());
+        return resources;
     }
 
     /// <summary>
@@ -753,7 +838,71 @@ public static class OfficeAgentMcpServer
         }, http, tokens, store);
     }
 
-    /// <summary>Reads <c>ToolProfile</c>: <c>Full</c> (or empty) or <c>Copilot</c>, ignoring case.</summary>
+    /// <summary>
+    /// The renderer <c>OfficeAgent:Rendering:Backend</c> names, or <see langword="null"/> for
+    /// <c>None</c>. A backend missing what it needs stops the server at startup.
+    /// </summary>
+    internal static IDocumentRenderer? RendererFor(OfficeAgentRenderingOptions rendering)
+    {
+        var backend = (rendering.Backend ?? string.Empty).Trim();
+        if (backend.Length == 0 || backend.Equals("none", StringComparison.OrdinalIgnoreCase)) return null;
+        if (backend.Equals("local", StringComparison.OrdinalIgnoreCase))
+            return new LibreOfficeDocumentRenderer(new LibreOfficeRendererOptions
+            {
+                LibreOfficeExecutable = string.IsNullOrWhiteSpace(rendering.LibreOfficePath) ? DefaultLibreOffice() : rendering.LibreOfficePath,
+                Rasterizer = PdfRasterizer.Pdfium
+            });
+        if (backend.Equals("sandbox", StringComparison.OrdinalIgnoreCase))
+            return new SandboxedDocumentRenderer(new SandboxLimits
+            {
+                DockerExecutable = string.IsNullOrWhiteSpace(rendering.ContainerEngine) ? "docker" : rendering.ContainerEngine,
+                Image = string.IsNullOrWhiteSpace(rendering.Image) ? RendererImage.Default : rendering.Image
+            });
+        if (backend.Equals("remote", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!Uri.TryCreate(rendering.Endpoint, UriKind.Absolute, out var endpoint))
+                throw new InvalidOperationException("OfficeAgent:Rendering:Backend is Remote, so OfficeAgent:Rendering:Endpoint must be the renderer service's https address.");
+            if (string.IsNullOrWhiteSpace(rendering.ApiKey))
+                throw new InvalidOperationException("OfficeAgent:Rendering:Backend is Remote, so OfficeAgent:Rendering:ApiKey must be the renderer service's key.");
+            try
+            {
+                return new RemoteDocumentRenderer(new RemoteRendererOptions { Endpoint = endpoint, ApiKey = rendering.ApiKey });
+            }
+            catch (ArgumentException error)
+            {
+                throw new InvalidOperationException("OfficeAgent:Rendering: " + error.Message, error);
+            }
+        }
+        throw new InvalidOperationException($"OfficeAgent:Rendering:Backend is '{rendering.Backend}'. Expected None, Local, Sandbox or Remote.");
+    }
+
+    private static string DefaultLibreOffice()
+    {
+        var candidates = OperatingSystem.IsWindows()
+            ? new[]
+            {
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "LibreOffice", "program", "soffice.exe"),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "LibreOffice", "program", "soffice.exe")
+            }
+            : OperatingSystem.IsMacOS()
+                ? new[] { "/Applications/LibreOffice.app/Contents/MacOS/soffice" }
+                : Array.Empty<string>();
+        return candidates.FirstOrDefault(File.Exists) ?? "soffice";
+    }
+
+    /// <summary>Reads <c>Guidance</c>: <c>OnDemand</c> (or empty) or <c>Full</c>, ignoring case.</summary>
+    internal static OfficeAgentGuidance ParseGuidance(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return OfficeAgentGuidance.OnDemand;
+        var trimmed = value!.Trim();
+        if (!char.IsDigit(trimmed[0]) && trimmed[0] != '-' &&
+            Enum.TryParse<OfficeAgentGuidance>(trimmed, ignoreCase: true, out var guidance) &&
+            Enum.IsDefined(typeof(OfficeAgentGuidance), guidance))
+            return guidance;
+        throw new InvalidOperationException($"OfficeAgent:Guidance is '{value}'. Expected OnDemand or Full.");
+    }
+
+    /// <summary>Reads <c>ToolProfile</c>: <c>Full</c> (or empty), <c>Copilot</c> or <c>Edit</c>, ignoring case.</summary>
     internal static OfficeAgentToolProfile ParseToolProfile(string? value)
     {
         if (string.IsNullOrWhiteSpace(value)) return OfficeAgentToolProfile.Full;
@@ -762,7 +911,7 @@ public static class OfficeAgentMcpServer
             Enum.TryParse<OfficeAgentToolProfile>(trimmed, ignoreCase: true, out var profile) &&
             Enum.IsDefined(typeof(OfficeAgentToolProfile), profile))
             return profile;
-        throw new InvalidOperationException($"OfficeAgent:ToolProfile is '{value}'. Expected Full or Copilot.");
+        throw new InvalidOperationException($"OfficeAgent:ToolProfile is '{value}'. Expected Full, Copilot or Edit.");
     }
 
     /// <summary>
@@ -882,6 +1031,15 @@ public static class OfficeAgentMcpServer
             : string.Equals(identity, "system", StringComparison.OrdinalIgnoreCase)
                 ? new Azure.Identity.ManagedIdentityCredential(Azure.Identity.ManagedIdentityId.SystemAssigned)
                 : new Azure.Identity.ManagedIdentityCredential(Azure.Identity.ManagedIdentityId.FromUserAssignedClientId(identity));
+    }
+
+    /// <summary>The shared recent-save store the options name, or <see langword="null"/> for the in-process one.</summary>
+    internal static IRecentSaveStore? CreateRecentSaveStore(OfficeAgentMcpOptions options)
+    {
+        var store = options.RecentSaves?.StoreUri?.Trim();
+        if (string.IsNullOrEmpty(store)) return null;
+        return new BlobRecentSaveStore(new Azure.Storage.Blobs.BlobContainerClient(
+            new Uri(store), AzureCredentialFor(options.RecentSaves!.ManagedIdentityClientId)));
     }
 
     /// <summary>The receipt store the options name, or <see langword="null"/> when none is set.</summary>

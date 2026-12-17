@@ -1,5 +1,5 @@
 using OfficeAgent.Abstractions;
-using OfficeAgent.Deploy.Renderer;
+using OfficeAgent.Rendering;
 
 namespace OfficeAgent.RenderSandbox.Tests;
 
