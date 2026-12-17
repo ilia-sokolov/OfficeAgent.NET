@@ -1,0 +1,76 @@
+name: Publish MCP Registry entry
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Existing release version to publish, without v
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: github.repository == 'ilia-sokolov/OfficeAgent.NET' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Check the target and published bundles
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          jq -e --arg v "$VERSION" '
+            .name == "io.github.ilia-sokolov/officeagent" and
+            .repository.url == "https://github.com/ilia-sokolov/OfficeAgent.NET" and
+            .version == $v and
+            any(.packages[]; .identifier == "officeagent-mcp" and .version == $v) and
+            any(.packages[]; .identifier == "OfficeAgent.Mcp" and .version == $v) and
+            any(.packages[]; .identifier == ("ghcr.io/ilia-sokolov/officeagent-mcp:" + $v))
+          ' server.json
+          gh release download "v$VERSION" --pattern SHA256SUMS --dir "$RUNNER_TEMP"
+          python -m pip install --require-hashes -r scripts/requirements-ci.txt
+          python scripts/validate_server_manifest.py --checksums "$RUNNER_TEMP/SHA256SUMS"
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Publish the verified manifest with GitHub OIDC
+        run: |
+          set -euo pipefail
+          archive=mcp-publisher_linux_amd64.tar.gz
+          curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/download/v1.8.34/$archive" -o "$RUNNER_TEMP/$archive"
+          echo "30151c42b54148b753b35822aad96b3c408455adbd253a88a41acf94b00a8692  $RUNNER_TEMP/$archive" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" mcp-publisher
+          "$RUNNER_TEMP/mcp-publisher" login github-oidc
+          "$RUNNER_TEMP/mcp-publisher" publish --skip-existing
+      - name: Check the public version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          url='https://registry.modelcontextprotocol.io/v0.1/servers/io.github.ilia-sokolov%2Fofficeagent/versions/latest'
+          for i in {1..10}; do
+            if curl -fsSL "$url" | jq -e --arg v "$VERSION" '.server.version == $v'; then
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "Check the public registry before retrying publication" >&2
+          exit 1

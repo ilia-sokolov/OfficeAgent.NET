@@ -473,6 +473,11 @@ carries the `io.modelcontextprotocol.server.name` label. Add those entries, run
 published release file, and commit the updates before publishing. A schema check alone
 cannot detect hashes copied from a different build.
 
+After merging the verified manifest, run **Publish MCP Registry entry** from
+`main` with the release version without its leading `v`. The workflow compares
+the release checksums, publishes using GitHub OIDC and checks the public version.
+It only runs when started manually. For local publication use the commands below.
+
 ```bash
 mcp-publisher login github
 mcp-publisher publish
