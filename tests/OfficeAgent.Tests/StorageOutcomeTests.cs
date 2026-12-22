@@ -150,6 +150,16 @@ public sealed class StorageOutcomeTests : IDisposable
             File.SetAttributes(path, FileAttributes.ReadOnly);
         else
             File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+
+        // Root (or CAP_DAC_OVERRIDE in a container) ignores directory permissions, so the lock
+        // does not hold and there is no failure to observe. xUnit 2 has no runtime skip, so
+        // return early with the folder restored.
+        if (!OperatingSystem.IsWindows() && CanCreateFileIn(folder))
+        {
+            File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            return;
+        }
+
         try
         {
             var error = await Assert.ThrowsAsync<DocumentProviderException>(() =>
@@ -164,6 +174,25 @@ public sealed class StorageOutcomeTests : IDisposable
                 File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         }
         Assert.Equal(original, await File.ReadAllBytesAsync(path));
+    }
+
+    private static bool CanCreateFileIn(string folder)
+    {
+        var probe = Path.Combine(folder, ".write-probe");
+        try
+        {
+            File.WriteAllBytes(probe, []);
+            File.Delete(probe);
+            return true;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return false;
+        }
+        catch (IOException)
+        {
+            return false;
+        }
     }
 
     [Fact]
