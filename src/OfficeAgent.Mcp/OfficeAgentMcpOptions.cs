@@ -286,7 +286,7 @@ public sealed class OfficeAgentRenderingOptions
     /// <summary>
     /// Gets or sets where pages are rendered. <c>None</c> (the default) publishes no render
     /// tools. <c>Local</c> runs LibreOffice on this machine and PDFium in this process, for
-    /// documents you trust. <c>Sandbox</c> runs the renderer image in a fresh, locked-down
+    /// documents you trust; install PDFium with <c>officeagent-mcp --install-pdfium</c>. <c>Sandbox</c> runs the renderer image in a fresh, locked-down
     /// container per render, for documents you do not; it needs a Linux container engine.
     /// <c>Remote</c> sends documents to the renderer image running as a service at
     /// <see cref="Endpoint"/>.
@@ -298,6 +298,13 @@ public sealed class OfficeAgentRenderingOptions
     /// path, or in its usual place on Windows and macOS.
     /// </summary>
     public string LibreOfficePath { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets the PDFium library file for <c>Local</c>, for a machine that cannot run
+    /// <c>officeagent-mcp --install-pdfium</c>. Empty uses the installed copy. A path with no
+    /// file stops the server at startup.
+    /// </summary>
+    public string PdfiumPath { get; set; } = string.Empty;
 
     /// <summary>
     /// Gets or sets the renderer image for <c>Sandbox</c>. Empty uses the image published with

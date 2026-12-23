@@ -32,7 +32,7 @@ corresponding GitHub release.
   PNG images, and `render_preview` applies a plan in memory, saves nothing, and returns the pages
   that look different, so an agent can see an overflowing placeholder or a table broken across a
   page before it applies the plan. Set `OfficeAgent:Rendering:Backend` to `Local` (LibreOffice on
-  this machine), `Sandbox` (a fresh locked-down container per render) or `Remote` (the renderer
+  this machine, with PDFium), `Sandbox` (a fresh locked-down container per render) or `Remote` (the renderer
   service). The full and Edit profiles publish them; a call returns at most 3 pages at 96 DPI by
   default. In the library, `OfficeAgentToolsOptions.Renderer`, `RenderDpi` and
   `MaximumRenderedPages`, and `OfficeAgentClient.ApplyWithoutSavingAsync`.
@@ -40,9 +40,14 @@ corresponding GitHub release.
   each version: LibreOffice and PDFium, with no Poppler, so it can be published. It runs one
   container per render, as before, or as a service with `--serve` and a key. The Azure
   template's new `rendering` parameter deploys it as an internal container app beside the server.
-- **PDFium.** `LibreOfficeRendererOptions.Rasterizer` chooses `Pdfium` (BSD licensed, shipped in
-  the package for Windows, Linux and macOS on x64 and arm64) or `Pdftoppm`, which stays the
-  default. `RenderOptions.FirstPage` and `LastPage` render part of a document, and
+- **PDFium for the Local backend, installed on request.** The MCP server does not carry PDFium, so
+  its downloads stay small. `officeagent-mcp --install-pdfium` downloads the build for this
+  machine (about 4 MB), checks its SHA-256 and installs it for the current user. For a machine
+  without internet access, set `Rendering:PdfiumPath` to a copy. The server never downloads it by
+  itself.
+- **PDFium in the library.** `LibreOfficeRendererOptions.Rasterizer` chooses `Pdfium` (BSD
+  licensed, from the NuGet packages `OfficeAgent.Rendering` references, for Windows, Linux and
+  macOS on x64 and arm64) or `Pdftoppm`, which stays the default. `RenderOptions.FirstPage` and `LastPage` render part of a document, and
   `RenderResult.DocumentPageCount` says how many pages it has.
 - **The sandboxed renderer is part of the package.** `SandboxedDocumentRenderer` and
   `SandboxLimits` moved from the deployment reference into `OfficeAgent.Rendering`, in the

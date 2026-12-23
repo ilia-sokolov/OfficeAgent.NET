@@ -42,6 +42,16 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- OfficeAgent.Rendering brings PDFium. The server leaves it out: the operator
+         installs it with the install-pdfium option, or names a copy in
+         OfficeAgent:Rendering:PdfiumPath; see PdfiumLibrary.cs. That keeps some 25 MB of native code, which only the Local rendering
+         backend uses, out of every download. -->
+    <PackageReference Include="bblanchon.PDFium.Linux" Version="161.0.8206" ExcludeAssets="all" PrivateAssets="all" />
+    <PackageReference Include="bblanchon.PDFium.macOS" Version="161.0.8206" ExcludeAssets="all" PrivateAssets="all" />
+    <PackageReference Include="bblanchon.PDFium.Win32" Version="161.0.8206" ExcludeAssets="all" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
     <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" Pack="false" />
     <!-- NuGet.org builds the MCP tab of the package page from this file. -->
     <None Include="..\..\server.json" Pack="true" PackagePath=".mcp\server.json" Visible="false" />
@@ -51,17 +61,5 @@
     <!-- The review view (MCP Apps), served as ui://officeagent/review. -->
     <EmbeddedResource Include="ReviewApp.html" LogicalName="OfficeAgent.Mcp.ReviewApp.html" />
   </ItemGroup>
-
-  <!-- PDFium ships native builds for thirteen platforms. The tool carries the six this release
-       is built for, as the Python wheels do, which keeps the package near 30 MB rather than 74. -->
-  <PropertyGroup>
-    <OfficeAgentPdfiumRuntimes>;win-x64;win-arm64;osx-x64;osx-arm64;linux-x64;linux-arm64;</OfficeAgentPdfiumRuntimes>
-  </PropertyGroup>
-  <Target Name="KeepReleasedPdfiumRuntimes" AfterTargets="ResolvePackageAssets">
-    <ItemGroup>
-      <RuntimeTargetsCopyLocalItems Remove="@(RuntimeTargetsCopyLocalItems)"
-        Condition="$([System.String]::Copy('%(RuntimeTargetsCopyLocalItems.NuGetPackageId)').StartsWith('bblanchon.PDFium')) And !$(OfficeAgentPdfiumRuntimes.Contains(';%(RuntimeTargetsCopyLocalItems.RuntimeIdentifier);'))" />
-    </ItemGroup>
-  </Target>
 
 </Project>

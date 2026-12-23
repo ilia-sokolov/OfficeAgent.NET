@@ -142,8 +142,6 @@ def publish(dotnet: str, standalone: dict, rid: str, version: str, work: Path) -
         # the committed ones. The solution restore has verified those; this keeps them untouched.
         f"-p:OfficeAgentLockFileRoot={work / 'locks'}",
         "-p:PublishSingleFile=true",
-        # PDFium is a native library; the executable carries it and extracts it on first use.
-        "-p:IncludeNativeLibrariesForSelfExtract=true",
         "-p:DebugType=none",
         "-p:GenerateDocumentationFile=false",
     ]

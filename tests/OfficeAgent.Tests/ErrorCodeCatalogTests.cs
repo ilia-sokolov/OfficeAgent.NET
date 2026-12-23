@@ -50,6 +50,12 @@ public sealed class ErrorCodeCatalogTests
         "before-notice",        // the bridge's fault-injection points (OFFICEAGENT_BRIDGE_FAULT)
         "after-notice",
         "after-write",
+        "win-x64",              // the platforms with a pinned PDFium build
+        "win-arm64",
+        "linux-x64",
+        "linux-arm64",
+        "osx-x64",
+        "osx-arm64",
     };
 
     private static IEnumerable<(string Catalogue, string Name, string Value)> Codes() =>

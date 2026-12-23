@@ -847,11 +847,14 @@ public static class OfficeAgentMcpServer
         var backend = (rendering.Backend ?? string.Empty).Trim();
         if (backend.Length == 0 || backend.Equals("none", StringComparison.OrdinalIgnoreCase)) return null;
         if (backend.Equals("local", StringComparison.OrdinalIgnoreCase))
-            return new LibreOfficeDocumentRenderer(new LibreOfficeRendererOptions
+        {
+            PdfiumLibrary.Use(rendering.PdfiumPath);
+            return new LocalDocumentRenderer(new LibreOfficeDocumentRenderer(new LibreOfficeRendererOptions
             {
                 LibreOfficeExecutable = string.IsNullOrWhiteSpace(rendering.LibreOfficePath) ? DefaultLibreOffice() : rendering.LibreOfficePath,
                 Rasterizer = PdfRasterizer.Pdfium
-            });
+            }));
+        }
         if (backend.Equals("sandbox", StringComparison.OrdinalIgnoreCase))
             return new SandboxedDocumentRenderer(new SandboxLimits
             {

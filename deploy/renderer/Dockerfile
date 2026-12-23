@@ -29,6 +29,8 @@ RUN apt-get update \
  && useradd --uid 10001 --no-create-home --home-dir /tmp --shell /usr/sbin/nologin renderer
 
 COPY worker/bin/publish/ /opt/officeagent/worker/
+# The licences of PDFium and the libraries inside it, which its binary distributions must carry.
+COPY THIRD-PARTY-NOTICES.txt /opt/officeagent/THIRD-PARTY-NOTICES.txt
 RUN chmod 0755 /opt/officeagent/worker/officeagent-render-worker
 ENV HOME=/tmp \
     DOTNET_CLI_TELEMETRY_OPTOUT=1 \

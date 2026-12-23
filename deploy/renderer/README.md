@@ -130,4 +130,9 @@ Licences were read from `/usr/share/doc/*/copyright` in the built image.
 
 The Debian packages in the published image are unmodified builds from Debian, whose sources
 Debian publishes for each pinned version. The image adds the worker, which is MIT licensed, and
-PDFium.
+PDFium. [`THIRD-PARTY-NOTICES.txt`](THIRD-PARTY-NOTICES.txt), in the image at
+`/opt/officeagent/THIRD-PARTY-NOTICES.txt`, has the licences of PDFium and the libraries compiled
+into it. When you change the PDFium version, take the new texts from the `licenses` folder of the
+matching [pdfium-binaries release](https://github.com/bblanchon/pdfium-binaries/releases) and
+update the pinned downloads in `src/OfficeAgent.Mcp/PdfiumLibrary.cs`; a test fails until the
+versions agree.

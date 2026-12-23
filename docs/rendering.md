@@ -27,7 +27,7 @@ new temporary profile to produce PDF, then turns the PDF into ordered PNG page i
 | `Rasterizer` | What runs | Install |
 | --- | --- | --- |
 | `Pdftoppm` (the default, as in 1.4) | Poppler's `pdftoppm`, a child process | Poppler, GPL licensed; set `PdfToPpmExecutable` when it is not on `PATH` |
-| `Pdfium` | PDFium, BSD licensed, built without JavaScript or XFA, in the calling process | Nothing: the package carries it for Windows, Linux and macOS on x64 and arm64 |
+| `Pdfium` | PDFium, BSD licensed, built without JavaScript or XFA, in the calling process | Nothing: the PDFium NuGet packages this one references bring it for Windows, Linux and macOS on x64 and arm64. The MCP server leaves it out; see [below](#pdfium-for-the-local-backend) |
 
 Either way configure `LibreOfficeExecutable` when `soffice` is not on `PATH`. PDFium parses the
 PDF inside your process. The PDF is LibreOffice's output, but it can carry images and graphics
@@ -137,3 +137,27 @@ A call returns at most `MaximumRenderedPages` images (3 by default, 10 at most) 
 descriptions tell it to render only what it needs to look at. In the MCP server, set
 `OfficeAgent:Rendering:Backend` to `Local`, `Sandbox` or `Remote`; see
 [the MCP server settings](mcp-server.md#settings).
+
+## PDFium for the Local backend
+
+The MCP server does not carry PDFium. The `Sandbox` and `Remote` backends do not need it, because
+the renderer image has its own. For `Local`, install LibreOffice, then run this once as the user
+who runs the server:
+
+```bash
+officeagent-mcp --install-pdfium
+```
+
+With `uvx`, that is `uvx officeagent-mcp --install-pdfium`. The command downloads the PDFium build
+for this machine, about 4 MB, from the
+[pdfium-binaries release](https://github.com/bblanchon/pdfium-binaries/releases/tag/chromium/8206)
+on GitHub. It installs nothing unless both the download and the library inside have the SHA-256
+this release expects. The library goes in the user's local application data folder, under
+`OfficeAgent/pdfium`, and is checked again when the server loads it. There are builds for Windows,
+Linux with glibc and macOS, on x64 and arm64. The server never downloads PDFium by itself; until it
+is installed, a render returns `renderer-unavailable` with this command.
+
+On a machine without internet access, or on Alpine, copy a PDFium library there and set
+`OfficeAgent:Rendering:PdfiumPath` to the file. The server loads that file as it is, without
+checking it. When a new release of OfficeAgent pins another PDFium version, run the command
+again.

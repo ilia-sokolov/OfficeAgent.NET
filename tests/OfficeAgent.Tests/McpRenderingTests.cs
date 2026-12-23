@@ -24,7 +24,7 @@ public sealed class McpRenderingTests
     [Theory]
     [InlineData("", null)]
     [InlineData("None", null)]
-    [InlineData("local", typeof(LibreOfficeDocumentRenderer))]
+    [InlineData("local", typeof(LocalDocumentRenderer))]
     [InlineData("Sandbox", typeof(SandboxedDocumentRenderer))]
     public void The_backend_setting_picks_the_renderer(string backend, Type? expected)
     {
