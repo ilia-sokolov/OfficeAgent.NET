@@ -101,7 +101,7 @@ internal static class CliHost
             return Error(stderr, Usage, "usage", ex.Message);
         }
 
-        using var operations = new BridgeOperations(new BridgeWriter(Stream.Null));
+        using var operations = new BridgeOperations(new BridgeWriter(Stream.Null), legacy: true);
         var session = new Session(operations);
         try
         {

@@ -23,6 +23,36 @@ public sealed class LibraryBridgeTests : IDisposable
     }
 
     [Fact]
+    public void Legacy_clients_keep_the_original_contract()
+    {
+        Assert.Equal("5dfce598762b75fa58397e6b69537cb10bae37abf10cf1983fb2c34c948733fd", BridgeContract.LegacySha256);
+        Assert.DoesNotContain(BridgeContract.Operations(legacy: true), op => op.Name == "calculate");
+    }
+
+    [Fact]
+    public async Task Calculate_edits_and_recalculates_before_saving_a_copy()
+    {
+        var path = Save("sales.xlsx", XlsxFactory.WorkbookWithTable());
+        var output = Path.Combine(_folder, "calculated.xlsx");
+        var before = File.ReadAllBytes(path);
+        var replies = await RunAsync(
+            Request(1, "open", Source(path)),
+            Request(2, "calculate", Plan("d1", new JsonObject
+            {
+                ["op"] = "setCell",
+                ["target"] = new JsonObject { ["sheetId"] = 7, ["address"] = "B2" },
+                ["value"] = "25"
+            })),
+            Request(3, "save", new JsonObject { ["handle"] = "d1", ["path"] = output }),
+            Request(4, "open", Source(output)),
+            Request(5, "inspect", new JsonObject { ["handle"] = "d2" }));
+        Assert.True(Result(replies, 2)["committed"]!.GetValue<bool>());
+        Assert.NotNull(Result(replies, 2)["report"]!["calculation"]);
+        Assert.Equal("25", Cell(Result(replies, 5)["cells"]!.AsArray(), "C2")["rawValue"]!.GetValue<string>());
+        Assert.Equal(before, File.ReadAllBytes(path));
+    }
+
+    [Fact]
     public async Task Hello_reports_the_contract_committed_in_docs()
     {
         var replies = await RunAsync(Request(1, "hello", new JsonObject { ["client"] = "test" }));

@@ -164,11 +164,11 @@ internal static class BridgeHost
     /// <summary>JSON-RPC error code for every refusal that carries an OfficeAgent wire code.</summary>
     internal const int OfficeAgentErrorCode = -32000;
 
-    internal static async Task<int> RunAsync(Stream input, Stream output, CancellationToken cancellationToken = default)
+    internal static async Task<int> RunAsync(Stream input, Stream output, CancellationToken cancellationToken = default, bool legacy = false)
     {
         var writer = new BridgeWriter(output);
-        var operations = new BridgeOperations(writer);
-        var byName = BridgeOperation.All.ToDictionary(operation => operation.Name, StringComparer.Ordinal);
+        using var operations = new BridgeOperations(writer, legacy);
+        var byName = BridgeContract.Operations(legacy).ToDictionary(operation => operation.Name, StringComparer.Ordinal);
         using var reader = new StreamReader(input, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
 
         while (await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false) is { } line)
