@@ -1,7 +1,7 @@
 {
   "name": "officeagent-skills",
   "displayName": "OfficeAgent Skills by Ilia Sokolov",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "description": "Review Word documents with tracked changes and comments. Choose an OfficeAgent workflow for Word templates, PowerPoint charts and Excel formulas in Python, .NET or a host with MCP tools. The separate OfficeAgent plugin provides the MCP server.",
   "author": {
     "name": "Ilia Sokolov",

@@ -12,13 +12,13 @@ param location string = resourceGroup().location
 param name string = 'officeagent'
 
 @description('Server image. Pin an exact version; review release notes before moving it.')
-param image string = 'ghcr.io/ilia-sokolov/officeagent-mcp:1.4.1'
+param image string = 'ghcr.io/ilia-sokolov/officeagent-mcp:1.5.0'
 
 @description('Run the renderer image in its own internal container app, so the full and Edit profiles get render_document and render_preview. The Copilot profile has no render tools.')
 param rendering bool = false
 
 @description('Renderer image, at the same version as the server image.')
-param rendererImage string = 'ghcr.io/ilia-sokolov/officeagent-renderer:1.4.1'
+param rendererImage string = 'ghcr.io/ilia-sokolov/officeagent-renderer:1.5.0'
 
 @secure()
 @description('Key the server sends the renderer. Generated for each deployment unless given.')

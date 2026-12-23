@@ -3,7 +3,7 @@
 Notable changes per release. The body of each version section is also the text used for the
 corresponding GitHub release.
 
-## 1.5.0 - Unreleased
+## 1.5.0 - 2026-12-24
 
 ### Added
 
@@ -77,6 +77,10 @@ corresponding GitHub release.
   reports its text as not found. Several instances share the record through the new
   `RecentSaves:StoreUri`, which the Azure template sets when `maxReplicas` is above 1. In the
   library, `OfficeAgentTools.RecentSaves` takes a shared `IRecentSaveStore`.
+- **Excel calculation on the library bridge.** `officeagent-mcp --bridge --contract=0.2` adds a
+  `calculate` operation: it applies a plan in memory, updates the saved values of the supported
+  formulas and reports each formula's outcome, before a separate `save`. Plain `--bridge` keeps
+  the 0.1 contract and its hash. See [library bridge](docs/library-bridge.md).
 
 ### Fixed
 

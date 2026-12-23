@@ -5,7 +5,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.46.1.21595",
-      "templateHash": "3232900592394323634"
+      "templateHash": "12445613155814689293"
     }
   },
   "parameters": {
@@ -27,7 +27,7 @@
     },
     "image": {
       "type": "string",
-      "defaultValue": "ghcr.io/ilia-sokolov/officeagent-mcp:1.4.1",
+      "defaultValue": "ghcr.io/ilia-sokolov/officeagent-mcp:1.5.0",
       "metadata": {
         "description": "Server image. Pin an exact version; review release notes before moving it."
       }
@@ -41,7 +41,7 @@
     },
     "rendererImage": {
       "type": "string",
-      "defaultValue": "ghcr.io/ilia-sokolov/officeagent-renderer:1.4.1",
+      "defaultValue": "ghcr.io/ilia-sokolov/officeagent-renderer:1.5.0",
       "metadata": {
         "description": "Renderer image, at the same version as the server image."
       }
