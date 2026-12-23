@@ -1,8 +1,6 @@
 # Choose OfficeAgent.NET
 
-OfficeAgent.NET is a document-automation library for applications that need a
-structured way to inspect and edit OOXML files. It is built on the Open XML SDK,
-and its direct .NET API does not require MCP, an LLM, or an agent framework.
+Use OfficeAgent.NET when an application or agent needs to change an existing Word, PowerPoint or Excel file and preview the edits before saving. Open files locally or through [managed storage](document-providers.md), [calculate supported Excel formulas](excel.md#formula-calculation) and [render pages](rendering.md) for visual review. The direct .NET API runs without MCP or a model.
 
 > [!IMPORTANT]
 > This guide is versioned for OfficeAgent.NET `1.5.0`. Its executable recipe pins

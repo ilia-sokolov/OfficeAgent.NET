@@ -3,9 +3,14 @@ hide:
   - toc
 ---
 
-# Edit Word, PowerPoint and Excel files
+# Edit Office documents where they live.
 
-Use OfficeAgent to propose a change in a contract, fill a company template or update a chart in a deck. Preview the changes, then save an editable copy. The core engine runs locally without Office installed.
+**Built for AI agents.** Edit existing Word, PowerPoint and Excel files with OfficeAgent’s open-source Python and .NET libraries or its MCP server.
+
+Redline a contract in SharePoint, refresh a chart in a PowerPoint deck on Google Drive or update a workbook in iManage Work. Preview each change before saving it back to the source. Work locally or use a [configured connection](document-providers.md) in .NET or MCP.
+
+[Calculate Excel formulas](excel.md#formula-calculation){ .md-button .md-button--primary }
+[Render pages and slides](rendering.md){ .md-button }
 
 <div class="grid cards" markdown>
 
@@ -25,6 +30,14 @@ Use OfficeAgent to propose a change in a contract, fill a company template or up
 
 [Install Claude Code or Codex workflows](agents.md#install-for-claude-code-or-codex) · [Run seven Python and C# examples](https://github.com/ilia-sokolov/officeagent-examples)
 
+## Check the result before sharing it
+
+| Task | Where to start | What to verify |
+| --- | --- | --- |
+| Preview an edit | [Python](https://ilia-sokolov.github.io/officeagent-python/), [.NET](dotnet.md) or [MCP](agents.md) | Confirm the exact paragraph, cell or chart and review the proposed change. |
+| Calculate a forecast | [.NET evaluator](excel.md#formula-calculation), [MCP settings](editors.md#calculate-excel-formulas) or [Python 0.2+](https://ilia-sokolov.github.io/officeagent-python/recipes/excel-calculation/) with a calculation-enabled engine | Check common formulas such as `ROUND` and `VLOOKUP`. Review skipped cells and errors before using totals. |
+| Render a file | [OfficeAgent.Rendering](rendering.md) for .NET with LibreOffice and Poppler | Check the page images for clipped text or a table split across pages. Exact layout can differ in Microsoft Office. |
+
 ## See a contract review in Word
 
 A customer asks for 45 days to pay. The document already contains a proposed interest rate change and a question about liability. Our C# example changes the payment term and adds a comment. Open the copy in Word to accept or reject the new edit separately.
@@ -39,7 +52,7 @@ A customer asks for 45 days to pay. The document already contains a proposed int
 
 [Set up VS Code](editors.md#vs-code-with-copilot){ .md-button }
 [Set up Cursor](editors.md#cursor){ .md-button }
-[Calculate Excel formulas](editors.md#calculate-excel-formulas)
+[Enable calculation in MCP](editors.md#calculate-excel-formulas)
 
 - [Choose a task](recipes.md) for Word templates, PowerPoint layouts, Excel formulas and report updates.
 - [Compare OfficeAgent with the Open XML SDK](choose-officeagent.md#officeagentnet-or-the-open-xml-sdk-directly) before choosing a library.

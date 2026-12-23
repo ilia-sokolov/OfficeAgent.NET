@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <TargetFrameworks>netstandard2.0;net10.0</TargetFrameworks>
-    <Description>The engine of OfficeAgent.NET, built on the Open XML SDK: lets an AI agent or a .NET application edit existing Word, PowerPoint and Excel files and fill company templates while keeping their formatting, numbering and comments. Find text against live content, preview a typed edit plan, and commit it atomically; a change that fails validation writes nothing. Includes folder and in-memory storage. Add a format module such as OfficeAgent.Word.</Description>
+    <Description>Edit Office documents where they live. OfficeAgent gives AI agents and .NET applications typed plans for previewing and applying changes to existing Word, PowerPoint and Excel files. Add format modules, storage providers, Excel formula calculation and page rendering as needed. Built on the Open XML SDK.</Description>
   </PropertyGroup>
 
   <ItemGroup>

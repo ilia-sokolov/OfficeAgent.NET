@@ -2,7 +2,8 @@
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
-    <Description>Optional out-of-process visual rendering for OfficeAgent.NET with bounded LibreOffice and PDF-to-image workers.</Description>
+    <Description>Render Word (DOCX), PowerPoint (PPTX) and Excel (XLSX) files as PNG page images for visual review by people or AI agents. This optional OfficeAgent .NET package uses LibreOffice with PDFium or Poppler. Layout can differ from Microsoft Office.</Description>
+    <PackageTags>$(PackageTags);document-rendering;libreoffice;pdfium;poppler;png</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>

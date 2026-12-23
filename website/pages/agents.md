@@ -3,7 +3,14 @@
 A coding agent with shell access can call the CLI. An MCP host can discover operations and pass document IDs between tools. In a .NET application, [expose tools in process](agent-integration.md). For Python scripts, see the [Python coding agent guide](https://ilia-sokolov.github.io/officeagent-python/agents/).
 
 [Set up VS Code or Cursor](editors.md){ .md-button .md-button--primary }
-[Calculate Excel formulas](editors.md#calculate-excel-formulas)
+[Calculate Excel formulas](editors.md#calculate-excel-formulas){ .md-button }
+[Render pages in .NET](rendering.md){ .md-button }
+
+For Office files in SharePoint, Google Drive or iManage Work, keep the document on its [configured connection](document-providers.md). Inspect the file, preview the plan and use the returned document ID or version to verify the save.
+
+For example, ask an agent to change a discount to 10% and report the new total. Enable formula calculation on the connection and check the report for skipped formulas or errors. For a visual check, render the saved workbook with the optional .NET renderer. A plan preview checks edits without drawing pages.
+
+The [1.5 source](https://github.com/ilia-sokolov/OfficeAgent.NET/blob/main/docs/rendering.md#render-tools-for-agents) also supports MCP rendering with a configured backend. If the server exposes `render_document`, use it for the current page. Use `render_preview` to see the proposed change without saving. These tools are absent from the 1.4.1 release.
 
 ## Install for Claude Code or Codex
 
