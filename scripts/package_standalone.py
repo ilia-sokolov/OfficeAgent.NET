@@ -221,14 +221,14 @@ def bundle_manifest(standalone: dict, rid: str, version: str) -> dict:
         "name": "officeagent",
         "display_name": "OfficeAgent",
         "version": version,
-        "description": "Inspect and edit Word, PowerPoint, and Excel files in a folder you choose, previewing every change.",
+        "description": "Preview edits to Word, PowerPoint and Excel files in your folder. Calculate supported Excel formulas.",
         "long_description": (
             "OfficeAgent edits Office files in place with structured plans. It inspects a document, "
             "previews each change before saving it, and records Word edits as tracked changes by "
             "default, so you review them in Word before accepting them. It reads and writes only "
             "inside the folder you choose; turn on *Allow creating new documents* to let Claude "
-            "create files there too, and *Calculate formulas in workbooks* to have Excel formulas it writes "
-            "saved with their results.\n\n"
+            "create files there too, and *Calculate formulas in workbooks* to save supported formulas "
+            "with their results. Check the calculation report for errors and skipped cells.\n\n"
             f"This is a self-contained build of the open-source [OfficeAgent.NET]({REPOSITORY}) "
             "MCP server, so nothing else needs to be installed."
         ),

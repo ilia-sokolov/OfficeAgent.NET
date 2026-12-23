@@ -13,21 +13,17 @@
 
 [OfficeAgent documentation](https://ilia-sokolov.github.io/OfficeAgent.NET/) · [C# example](https://ilia-sokolov.github.io/OfficeAgent.NET/dotnet/) · [Agents and MCP](https://ilia-sokolov.github.io/OfficeAgent.NET/agents/) · [Python](https://ilia-sokolov.github.io/officeagent-python/) · [Examples by task](https://ilia-sokolov.github.io/OfficeAgent.NET/recipes/)
 
-OfficeAgent.NET lets an AI agent or a .NET application edit your own Word, PowerPoint
-and Excel files without breaking them:
+**Edit Office documents where they live. Built for AI agents.**
 
-- **Fill your company's Word template:** content controls, bookmarks and repeating table
-  rows, returned as the same file with its styles, numbering, headers and comments intact.
-- **Build slides on your own PowerPoint template:** new slides on the template's own
-  layouts, with named shapes, tables, charts and pictures filled and the logo and fonts
-  left alone.
-- **Calculate Excel formulas** after changing prices or quantities. The optional evaluator reports skipped cells and errors before you rely on the total.
-- **Change clauses, prices or dates as real tracked changes** that Word can accept or reject.
+OfficeAgent is an open-source .NET library, [Python library](https://github.com/ilia-sokolov/officeagent-python) and MCP server for editing existing Word, PowerPoint and Excel files.
+Preview a change, check what it affects and save it back to the original document or a new copy.
 
-Every change is a typed plan that is previewed first, and if any check fails nothing is
-written. It is built on Microsoft's
-[Open XML SDK](https://learn.microsoft.com/office/open-xml/open-xml-sdk) and runs without
-Office installed.
+- **Word** · Redline a clause and keep earlier revisions and comments available for review.
+- **PowerPoint** · Refresh a native chart while keeping the deck's layouts, fonts and branding.
+- **Excel** · Change a discount and [calculate supported formulas](docs/excel.md#formula-calculation) before using the new total in a report.
+- **Visual review** · [Render documents as page images](docs/rendering.md) to check page breaks, table widths and slide layouts.
+
+Work locally without Microsoft Office. For files in [SharePoint, Google Drive, iManage Work, Box, Azure Blob Storage or Amazon S3](docs/document-providers.md), use a configured .NET or MCP connection. Python works with local files and bytes.
 
 ![OfficeAgent.NET finds, previews, and applies a contract edit as a tracked change in Word.](https://raw.githubusercontent.com/ilia-sokolov/OfficeAgent.NET/main/media/demo.gif)
 
@@ -65,6 +61,14 @@ Start a new session with a copy of the [sample agreement](https://ilia-sokolov.g
 
 Look for one replacement attributed to Legal review. [Check the installation or update skills](https://ilia-sokolov.github.io/officeagent-python/skills/) · [Run a Python or C# example](https://github.com/ilia-sokolov/officeagent-examples)
 
+## Choose how to verify an edit
+
+| Check | How to run it | What to look for |
+| --- | --- | --- |
+| Preview changes | Python, .NET or MCP | Check the target, proposed changes and validation report before saving. |
+| Calculate Excel formulas | `OfficeAgent.Excel.Calculation` in .NET, `CalculateFormulas` on an MCP connection, or [Python with a compatible engine](https://ilia-sokolov.github.io/officeagent-python/excel/) | Check errors and skipped cells. Use Excel for functions outside the supported set. |
+| Render pages | Optional `OfficeAgent.Rendering` for .NET with LibreOffice and Poppler, or [MCP render tools](docs/rendering.md#render-tools-for-agents) in the 1.5 source with a configured backend | Inspect the PNG images. For exact Office layout, check the file in the target application. |
+
 ## What this project does
 
 An Office Open XML file is a package of related XML parts. A small change
@@ -92,6 +96,8 @@ it for a workflow that depends on Office's layout or calculation engine.
 | Word review | Read and manage comments, preserve or resolve review state, set one revision identity per plan, and record supported edits as tracked revisions, marking only the changed words if you choose |
 | PowerPoint creation and editing | Build decks, blank or from a `.pptx` or `.potx` template, or update them with slides on the template's own layouts, text, tables, native editable charts, images, media, notes, comments, sections, transitions, and animations |
 | Excel inspection and editing | Inspect worksheets, tables, and bounded ranges; read cells as Excel displays them; find raw or displayed values; set cells and formulas; append table rows; manage cell notes |
+| Formula calculation | Calculate supported workbook formulas, save cached results and report skipped cells and errors. |
+| Visual rendering | Render DOCX, PPTX and XLSX pages with the optional .NET renderer. |
 | Report refresh | Update the numbers, tables and charts of a Word report or PowerPoint deck from an Excel workbook, through links the document keeps for next month |
 | Translation and bulk edits | Rewrite a paragraph in another language and keep its formatting; change every match of a phrase; apply one plan to up to 100 documents |
 | Template generation | Find the organization's templates, bind unique Word content-control tags or PowerPoint shape names, expand repeating Word table rows, and create bounded batches with one receipt per output |
@@ -487,15 +493,14 @@ paths are refused rather than approximated. See
 [PowerPoint support](docs/powerpoint.md) for what a deck does and does not
 accept.
 
-The core engine does not render pages, calculate Word fields, or evaluate Excel formulas.
-Formula edits set the workbook to recalculate when Excel opens it. The optional
-`OfficeAgent.Excel.Calculation` package calculates a verified set of Excel functions and
-writes the results as cached values; see [formula calculation](docs/excel.md#formula-calculation). Operations that depend on
-pagination, table-of-contents rendering, or field recalculation are outside the core scope.
-Preview reports structural changes. The optional [rendering package](docs/rendering.md) can
-produce PDF-derived page images through external processes, but it does not yet detect overflow
-or page-fit problems. Test the workflow on representative documents and keep human review in the
-loop for consequential edits.
+For **Excel formula calculation**, add [OfficeAgent.Excel.Calculation](docs/excel.md#formula-calculation)
+or enable `CalculateFormulas` on an MCP connection. The evaluator handles common arithmetic,
+lookups and financial functions, writes cached values and reports skipped formulas. By default,
+formula edits request recalculation when Excel opens the file.
+
+For **visual rendering**, use [OfficeAgent.Rendering](docs/rendering.md) to inspect page images
+after editing. On a server that exposes `render_preview`, an agent can also inspect the changed pages before saving. A structural preview validates the plan. Check the images for overflow and use Microsoft Office
+when exact pagination or Word field updates matter.
 
 Two more limits worth knowing before you build on it:
 

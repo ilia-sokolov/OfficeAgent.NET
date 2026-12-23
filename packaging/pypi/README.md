@@ -2,10 +2,13 @@
 
 <!-- mcp-name: io.github.ilia-sokolov/officeagent -->
 
-The [OfficeAgent.NET](https://github.com/ilia-sokolov/OfficeAgent.NET) MCP server, installable
-with pip or uv. It lets an AI assistant inspect and edit existing Word, PowerPoint and Excel
-files: the assistant previews a typed edit plan, and the server applies it all or nothing, with
-Word edits written as real tracked changes you accept or reject in Word.
+**Edit Office documents where they live. Built for AI agents.**
+
+The open-source [OfficeAgent MCP server](https://ilia-sokolov.github.io/OfficeAgent.NET/agents/) lets agents inspect, preview and edit existing Word, PowerPoint and Excel files. Track a contract change, refresh a native chart or update a pricing workbook.
+
+- **Edit in place** in a local folder or through a [configured connection](https://ilia-sokolov.github.io/OfficeAgent.NET/document-providers/) to SharePoint, Google Drive, iManage Work, Box, Azure Blob Storage or Amazon S3.
+- **Calculate Excel formulas** by [enabling calculation](https://ilia-sokolov.github.io/OfficeAgent.NET/editors/#calculate-excel-formulas) on the connection. Check the calculation report for skipped cells and errors before using totals.
+- **Review page layout** with [MCP rendering](https://github.com/ilia-sokolov/OfficeAgent.NET/blob/main/docs/rendering.md#render-tools-for-agents) when the host exposes it. Use `render_document` for the current page and `render_preview` to see proposed edits before saving. The standard plan preview checks structure.
 
 The server executable comes from `officeagent-engine`, the platform wheel of the matching GitHub release, so
 nothing else needs to be installed: no .NET, no Office.

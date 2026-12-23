@@ -1,10 +1,12 @@
 # OfficeAgent.NET
 
-> Open-source MCP server and .NET library that lets an AI agent fill and edit existing Word, PowerPoint and Excel files, including a company's own templates. The agent previews a typed plan, and a change that fails its checks writes nothing. Word edits can be saved as real tracked changes.
+> Edit existing Word (DOCX), PowerPoint (PPTX) and Excel (XLSX) files where they live. OfficeAgent is an open-source .NET and Python library and MCP server built for AI agents.
 
-Use OfficeAgent when the result has to be the user's own file, not a new document built from the agent's text. It edits `.docx`, `.pptx` and `.xlsx` packages directly, without Office installed, and does not attach to a running copy of Word, PowerPoint or Excel.
+Inspect the target, preview the edit plan and verify the saved result. For [VS Code and Cursor](https://ilia-sokolov.github.io/OfficeAgent.NET/editors/), start with a session connection.
 
-For [VS Code and Cursor](https://ilia-sokolov.github.io/OfficeAgent.NET/editors/), start with a session connection. [Calculate supported Excel formulas](https://ilia-sokolov.github.io/OfficeAgent.NET/excel/#formula-calculation) with the optional .NET evaluator or enable calculation on the MCP connection. The Python API needs a calculating application for fresh results.
+- [Edit in place](https://ilia-sokolov.github.io/OfficeAgent.NET/document-providers/) through configured .NET or MCP connections to SharePoint, Google Drive or iManage Work. Keep managed IDs on the connection. Python accepts local files and bytes.
+- [Calculate Excel formulas](https://ilia-sokolov.github.io/OfficeAgent.NET/excel/#formula-calculation) with the optional .NET evaluator or enable `CalculateFormulas` on the MCP connection. In [Python](https://ilia-sokolov.github.io/officeagent-python/excel/), check for `formulaCalculation` before calling `book.calculate()`. Verify coverage and errors before using totals.
+- [Render DOCX, PPTX and XLSX pages](https://ilia-sokolov.github.io/OfficeAgent.NET/rendering/) with `OfficeAgent.Rendering` in .NET, LibreOffice and Poppler. Inspect the resulting PNGs for layout. A plan preview alone checks structure. If the MCP host advertises `render_document` or `render_preview`, use those for current or proposed pages respectively. Check the tool list first.
 
 Good fits:
 
@@ -25,7 +27,7 @@ Poor fits:
 - Pivot tables, Power Query, DAX, macros, or formula work that needs Excel's own calculation
 - `.docm`, `.xlsm`, `.pptm`, legacy Office formats, or PDF
 - Files encrypted by a sensitivity label or a password, which are refused, and native Google Docs, Sheets or Slides
-- Pixel-exact layout checks: OfficeAgent does not render pages itself
+- Pixel-exact parity with Microsoft Office. Fonts and pagination can differ between renderers.
 
 Version 1.3 adds slides on a template's own named layouts, Word styles by display name, report refresh, creating from a template, replacing pictures, translation with formatting kept, edits across many documents, listing documents and templates, and the Google Drive, Box, Azure Blob Storage and Amazon S3 providers. Check the server version before relying on them.
 

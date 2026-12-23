@@ -38,6 +38,6 @@ If the client cannot transfer the file reliably, use the [dedicated folder examp
 
 For this session, calculation is off by default. To calculate supported formulas, set `OfficeAgent__EphemeralCalculateFormulas` to `"true"` in the server's `env` and restart. For a folder connection use its `CalculateFormulas` option. Check `calculatesFormulas` in the connection and the calculation report for errors and skipped cells before reporting totals.
 
-The [optional .NET evaluator](excel.md#formula-calculation) handles a subset of Excel functions. The [Python API](https://ilia-sokolov.github.io/officeagent-python/excel/) writes formulas and requests recalculation. Use Excel for a complete recalculation before relying on unverified results.
+The [optional .NET evaluator](excel.md#formula-calculation) handles a subset of Excel functions. In [Python](https://ilia-sokolov.github.io/officeagent-python/excel/), check for native calculation support before relying on saved totals. Recalculate in Excel when coverage is incomplete.
 
 [VS Code installation links](https://code.visualstudio.com/api/extension-guides/ai/mcp) · [Cursor MCP configuration](https://cursor.com/docs/context/mcp)

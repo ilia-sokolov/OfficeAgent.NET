@@ -2,10 +2,11 @@
 
 [OfficeAgent documentation](https://ilia-sokolov.github.io/OfficeAgent.NET/) · [C# example](https://ilia-sokolov.github.io/OfficeAgent.NET/dotnet/) · [Agents and MCP](https://ilia-sokolov.github.io/OfficeAgent.NET/agents/) · [Python](https://ilia-sokolov.github.io/officeagent-python/) · [Examples by task](https://ilia-sokolov.github.io/OfficeAgent.NET/recipes/)
 
-OfficeAgent.NET gives agents a structured, validated way to create, inspect, and edit
-Word documents, PowerPoint decks, and Excel workbooks. It supports document generation, targeted changes,
-rich content operations, review workflows, and several hosting and storage models. Use
-this page to choose the shortest path for your scenario.
+**Edit Office documents where they live. Built for AI agents.**
+
+Preview a tracked edit in Word, update an editable PowerPoint chart or [calculate Excel formulas](excel.md#formula-calculation).
+Save changes to local files or use [document providers](document-providers.md) to update Office files in SharePoint, Google Drive or iManage Work.
+For visual review, [render page images](rendering.md) with the optional .NET package or [configured MCP render tools](rendering.md#render-tools-for-agents) in the 1.5 source. The calculation report identifies unsupported formulas. Preview checks the planned edits, while rendering shows the layout.
 
 > [!IMPORTANT]
 > This documentation targets OfficeAgent.NET 1.4.1. Pin package and container versions in
@@ -174,11 +175,11 @@ and optimistic-concurrency conflicts instead of guessing.
 
 ## Scope
 
-OfficeAgent edits OOXML packages and does not automate desktop Office. Core structural preview
-does not render pages or slides. The optional rendering package can produce page images through
-LibreOffice and PDFium or Poppler, but it does not evaluate Excel formulas or make
-Office's own layout engine available. Automated page-fit and overflow analysis remain outside
-the current scope. See the
+OfficeAgent edits Office files directly, without automating desktop Office. Preview checks the
+edit plan. [Formula calculation](excel.md#formula-calculation) evaluates supported Excel functions
+and reports skipped cells. [Rendering](rendering.md) produces page images with LibreOffice
+and PDFium or Poppler. Inspect them for overflow and check exact pagination in the target application.
+See the
 [project limitations](../README.md#scope-and-limitations) before production use.
 
 ## Get help
