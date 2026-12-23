@@ -51,6 +51,7 @@ public sealed class StabilityClassificationTests
         "OfficeAgent.Box.IBoxAccessTokenProvider",
         "OfficeAgent.Box.IBoxRegistrationStore",
         "OfficeAgent.AgentFramework.ITrustedPrincipalAccessor",
+        "OfficeAgent.AgentFramework.IRecentSaveStore",
         "OfficeAgent.AmazonS3.IAmazonS3RegistrationStore",
         "OfficeAgent.AzureBlob.IAzureBlobRegistrationStore",
         "OfficeAgent.Core.DocumentProviders.IConnectionCalculationDefaults",

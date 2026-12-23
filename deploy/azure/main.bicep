@@ -14,6 +14,16 @@ param name string = 'officeagent'
 @description('Server image. Pin an exact version; review release notes before moving it.')
 param image string = 'ghcr.io/ilia-sokolov/officeagent-mcp:1.4.1'
 
+@description('Run the renderer image in its own internal container app, so the full and Edit profiles get render_document and render_preview. The Copilot profile has no render tools.')
+param rendering bool = false
+
+@description('Renderer image, at the same version as the server image.')
+param rendererImage string = 'ghcr.io/ilia-sokolov/officeagent-renderer:1.4.1'
+
+@secure()
+@description('Key the server sends the renderer. Generated for each deployment unless given.')
+param rendererKey string = newGuid()
+
 @description('Entra tenant of the signed-in users.')
 param tenantId string = subscription().tenantId
 
@@ -70,9 +80,12 @@ param requireSensitivityLabel bool = false
 @description('Author tracked changes and comments with the signed-in user\'s display name.')
 param revisionAuthorFromActor bool = false
 
-@description('Tools to publish. Copilot: ten job-shaped tools for Copilot Studio and Microsoft 365 Copilot. Full: every tool, for coding agents and custom hosts.')
-@allowed([ 'Copilot', 'Full' ])
+@description('Tools to publish. Copilot: ten job-shaped tools for Copilot Studio and Microsoft 365 Copilot. Full: every tool, for coding agents and custom hosts. Edit: seven plan tools to open, read and edit documents, for coding agents that only edit.')
+@allowed([ 'Copilot', 'Full', 'Edit' ])
 param toolProfile string = 'Copilot'
+
+@description('With toolProfile Copilot: revise_document and update_workbook save nothing themselves; Microsoft 365 Copilot shows the changes with Apply and Discard, and only Apply saves. Leave off for Copilot Studio, which does not show them.')
+param reviewBeforeSave bool = false
 
 @description('SharePoint folder for new copies and new documents, as a folder URL or a driveId/itemId pair. Empty: new copies are saved beside the source and nothing new is created.')
 param outputFolder string = ''
@@ -174,8 +187,11 @@ var templatesConnection = empty(templatesFolder) ? [] : concat([
 var serverSettings = [
   // Copilot Studio asks the user for every required input the model leaves out.
   { name: 'OfficeAgent__StrictToolSchemas', value: 'false' }
-  // A retried call must not apply the same plan twice.
-  { name: 'OfficeAgent__RequirePlanSnapshot', value: 'true' }
+  // A retried call must not apply the same plan twice. The Copilot profile's tools build their
+  // plan inside each call, so a snapshot cannot stop a retry there; under this setting they would
+  // refuse every direct save. ReviewBeforeSave protects them instead: Apply carries the snapshot.
+  { name: 'OfficeAgent__RequirePlanSnapshot', value: toolProfile == 'Copilot' ? 'false' : 'true' }
+  { name: 'OfficeAgent__ReviewBeforeSave', value: string(reviewBeforeSave && toolProfile == 'Copilot') }
   { name: 'OfficeAgent__RevisionAuthorFromActor', value: string(revisionAuthorFromActor) }
   { name: 'OfficeAgent__ToolProfile', value: toolProfile }
   { name: 'OfficeAgent__RequireSensitivityLabel', value: string(requireSensitivityLabel) }
@@ -196,11 +212,23 @@ var accessSettings = flatten(map(range(0, length(accessRules)), i => concat(
     value: accessRules[i].writeGroups[j]
   }))))
 // Several instances share nothing in memory: no MCP sessions, and no session connection.
-var scaleSettings = maxReplicas > 1 ? [ { name: 'OfficeAgent__StatelessHttp', value: 'true' } ] : []
+// A retry may reach another instance, so the instances share their record of recent saves.
+var scaleSettings = maxReplicas > 1 ? [
+  { name: 'OfficeAgent__StatelessHttp', value: 'true' }
+  { name: 'OfficeAgent__RecentSaves__StoreUri', value: '${blobEndpoint}registrations' }
+  { name: 'OfficeAgent__RecentSaves__ManagedIdentityClientId', value: identity.properties.clientId }
+] : []
 var receiptSettings = keepReceipts ? [
   { name: 'OfficeAgent__Receipts__StoreUri', value: '${blobEndpoint}receipts' }
   { name: 'OfficeAgent__Receipts__ManagedIdentityClientId', value: identity.properties.clientId }
 ] : []
+// The renderer is reachable only inside the environment, and only with the key.
+var renderingSettings = rendering ? [
+  { name: 'OfficeAgent__Rendering__Backend', value: 'Remote' }
+  { name: 'OfficeAgent__Rendering__Endpoint', value: 'https://${renderer!.properties.configuration.ingress.fqdn}/' }
+  { name: 'OfficeAgent__Rendering__ApiKey', secretRef: 'renderer-key' }
+] : []
+var rendererSecret = rendering ? [ { name: 'renderer-key', value: rendererKey } ] : []
 var telemetrySettings = applicationInsights ? [
   { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', secretRef: 'appinsights-connection-string' }
 ] : []
@@ -247,6 +275,27 @@ resource blobs 'Microsoft.Storage/storageAccounts/blobServices@2023-05-01' = if 
 resource registrations 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-05-01' = if (maxReplicas > 1) {
   parent: blobs
   name: 'registrations'
+}
+
+// Records of recent saves matter for 15 minutes; storage deletes them after a day.
+resource recentSaveCleanup 'Microsoft.Storage/storageAccounts/managementPolicies@2023-05-01' = if (maxReplicas > 1) {
+  parent: storage
+  name: 'default'
+  properties: {
+    policy: {
+      rules: [
+        {
+          name: 'delete-recent-saves'
+          enabled: true
+          type: 'Lifecycle'
+          definition: {
+            filters: { blobTypes: [ 'blockBlob' ], prefixMatch: [ 'registrations/recent-saves/' ] }
+            actions: { baseBlob: { delete: { daysAfterModificationGreaterThan: 1 } } }
+          }
+        }
+      ]
+    }
+  }
 }
 
 resource receipts 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-05-01' = if (keepReceipts) {
@@ -357,7 +406,7 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
         targetPort: 8080
         allowInsecure: false
       }
-      secrets: concat(clientSecret, telemetrySecret)
+      secrets: concat(clientSecret, telemetrySecret, rendererSecret)
     }
     template: {
       containers: [
@@ -365,8 +414,8 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
           name: 'officeagent-mcp'
           image: image
           resources: { cpu: json('0.5'), memory: '1Gi' }
-          env: concat(serverSettings, accessSettings, scaleSettings, receiptSettings, telemetrySettings, documentsConnection,
-            documentsCredential, documentsRegistrations, documentExtensions, outputSettings, templatesConnection)
+          env: concat(serverSettings, accessSettings, scaleSettings, receiptSettings, telemetrySettings, renderingSettings,
+            documentsConnection, documentsCredential, documentsRegistrations, documentExtensions, outputSettings, templatesConnection)
           volumeMounts: [
             { volumeName: 'data', mountPath: '/data' }
           ]
@@ -388,6 +437,50 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
       volumes: [
         { name: 'data', storageType: 'AzureFile', storageName: environmentStorage.name }
       ]
+    }
+  }
+}
+
+// LibreOffice and PDFium for render_document and render_preview, on an internal address. Each
+// render gets a fresh LibreOffice profile, but the container serves many renders; see
+// deploy/renderer/README.md for when to prefer one container per render.
+resource renderer 'Microsoft.App/containerApps@2024-03-01' = if (rendering) {
+  name: '${name}-renderer'
+  location: location
+  properties: {
+    managedEnvironmentId: managedEnvironment.id
+    configuration: {
+      ingress: {
+        external: false
+        targetPort: 8080
+        allowInsecure: false
+      }
+      secrets: [ { name: 'renderer-key', value: rendererKey } ]
+    }
+    template: {
+      containers: [
+        {
+          name: 'officeagent-renderer'
+          image: rendererImage
+          args: [ '--serve' ]
+          resources: { cpu: json('1.0'), memory: '2Gi' }
+          env: [ { name: 'OFFICEAGENT_RENDERER_KEY', secretRef: 'renderer-key' } ]
+          probes: [
+            {
+              type: 'Liveness'
+              httpGet: { path: '/healthz', port: 8080 }
+              initialDelaySeconds: 10
+              periodSeconds: 30
+            }
+          ]
+        }
+      ]
+      // One render at a time per instance; a busy instance answers 429 and more start.
+      scale: {
+        minReplicas: 1
+        maxReplicas: 3
+        rules: [ { name: 'renders', http: { metadata: { concurrentRequests: '1' } } } ]
+      }
     }
   }
 }

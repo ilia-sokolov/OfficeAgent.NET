@@ -17,6 +17,9 @@ class DeploymentDefinitionsTests(unittest.TestCase):
 
     def test_an_image_from_elsewhere_is_not_the_product(self) -> None:
         self.assertIsNone(check.image_version("param image string = 'ghcr.io/someone/else:1.4.0'\n"))
+        renderer = "param rendererImage string = 'ghcr.io/ilia-sokolov/officeagent-renderer:1.5.0'\n"
+        self.assertEqual("1.5.0", check.image_version(renderer, "rendererImage", check.RENDERER_IMAGE))
+        self.assertIsNone(check.image_version(renderer))
 
     def test_reads_only_the_info_version(self) -> None:
         swagger = (

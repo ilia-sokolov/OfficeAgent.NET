@@ -191,7 +191,7 @@ jobs:
           python scripts/verify_integration_kit.py --artifacts ./candidate --version "$CANDIDATE_VERSION"
 
   renderer-sandbox:
-    # The sandboxed renderer reference (deploy/renderer). It needs a Linux container engine,
+    # The renderer image (deploy/renderer), published with each release. It needs a Linux container engine,
     # which only the Ubuntu runners provide, so it runs here rather than in the build matrix.
     # The tests build the reference and control images and fail, never skip, without Docker.
     runs-on: ubuntu-latest

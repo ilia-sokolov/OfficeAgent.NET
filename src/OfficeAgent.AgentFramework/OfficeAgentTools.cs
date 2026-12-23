@@ -117,6 +117,40 @@ public sealed class OfficeAgentToolsOptions
     /// options do not apply. Pair it with <see cref="OfficeAgentTools.CopilotPromptGuidance"/>.
     /// </summary>
     public OfficeAgentToolProfile Profile { get; init; } = OfficeAgentToolProfile.Full;
+
+    /// <summary>
+    /// Gets whether the Copilot profile's <c>revise_document</c> and <c>update_workbook</c>
+    /// preview instead of saving. Their result then carries a <c>review</c> block (connection,
+    /// document id, the plan with every target bound, and the preview receipt's
+    /// <c>inputSha256</c>), and nothing is saved until <see cref="OfficeAgentTools.ApplyReviewedPlan"/>
+    /// is called with it, as a review view does when the person chooses Apply. Off by default.
+    /// It changes only those two tools: the full profile, <c>fill_template</c>, <c>build_deck</c>
+    /// and <c>save_attachment</c> behave as before.
+    /// </summary>
+    public bool ReviewBeforeSave { get; init; }
+
+    /// <summary>
+    /// Gets how much guidance the tool descriptions carry. <see cref="OfficeAgentGuidance.Full"/>
+    /// (the default) keeps every operation's example in <c>preview_plan</c>; pair it with
+    /// <see cref="OfficeAgentTools.SystemPromptGuidance"/>. <see cref="OfficeAgentGuidance.OnDemand"/>
+    /// shortens <c>preview_plan</c> and the inline-content tools to a few examples and adds
+    /// <c>get_guide</c>, which returns the rest by topic; pair it with
+    /// <see cref="OfficeAgentTools.CorePromptGuidance"/>. The Copilot profile is not affected.
+    /// </summary>
+    public OfficeAgentGuidance Guidance { get; init; } = OfficeAgentGuidance.Full;
+
+    /// <summary>
+    /// Gets the renderer behind <c>render_document</c> and <c>render_preview</c>, or
+    /// <see langword="null"/> (the default) for no render tools. The full and Edit profiles
+    /// publish them; the Copilot profile does not.
+    /// </summary>
+    public IDocumentRenderer? Renderer { get; init; }
+
+    /// <summary>Gets the resolution the render tools use, 36 to 300. Defaults to 96 DPI.</summary>
+    public int RenderDpi { get; init; } = 96;
+
+    /// <summary>Gets how many page images one render call returns at most, 1 to 10. Defaults to 3.</summary>
+    public int MaximumRenderedPages { get; init; } = 3;
 }
 
 /// <summary>
@@ -213,6 +247,26 @@ public sealed partial class OfficeAgentTools
     }
 
     /// <summary>
+    /// Gets where the Copilot profile's <c>revise_document</c> and <c>update_workbook</c>
+    /// remember their saves for <see cref="RecentSaveWindow"/>. A call identical to one saved in
+    /// that window, made by the same user on the same source, while the document is still as that
+    /// save left it, is a retry: it is answered with the first result, marked
+    /// <c>alreadySaved</c>, and nothing is applied again. The default keeps them in this process;
+    /// give every instance the same shared store when several run behind a load balancer.
+    /// </summary>
+    /// <remarks>Set to <see langword="null"/> for the default.</remarks>
+    public IRecentSaveStore? RecentSaves
+    {
+        get => _recentSaves;
+        init => _recentSaves = value ?? new InMemoryRecentSaveStore();
+    }
+
+    private readonly IRecentSaveStore _recentSaves = new InMemoryRecentSaveStore();
+
+    /// <summary>How long a save is remembered for <see cref="RecentSaves"/>.</summary>
+    public static readonly TimeSpan RecentSaveWindow = TimeSpan.FromMinutes(15);
+
+    /// <summary>
     /// Gets whether <c>preview_plan</c>, <c>apply_plan</c> and <c>edit_document</c> refuse a
     /// plan that does not carry the snapshot from inspection. The default is
     /// <see langword="false"/>.
@@ -233,6 +287,13 @@ public sealed partial class OfficeAgentTools
     /// before the document is read, and nothing is written. Tools that create documents or
     /// return edited content inline, rather than editing a stored document in place, are
     /// not affected.
+    /// </para>
+    /// <para>
+    /// The Copilot profile's <c>revise_document</c> and <c>update_workbook</c> build their plan
+    /// inside the call, so a retried call would bind a new plan to the new snapshot. Under this
+    /// setting they refuse with <c>snapshot-required</c>, unless
+    /// <see cref="OfficeAgentToolsOptions.ReviewBeforeSave"/> is on: then they preview, and the
+    /// person's Apply carries the previewed snapshot.
     /// </para>
     /// </remarks>
     public bool RequirePlanSnapshot { get; init; }
@@ -491,8 +552,14 @@ public sealed partial class OfficeAgentTools
 
         var schema = options.StrictToolSchemas ? StrictSchemaOptions : RelaxedSchemaOptions;
         if (options.Profile == OfficeAgentToolProfile.Copilot) return CopilotFunctions(schema, options);
+        if (options.Profile == OfficeAgentToolProfile.Edit) return EditFunctions(options);
         var functions = new List<AIFunction>();
-        if (options.AllowConnectionAddressing) functions.AddRange(CoreFunctions(schema));
+        if (options.Guidance == OfficeAgentGuidance.OnDemand) functions.Add(GuideFunction(schema));
+        if (options.AllowConnectionAddressing)
+        {
+            functions.AddRange(CoreFunctions(schema, options.Guidance));
+            functions.AddRange(RenderFunctions(schema, options));
+        }
 
         if (options.AllowRegistration && options.AllowConnectionAddressing)
         {
@@ -607,7 +674,7 @@ public sealed partial class OfficeAgentTools
                 "planJson is optional and authors the document before it is returned; several operations in one call turn nothing into a finished document. " +
                 "Pass planJson \"\" for an empty document. The starting anchor differs by format: a Word document has one empty paragraph at { \"paraId\": \"auto-0000\", \"expect\": \"\" }; a deck has one empty title placeholder at { \"paraId\": \"slide256/shape2/p0\", \"expect\": \"\" }. " +
                 "Returns {isValid, committed, receipt, name, contentBase64, contentBytes, changes, errors, calculation}. contentBase64 is the finished document - hand it to the host to save, or pass it straight back to edit_document_content to keep working. It is null when the plan failed, and then nothing was created.\n\n" +
-                PlanOperations)));
+                (options.Guidance == OfficeAgentGuidance.OnDemand ? PlanOperationsBrief : PlanOperations))));
             functions.Add(AIFunctionFactory.Create(InspectDocumentContent, Opts(schema,
                 "inspect_document_content",
                 "Inspect a document supplied inline as base64, with no storage connection involved. " +
@@ -625,7 +692,7 @@ public sealed partial class OfficeAgentTools
                 "Returns {isValid, committed, receipt, name, contentBase64, contentBytes, changes, errors, calculation}. contentBase64 carries the edited document and is null on a preview or a failure. " +
                 "Nothing is stored anywhere: the returned document is the only copy, so pass it on or hand it to the host before dropping it. " +
                 "Pass back the contentBase64 you were given, complete and unchanged - content that arrives altered or truncated is refused as invalid-argument, because it is no longer a readable package.\n\n" +
-                PlanOperations)));
+                (options.Guidance == OfficeAgentGuidance.OnDemand ? PlanOperationsBrief : PlanOperations))));
         }
         if (options.AllowEphemeralDocuments)
         {
@@ -734,7 +801,7 @@ public sealed partial class OfficeAgentTools
             "{ \"op\": \"setCell\", \"target\": { \"sheetId\": 7, \"address\": \"B2\" }, \"formula\": \"SUM(B3:B8)\" }\n" +
             "{ \"op\": \"appendTableRows\", \"target\": { \"kind\": \"spreadsheetTable\", \"path\": \"table#7/Sales\" }, \"rows\": [[\"APAC\",\"15\"]] }";
 
-    private AIFunction[] CoreFunctions(AIJsonSchemaCreateOptions schema) => new[]
+    private AIFunction[] CoreFunctions(AIJsonSchemaCreateOptions schema, OfficeAgentGuidance guidance) => new[]
     {
         AIFunctionFactory.Create(DescribeCapabilities, Opts(schema,
             "describe_capabilities",
@@ -753,7 +820,7 @@ public sealed partial class OfficeAgentTools
             "preview_plan",
             "Dry-run a DocumentPlan JSON against (connectionId, documentId). Returns {isValid, committed, receipt, sourceDocumentId, outputConnectionId, outputDocumentId, outputVersion, outputName, outputContentType, changes, errors, calculation}; the output fields are null and committed is false. " +
             "Plan shape: { \"snapshot\": { \"eTag\": \"<snapshot string from inspect_document>\" }, \"revision\": { \"author\": \"Review Bot\", \"timestampUtc\": \"2026-09-09T10:00:00Z\" }, \"operations\": [ ... ] }. revision controls Word's displayed revision identity; omit timestampUtc to use one engine timestamp for the whole apply. The snapshot detects drift in Word text-host XML, PowerPoint slide/notes XML, and Excel workbook, worksheet, table and note XML; other parts rely on anchors and provider version checks. Omit it only intentionally. Omit contractVersion for legacy 0.2 behavior, or set it to exactly \"0.2\". Other values fail with contract-mismatch. Unknown properties and enum values fail with invalid-json. " +
-            PlanOperations)),
+            (guidance == OfficeAgentGuidance.OnDemand ? PlanOperationsBrief : PlanOperations))),
         AIFunctionFactory.Create(ApplyPlan, Opts(schema,
             "apply_plan",
             "Apply a DocumentPlan JSON to (connectionId, documentId) and save through the provider. Returns {isValid, committed, writeOutcome, possibleOutput, receipt, sourceDocumentId, outputConnectionId, outputDocumentId, outputVersion, outputName, outputContentType, changes, errors, calculation}; non-applicable values are null. The receipt hashes the effective plan and exact input/output bytes and keeps the host-authenticated actor separate from the plan's display revision author. saveMode: 'Replace' (default, overwrites the source after an optimistic version check), 'NewVersion' (keeps the source and mints a new id under the same connection), 'NewDocument' (mints a fresh id with an optional newName for display). Plan-validation and operation-conflict failures have writeOutcome 'notWritten'. A provider failure after a write began may instead return 'unknown' or 'writtenNotRegistered' with possibleOutput; never retry those blindly or report the document unchanged until the host reconciles the possible output.")),
@@ -1282,7 +1349,7 @@ public sealed partial class OfficeAgentTools
                 return SnapshotRequired(connectionId, sourceDocumentId: null);
 
             var edit = await EditSourceAsync(
-                connectionId, source, planObject, parsedSaveMode, outputName, preview: false, cancellationToken)
+                connectionId, source, planObject, parsedSaveMode, outputName, preview: false, cancellationToken: cancellationToken)
                 .ConfigureAwait(false);
             return edit.Payload;
         });
@@ -1346,7 +1413,7 @@ public sealed partial class OfficeAgentTools
                 {
                     var edit = await EditSourceAsync(
                         connectionId, source, (JsonObject)planObject.DeepClone(), parsedSaveMode,
-                        outputName: null, preview, cancellationToken).ConfigureAwait(false);
+                        outputName: null, preview, cancellationToken: cancellationToken).ConfigureAwait(false);
                     status = edit.Status;
                     return edit.Payload;
                 }).ConfigureAwait(false);
@@ -1483,17 +1550,46 @@ public sealed partial class OfficeAgentTools
     /// its <c>find</c> targets against live content, then preview or apply. Returns the
     /// <c>edit_document</c> payload and a status for a batch to count.
     /// </summary>
-    private async Task<(string Payload, string Status)> EditSourceAsync(
+    /// <remarks>
+    /// <paramref name="planObject"/> is changed in place: its <c>find</c> targets are bound to
+    /// live anchors, and with <paramref name="bindSnapshot"/> a plan without a snapshot gets the
+    /// registered document's, so afterwards it is the exact plan that was previewed or applied.
+    /// </remarks>
+    private async Task<(string Payload, string Status, DocumentReference Reference)> EditSourceAsync(
         string connectionId,
         string source,
         JsonObject planObject,
         SaveMode saveMode,
         string? outputName,
         bool preview,
-        CancellationToken cancellationToken)
+        bool bindSnapshot = false,
+        CancellationToken cancellationToken = default)
     {
         var reference = await _client.RegisterAsync(connectionId, source, cancellationToken).ConfigureAwait(false);
+        return await EditReferenceAsync(reference, planObject, saveMode, outputName, preview, bindSnapshot, cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary><see cref="EditSourceAsync"/> on a document already registered.</summary>
+    private async Task<(string Payload, string Status, DocumentReference Reference)> EditReferenceAsync(
+        DocumentReference reference,
+        JsonObject planObject,
+        SaveMode saveMode,
+        string? outputName,
+        bool preview,
+        bool bindSnapshot,
+        CancellationToken cancellationToken)
+    {
+        var connectionId = reference.ConnectionId;
         var hadOperations = planObject["operations"] is JsonArray { Count: > 0 };
+
+        if (bindSnapshot && Member(planObject, "snapshot") is null)
+        {
+            var inspected = await _client.InspectAsync(
+                connectionId, reference.ItemId, new InspectOptions { Fidelity = Fidelity.Outline }, cancellationToken)
+                .ConfigureAwait(false);
+            planObject["snapshot"] = new JsonObject { ["eTag"] = inspected.Snapshot.ETag };
+        }
 
         // Anchor binding happens against the freshly registered document, so the text
         // an operation names is verified against live content before anything is applied.
@@ -1502,14 +1598,14 @@ public sealed partial class OfficeAgentTools
         if (failures.Count > 0)
             return (SerializeErrors(
                 failures.Select(f => (f.Code, f.Message)).ToArray(),
-                connectionId, reference.ItemId), "failed");
+                connectionId, reference.ItemId), "failed", reference);
 
         // Every operation said "match": "all" and none of them matched: there is nothing to
         // do, and saving the document unchanged would only mint a new version of it.
         if (hadOperations && planObject["operations"] is JsonArray { Count: 0 })
             return (SerializeErrors(
                 new[] { (ValidationErrorCodes.AnchorNotFound, NothingMatched) },
-                connectionId, reference.ItemId), "unchanged");
+                connectionId, reference.ItemId), "unchanged", reference);
 
         var plan = DeserializePlan(planObject, connectionId);
         await DemandReferencedContentAccessAsync(plan, cancellationToken).ConfigureAwait(false);
@@ -1521,7 +1617,7 @@ public sealed partial class OfficeAgentTools
             return (SerializeReport(
                 previewed.Report, committed: false, savedReference: null,
                 sourceDocumentId: reference.ItemId, receipt: previewed.Receipt),
-                previewed.Report.IsValid ? "previewed" : "failed");
+                previewed.Report.IsValid ? "previewed" : "failed", reference);
         }
 
         var options = new SaveDocumentOptions
@@ -1535,7 +1631,7 @@ public sealed partial class OfficeAgentTools
         return (SerializeReport(
             result.Report, result.Committed, result.Committed ? result.Document : null,
             sourceDocumentId: reference.ItemId, receipt: result.Receipt),
-            result.Committed ? "committed" : "failed");
+            result.Committed ? "committed" : "failed", reference);
     }
 
     /// <summary>Why a plan whose every target said <c>"match": "all"</c> left the document as it was.</summary>

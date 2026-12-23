@@ -129,6 +129,27 @@ public sealed class OfficeAgentMcpOptions
     public string ToolProfile { get; set; } = "Full";
 
     /// <summary>
+    /// Gets or sets how much guidance the full tool profile sends up front: <c>OnDemand</c>
+    /// (the default) sends short instructions and a short <c>preview_plan</c>, and publishes
+    /// <c>get_guide</c> and one <c>officeagent://guide/{topic}</c> resource per topic for the
+    /// rest; <c>Full</c> sends every rule and example with each request, as before 1.5. The
+    /// Copilot profile has its own short guidance and ignores this. Bound as a string, so a typo
+    /// names the bad value at startup.
+    /// </summary>
+    public string Guidance { get; set; } = "OnDemand";
+
+    /// <summary>
+    /// Gets or sets how tool results are written: <c>Standard</c>, the same bytes as 1.4, or
+    /// <c>Compact</c>, the same results in fewer tokens: encoded once, quotes and non-ASCII text
+    /// written as themselves, null values and empty lists left out, no outline beside the
+    /// paragraphs it repeats, and in the full profile no <c>summary</c> beside the
+    /// <c>changes</c> it repeats. Empty (the default) means <c>Compact</c> for the Copilot
+    /// and Edit profiles and <c>Standard</c> for the full profile; 2.0 makes <c>Compact</c> the default
+    /// everywhere. Bound as a string, so a typo names the bad value at startup.
+    /// </summary>
+    public string ResponseFormat { get; set; } = "";
+
+    /// <summary>
     /// Gets or sets whether the HTTP transport is stateless: no MCP session, every request on
     /// its own. Turn it on to run more than one replica behind a load balancer, together with a
     /// shared registration store (<c>RegistrationStoreUri</c> on SharePoint connections). A
@@ -144,6 +165,16 @@ public sealed class OfficeAgentMcpOptions
     /// profile only.
     /// </summary>
     public bool ReviewApp { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets whether the Copilot tool profile's <c>revise_document</c> and
+    /// <c>update_workbook</c> preview instead of saving: their result is shown in the review
+    /// view, and only the person's Apply saves, through <c>apply_reviewed_plan</c>, if the
+    /// document is unchanged since the preview. For Microsoft 365 Copilot, which shows the view.
+    /// Needs <see cref="ReviewApp"/> and <c>ToolProfile=Copilot</c>; off by default, because a
+    /// host that does not show MCP Apps would then never save an edit.
+    /// </summary>
+    public bool ReviewBeforeSave { get; set; }
 
     /// <summary>
     /// Gets or sets whether tracked changes and comments carry the signed-in user's display
@@ -179,6 +210,15 @@ public sealed class OfficeAgentMcpOptions
     /// that keeps a record of every write outside the chat. Off when empty.
     /// </summary>
     public ReceiptStoreOptions Receipts { get; set; } = new();
+
+    /// <summary>
+    /// Gets or sets where the Copilot profile's <c>revise_document</c> and <c>update_workbook</c>
+    /// remember their saves for 15 minutes, so a retried call is answered with the first result
+    /// instead of being applied again. Empty keeps them in this process, which is enough for one
+    /// instance; several instances behind a load balancer need a shared container, because a
+    /// retry may reach another instance.
+    /// </summary>
+    public RecentSaveStoreOptions RecentSaves { get; set; } = new();
 
     /// <summary>
     /// Gets or sets which Entra groups or app roles may read and write each connection. Empty
@@ -232,6 +272,60 @@ public sealed class OfficeAgentMcpOptions
     /// <summary>Gets or sets the Amazon S3 connections to expose.</summary>
     public IList<AmazonS3ConnectionOptions> AmazonS3Connections { get; set; } =
         new List<AmazonS3ConnectionOptions>();
+
+    /// <summary>
+    /// Gets or sets how <c>render_document</c> and <c>render_preview</c> render pages. Off by
+    /// default: the tools appear only when a backend is set.
+    /// </summary>
+    public OfficeAgentRenderingOptions Rendering { get; set; } = new();
+}
+
+/// <summary>The <c>OfficeAgent:Rendering</c> settings.</summary>
+public sealed class OfficeAgentRenderingOptions
+{
+    /// <summary>
+    /// Gets or sets where pages are rendered. <c>None</c> (the default) publishes no render
+    /// tools. <c>Local</c> runs LibreOffice on this machine and PDFium in this process, for
+    /// documents you trust; install PDFium with <c>officeagent-mcp --install-pdfium</c>. <c>Sandbox</c> runs the renderer image in a fresh, locked-down
+    /// container per render, for documents you do not; it needs a Linux container engine.
+    /// <c>Remote</c> sends documents to the renderer image running as a service at
+    /// <see cref="Endpoint"/>.
+    /// </summary>
+    public string Backend { get; set; } = "None";
+
+    /// <summary>
+    /// Gets or sets the LibreOffice command for <c>Local</c>. Empty finds <c>soffice</c> on the
+    /// path, or in its usual place on Windows and macOS.
+    /// </summary>
+    public string LibreOfficePath { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets the PDFium library file for <c>Local</c>, for a machine that cannot run
+    /// <c>officeagent-mcp --install-pdfium</c>. Empty uses the installed copy. A path with no
+    /// file stops the server at startup.
+    /// </summary>
+    public string PdfiumPath { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets the renderer image for <c>Sandbox</c>. Empty uses the image published with
+    /// this release; pin a digest in production.
+    /// </summary>
+    public string Image { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the container engine command for <c>Sandbox</c>. Defaults to <c>docker</c>.</summary>
+    public string ContainerEngine { get; set; } = "docker";
+
+    /// <summary>Gets or sets the renderer service's https address for <c>Remote</c>.</summary>
+    public string Endpoint { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the renderer service's key for <c>Remote</c>. Keep it in a secret store.</summary>
+    public string ApiKey { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the resolution of rendered pages, 36 to 300. Defaults to 96 DPI.</summary>
+    public int Dpi { get; set; } = 96;
+
+    /// <summary>Gets or sets how many page images one call returns at most, 1 to 10. Defaults to 3.</summary>
+    public int MaximumPages { get; set; } = 3;
 }
 
 /// <summary>One rooted filesystem connection.</summary>
@@ -807,6 +901,25 @@ public sealed class ReceiptStoreOptions
     /// <summary>
     /// Gets or sets the client id of the user-assigned managed identity that writes the blobs,
     /// or <c>system</c> for the system-assigned identity. Empty uses
+    /// <c>DefaultAzureCredential</c>.
+    /// </summary>
+    public string ManagedIdentityClientId { get; set; } = string.Empty;
+}
+
+/// <summary>Where recent saves are remembered, for answering a retried call.</summary>
+public sealed class RecentSaveStoreOptions
+{
+    /// <summary>
+    /// Gets or sets the https:// URL of an Azure Blob Storage container. Each save becomes one
+    /// small blob under <c>recent-saves/</c>, holding versions, hashes, the document's name, link
+    /// and ids, and a change count, never content. Give the container a lifecycle rule that
+    /// deletes them after a day. Empty keeps them in process memory.
+    /// </summary>
+    public string StoreUri { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets the client id of the user-assigned managed identity that reads and writes the
+    /// blobs, or <c>system</c> for the system-assigned identity. Empty uses
     /// <c>DefaultAzureCredential</c>.
     /// </summary>
     public string ManagedIdentityClientId { get; set; } = string.Empty;

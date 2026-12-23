@@ -96,7 +96,7 @@ corpora and evaluations remain evidence for that release, not instructions for a
 | `OfficeAgent.AzureBlob` | Azure Blob Storage document provider | `netstandard2.0`, `net10.0` |
 | `OfficeAgent.AmazonS3` | Amazon S3 (and S3-compatible) document provider | `netstandard2.0`, `net10.0` |
 | `OfficeAgent.Mcp` | Standalone MCP server and .NET global tool | `net10.0` |
-| `OfficeAgent.Rendering` | Optional bounded LibreOffice and Poppler page-image rendering | `net10.0` |
+| `OfficeAgent.Rendering` | Optional bounded LibreOffice page-image rendering, with PDFium or Poppler, on this machine, in a container per render, or through the renderer service | `net10.0` |
 
 Applications add `OfficeAgent.Core` plus at least one format module. Add a
 provider or agent adapter only when that hosting model needs it. The standalone
@@ -176,7 +176,7 @@ and optimistic-concurrency conflicts instead of guessing.
 
 OfficeAgent edits OOXML packages and does not automate desktop Office. Core structural preview
 does not render pages or slides. The optional rendering package can produce page images through
-external LibreOffice and Poppler processes, but it does not evaluate Excel formulas or make
+LibreOffice and PDFium or Poppler, but it does not evaluate Excel formulas or make
 Office's own layout engine available. Automated page-fit and overflow analysis remain outside
 the current scope. See the
 [project limitations](../README.md#scope-and-limitations) before production use.

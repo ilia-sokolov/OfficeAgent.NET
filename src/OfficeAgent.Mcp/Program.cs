@@ -8,6 +8,9 @@
 //                                 speaks; not MCP (docs/library-bridge.md)
 //   officeagent-mcp cli ...       the officeagent command line on local files; the
 //                                 officeagent Python package installs it as `officeagent`
+//   officeagent-mcp --install-pdfium
+//                                 downloads the PDFium the Local rendering backend needs,
+//                                 checks it and exits (docs/rendering.md)
 //
 // Configuration comes from appsettings.json, an optional JSON file named by --config or
 // OFFICEAGENT_CONFIG, environment variables prefixed OfficeAgent__, and the command line,
@@ -39,6 +42,13 @@ if (args.Contains("--bridge", StringComparer.OrdinalIgnoreCase))
 if (args.Length > 0 && string.Equals(args[0], "cli", StringComparison.OrdinalIgnoreCase))
 {
     Environment.ExitCode = await OfficeAgent.Bridge.CliHost.RunAsync(args.Skip(1).ToArray(), Console.Out, Console.Error);
+    return;
+}
+
+// Installs PDFium for the Local rendering backend and exits; no server and no configuration.
+if (args.Contains(PdfiumLibrary.InstallOption, StringComparer.OrdinalIgnoreCase))
+{
+    Environment.ExitCode = await PdfiumLibrary.InstallAsync(Console.Out, Console.Error);
     return;
 }
 

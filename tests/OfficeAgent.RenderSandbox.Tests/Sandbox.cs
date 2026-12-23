@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
-using OfficeAgent.Deploy.Renderer;
+using OfficeAgent.Rendering;
 
 namespace OfficeAgent.RenderSandbox.Tests;
 
