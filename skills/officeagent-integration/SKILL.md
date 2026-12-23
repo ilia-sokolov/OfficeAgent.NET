@@ -14,7 +14,7 @@ Respect the requested language, file location and host permissions. Use the narr
 - **MCP or managed storage.** Use the configured tools for provider IDs, session attachments or an explicit MCP request. Keep credentials and access controls in the host. For a Word review through those tools use `word-document-review`. For server wiring see [optional interfaces](#optional-agent-interfaces).
 - **C# or Microsoft Agent Framework.** Continue below with the direct .NET client. Add the tool adapter when the application needs model calls.
 - **Fresh Excel totals.** In .NET register `OfficeAgent.Excel.Calculation`. For MCP check `calculatesFormulas` on the connection. In Python check for `formulaCalculation` and `book.calculate()`. Verify the report covers the formulas and has no errors before using totals. Recalculate in Excel when coverage is incomplete.
-- **Visual review.** For page images use [OfficeAgent.Rendering](https://ilia-sokolov.github.io/OfficeAgent.NET/rendering/) in a .NET host with LibreOffice and Poppler. A successful plan preview alone cannot confirm layout.
+- **Visual review.** If the host offers `render_document` or `render_preview`, use them to inspect current or proposed pages respectively. Otherwise, for page images use [OfficeAgent.Rendering](https://ilia-sokolov.github.io/OfficeAgent.NET/rendering/) in a .NET host with LibreOffice and Poppler. A successful plan preview alone cannot confirm layout.
 
 For Python, use the matching task skill when installed, or open its guide directly.
 

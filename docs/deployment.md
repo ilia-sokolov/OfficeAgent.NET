@@ -256,7 +256,7 @@ extra headers.
 The steps below use Copilot Studio's wizard. For a definition an administrator can version and
 review, import the [connector](../deploy/copilot-studio/README.md) instead.
 
-1. Start the server with `OfficeAgent__StrictToolSchemas=false`. Copilot Studio asks the user for every required tool input the model leaves out and cannot send an empty string, so with the default strict schemas it asks for a `newName` before every in-place save and never completes one. For agents that edit documents people rely on, also set `OfficeAgent__RequirePlanSnapshot=true` so a retried call cannot apply the same plan twice. See [the MCP server settings](mcp-server.md#settings).
+1. Start the server with `OfficeAgent__StrictToolSchemas=false`. Copilot Studio asks the user for every required tool input the model leaves out and cannot send an empty string, so with the default strict schemas it asks for a `newName` before every in-place save and never completes one. For agents that edit documents people rely on with the full tool profile, also set `OfficeAgent__RequirePlanSnapshot=true` so a retried call cannot apply the same plan twice. Leave it off with `ToolProfile=Copilot`, whose `revise_document` and `update_workbook` refuse every direct save under it. See [the MCP server settings](mcp-server.md#settings).
 2. Make sure the agent uses **generative orchestration** (Settings) - MCP tools require it.
 3. **Tools → Add a tool → New tool → Model Context Protocol.**
 4. Enter a name, description, and the **server URL** (your gateway endpoint).

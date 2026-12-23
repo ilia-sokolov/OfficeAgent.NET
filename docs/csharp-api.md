@@ -1470,6 +1470,8 @@ public sealed class RenderOptions
 public RenderOptions();
 public int Dpi { get; init; }
 public string FileName { get; init; }
+public int FirstPage { get; init; }
+public int? LastPage { get; init; }
 public long MaximumInputBytes { get; init; }
 public long MaximumOutputBytes { get; init; }
 public int MaximumPages { get; init; }
@@ -1481,6 +1483,7 @@ public TimeSpan Timeout { get; init; }
 
 ```csharp
 public sealed class RenderResult
+public int? DocumentPageCount { get; }
 public string? FailureCode { get; }
 public string? Message { get; }
 public int PageCount { get; }
@@ -1489,6 +1492,7 @@ public bool Succeeded { get; }
 public bool TryGetPages(out IReadOnlyList<RenderedPage> pages);
 public static RenderResult Failure(string failureCode, string message);
 public static RenderResult Success(IReadOnlyList<RenderedPage> pages);
+public static RenderResult Success(IReadOnlyList<RenderedPage> pages, int documentPageCount);
 public void EnsureSucceeded();
 ```
 
@@ -2236,11 +2240,27 @@ public interface IConnectionAccessPolicy
 public ValueTask<bool> IsAllowedAsync(ClaimsPrincipal principal, string connectionId, ConnectionCapability capability, CancellationToken cancellationToken = default);
 ```
 
+### `OfficeAgent.AgentFramework.IRecentSaveStore`
+
+```csharp
+public interface IRecentSaveStore
+public Task RememberAsync(string key, RecentSave save, CancellationToken cancellationToken = default);
+public Task<RecentSave?> FindAsync(string key, CancellationToken cancellationToken = default);
+```
+
 ### `OfficeAgent.AgentFramework.ITrustedPrincipalAccessor`
 
 ```csharp
 public interface ITrustedPrincipalAccessor
 public ClaimsPrincipal Principal { get; }
+```
+
+### `OfficeAgent.AgentFramework.OfficeAgentGuidance`
+
+```csharp
+public enum OfficeAgentGuidance : System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable
+Full = 0
+OnDemand = 1
 ```
 
 ### `OfficeAgent.AgentFramework.OfficeAgentToolProfile`
@@ -2249,6 +2269,7 @@ public ClaimsPrincipal Principal { get; }
 public enum OfficeAgentToolProfile : System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable
 Full = 0
 Copilot = 1
+Edit = 2
 ```
 
 ### `OfficeAgent.AgentFramework.OfficeAgentTools`
@@ -2265,6 +2286,26 @@ public const string CopilotPromptGuidance = "You edit the user's existing Word, 
 - update_workbook writes cells; review_document lists tracked changes and comments.
 - save_attachment stores a file the user attached so the other tools can open it.
 - Every result has summary and link. Show the summary and give the user the link. If done is false, tell the user what errors says; nothing was saved.";
+public const string CopilotReviewPromptGuidance = "
+- revise_document and update_workbook save nothing: their result (saved false) shows the user the changes with Apply and Discard, and only Apply saves. Tell the user to review them; do not call the tool again to save.";
+public const string CorePromptGuidance = "You are editing Microsoft Office documents through the OfficeAgent tools - a Word document (.docx), PowerPoint deck (.pptx), or Excel workbook (.xlsx). inspect_document reports which format it found.
+
+Document addressing
+- Storage connections are host-configured and so is each document's registration. The host gives you an OPAQUE, provider-assigned documentId for every document you are allowed to work with; the connection-addressed document tools address it as (connectionId, documentId). Never invent a documentId, and never pass a filename or path as one. Do not ask the user to paste file bytes into the conversation; if a tool whose name ends in _content is available, that tool - and only that tool - takes the document as base64, and its own section below says how.
+- The connectionId and documentId are already in your instructions or in the conversation context. NEVER ask the user for them - the user does not know or manage these values. If a request mentions \"the document\", it means the current document you were given; start working with it immediately.
+- apply_plan returns outputDocumentId, outputName, and outputContentType for the saved revision. Use outputDocumentId as the next call's documentId if you keep editing. When the work is complete, tell the user the document is ready; the host retrieves its bytes and presents the download or attachment. Do not place document base64 in the final response.
+- Saving edits the document in place (saveMode \"Replace\", the default), so outputDocumentId is the same id you passed in. If the user wants the original kept, pass saveMode \"NewVersion\" to write a sibling revision instead, and tell them where the result landed.
+- After any write call, decide storage state from writeOutcome, not from committed alone. committed means use the returned output. notWritten means storage was not changed. unknown means the provider may have accepted the bytes; writtenNotRegistered means it did accept them but registration failed. For unknown or writtenNotRegistered, do not retry blindly and do not tell the user the document is unchanged: preserve possibleOutput and ask the host/operator to reconcile its name and expectedSha256 first.
+
+Safety loop
+- Plan body is { \"snapshot\": { \"eTag\": \"<snapshot from inspect_document>\" }, \"operations\": [ ... ] }. Copy the snapshot string inspect_document returns; omit it only deliberately.
+- Call inspect_document or find_in_document before building a plan to obtain anchor ids; never invent paragraph ids, occurrence numbers, content-control tags, or node paths.
+- Preview before you apply. stale-snapshot: re-inspect and rebuild. expect-mismatch: the document drifted, find that text again. revision-overlap: the edit spans a pending tracked change; get_guide(\"word\") says how to resolve it.
+- In a Word document every content change takes \"mode\": \"Tracked\" unless the user explicitly approves direct edits. A PowerPoint deck refuses \"Tracked\": use \"Direct\" and say that a deck cannot be redlined.
+
+Guides
+- Before your first plan for a document, call get_guide with its format as inspect_document reports it: \"word\", \"powerpoint\" or \"excel\". Each guide holds that format's rules and verbs.
+- get_guide(\"operations\") gives the JSON of every operation; get_guide(\"plan\") the rules for snapshots, anchors, tables and images, templates, comparison and merge. Call them when a plan needs more than the examples in preview_plan, and again whenever an error names a rule you did not follow.";
 public const string CreationPromptGuidance = "
 Creating a document
 - create_document(connectionId, name, planJson) creates and registers a new document and returns outputDocumentId. name is a bare file name, never a path; an existing name is not overwritten. The extension picks the format: .docx makes Word, .pptx PowerPoint, and .xlsx Excel.
@@ -2283,6 +2324,11 @@ Building a deck from a template
 - A slide duplicated in one plan cannot be edited in that same plan. Duplicate, move and remove slides in a first plan, apply it, inspect again, then change the copies in a second plan.
 - Remove the template's example slides you did not use, so the finished deck holds only your slides.
 - Some content cannot be changed in place: fillTable refuses a table with merged cells, setChartData refuses scatter and bubble charts, and SmartArt and other diagrams cannot be edited. Tell the user which slide needs a manual touch rather than rebuilding it from scratch.";
+public const string EditPromptGuidance = "
+Working with the tools
+- When the user names a file you have no id for, open_document(connectionId, source) registers it and returns its inspection in one call. When the user describes a file instead of naming it, find it with list_documents(connectionId, nameContains, recursive) and ask when several match.
+- When you already know the text to change, edit_document(connectionId, source, planJson) applies the plan in one call; a target may name the text directly, { \"find\": \"Acme Corp\" }, instead of a paraId. Text that matches more than once fails with ambiguous-anchor and lists the candidates: re-issue with \"match\": n from that list, or \"match\": \"all\" for every one.
+- Otherwise use the ids from open_document: find_in_document for anchors, preview_plan, then apply_plan.";
 public const string EphemeralPromptGuidance = "
 Session documents (a connection whose documents this server holds for you)
 - A session connection behaves like any other: create_document makes a document in it, and inspect_document / find_in_document / preview_plan / apply_plan address it by (connectionId, documentId). The difference is that the bytes never leave the server, so the id is all you ever pass.
@@ -2397,6 +2443,7 @@ public const string PlanOperations = "Each operation is one object. Concrete exa
 // Excel cells and table rows; sheet ids and table paths come from inspection:
 { \"op\": \"setCell\", \"target\": { \"sheetId\": 7, \"address\": \"B2\" }, \"formula\": \"SUM(B3:B8)\" }
 { \"op\": \"appendTableRows\", \"target\": { \"kind\": \"spreadsheetTable\", \"path\": \"table#7/Sales\" }, \"rows\": [[\"APAC\",\"15\"]] }";
+public static readonly TimeSpan RecentSaveWindow;
 public const string RegistrationPromptGuidance = "
 Document registration
 - register_document(connectionId, source) registers an existing document with a host-configured connection and returns its opaque documentId. The source is connection-specific: a path under a filesystem connection's root, or the document's URL or id in the connection's store, such as a SharePoint/OneDrive URL or \"driveId/itemId\" pair. The register_document description says what each configured connection accepts. Never pass credentials.
@@ -2477,6 +2524,9 @@ Working with an Excel workbook
 - setCell writes a scalar or a formula: { \"op\": \"setCell\", \"target\": { \"sheetId\": 7, \"address\": \"B2\" }, \"value\": \"42\" } or use \"formula\": \"SUM(B2:B8)\". OfficeAgent clears the cached result and asks Excel to recalculate on open. On a connection that calculates formulas (calculatesFormulas in describe_capabilities), the preview_plan/apply_plan result has a calculation section: each formula's value, the formulas left notCalculated and why, and newErrors. Fix a new #DIV/0!, #REF! or #N/A it lists rather than leaving it; such a plan may be refused with formula-error.
 - appendTableRows targets a spreadsheetTable node from inspection and requires one value per table column. It refuses to overwrite populated cells below the table and preserves other worksheet content.
 - Excel comments are legacy cell notes. Add one with a cell target and action Add; remove one with the cellComment node returned by inspection and action Remove.";
+public static IReadOnlyList<string> EditTools { get; }
+public static IReadOnlyList<string> GuideTopics { get; }
+public IRecentSaveStore? RecentSaves { get; init; }
 public bool RequirePlanSnapshot { get; init; }
 public bool RequireSensitivityLabel { get; init; }
 public AIFunction[] AsAIFunctions();
@@ -2500,6 +2550,7 @@ public Task<string> ExportDocumentContent(string connectionId, string documentId
 public Task<string> FillTemplate(string connectionId, string templateSource, string name, FieldValue[] values, string templateConnectionId = "", CancellationToken cancellationToken = default);
 public Task<string> FindInDocument(string connectionId, string documentId, string pattern, bool regex = false, bool wholeWord = false, bool caseSensitive = false, string spreadsheetValueView = "both", CancellationToken cancellationToken = default);
 public Task<string> FindTemplates(string format = "", string nameContains = "", int maximumResults = 50, CancellationToken cancellationToken = default);
+public Task<string> GetGuide(string topic, CancellationToken cancellationToken = default);
 public Task<string> ImportDocumentContent(string connectionId, string name, string contentBase64, CancellationToken cancellationToken = default);
 public Task<string> InspectDocument(string connectionId, string documentId, string fidelity = "content", int paragraphOffset = 0, int paragraphLimit = 200, uint sheetId = 0, string range = "", int maximumCells = 1000, CancellationToken cancellationToken = default);
 public Task<string> InspectDocumentContent(string contentBase64, string fidelity = "content", int paragraphOffset = 0, int paragraphLimit = 200, uint sheetId = 0, string range = "", int maximumCells = 1000, CancellationToken cancellationToken = default);
@@ -2515,10 +2566,13 @@ public Task<string> RefreshDocument(string connectionId, string source, string w
 public Task<string> RegisterDocument(string connectionId, string source, CancellationToken cancellationToken = default);
 public Task<string> RemoveDocument(string connectionId, string documentId, CancellationToken cancellationToken = default);
 public Task<string> ReviewDocument(string connectionId, string source, CancellationToken cancellationToken = default);
+public Task<string> ReviewRevision(string connectionId, string source, RevisionRequest[] changes, bool tracked = true, bool saveAsCopy = false, CancellationToken cancellationToken = default);
+public Task<string> ReviewWorkbookUpdate(string connectionId, string source, CellValue[] cells, bool saveAsCopy = false, CancellationToken cancellationToken = default);
 public Task<string> ReviseDocument(string connectionId, string source, RevisionRequest[] changes, bool tracked = true, bool saveAsCopy = false, CancellationToken cancellationToken = default);
 public Task<string> SaveAttachment(string connectionId, string name, string contentBase64, CancellationToken cancellationToken = default);
 public Task<string> UpdateWorkbook(string connectionId, string source, CellValue[] cells, bool saveAsCopy = false, CancellationToken cancellationToken = default);
 public ValueTask<bool> CanAccessConnectionAsync(string connectionId, ConnectionCapability capability, CancellationToken cancellationToken = default);
+public static string? Guide(string topic);
 ```
 
 ### `OfficeAgent.AgentFramework.OfficeAgentToolsOptions`
@@ -2531,9 +2585,34 @@ public bool AllowCreation { get; init; }
 public bool AllowEphemeralDocuments { get; init; }
 public bool AllowInlineContent { get; init; }
 public bool AllowRegistration { get; init; }
+public OfficeAgentGuidance Guidance { get; init; }
+public int MaximumRenderedPages { get; init; }
 public OfficeAgentToolProfile Profile { get; init; }
+public int RenderDpi { get; init; }
+public IDocumentRenderer? Renderer { get; init; }
+public bool ReviewBeforeSave { get; init; }
 public string? SourceDescription { get; init; }
 public bool StrictToolSchemas { get; init; }
+```
+
+### `OfficeAgent.AgentFramework.RecentSave`
+
+```csharp
+public sealed class RecentSave : System.IEquatable<OfficeAgent.AgentFramework.RecentSave>
+public RecentSave();
+public int Changes { get; init; }
+public string? ConnectionId { get; init; }
+public string? DocumentId { get; init; }
+public string? Link { get; init; }
+public string Name { get; init; }
+public DateTimeOffset SavedAt { get; init; }
+public string? Sha256 { get; init; }
+public string? Version { get; init; }
+public RecentSave <Clone>$();
+public bool Equals(RecentSave? other);
+public override bool Equals(object? obj);
+public override int GetHashCode();
+public override string ToString();
 ```
 
 ### `OfficeAgent.AgentFramework.RevisionRequest`
@@ -3331,6 +3410,7 @@ public OfficeAgentClient WithTemplateLimits(TemplateBatchLimits limits);
 public Task RemoveAsync(DocumentReference reference, CancellationToken cancellationToken = default);
 public Task RemoveAsync(string connectionId, string documentId, CancellationToken cancellationToken = default);
 public Task<ApplyResult> ApplyAsync(DocumentHandle handle, DocumentPlan plan, ApplyOptions? options = null, CancellationToken cancellationToken = default);
+public Task<ApplyResult> ApplyWithoutSavingAsync(string connectionId, string documentId, DocumentPlan plan, CancellationToken cancellationToken = default);
 public Task<ApplyResult> CommitAsync(DocumentHandle handle, DocumentPlan plan, CancellationToken cancellationToken = default);
 public Task<ApplyResult> PreviewWithReceiptAsync(DocumentReference reference, DocumentPlan plan, CancellationToken cancellationToken = default);
 public Task<ApplyResult> PreviewWithReceiptAsync(string connectionId, string documentId, DocumentPlan plan, CancellationToken cancellationToken = default);
@@ -3838,6 +3918,65 @@ public string LibreOfficeExecutable { get; set; }
 public IList<string> LibreOfficePrefixArguments { get; set; }
 public string PdfToPpmExecutable { get; set; }
 public IList<string> PdfToPpmPrefixArguments { get; set; }
+public PdfRasterizer Rasterizer { get; set; }
+```
+
+### `OfficeAgent.Rendering.PdfRasterizer`
+
+```csharp
+public enum PdfRasterizer : System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable
+Pdftoppm = 0
+Pdfium = 1
+```
+
+### `OfficeAgent.Rendering.RemoteDocumentRenderer`
+
+```csharp
+public sealed class RemoteDocumentRenderer : OfficeAgent.Abstractions.IDocumentRenderer
+public RemoteDocumentRenderer(RemoteRendererOptions options, HttpClient? httpClient = null);
+public Task<RenderResult> RenderAsync(Stream document, RenderOptions options, CancellationToken cancellationToken = default);
+```
+
+### `OfficeAgent.Rendering.RemoteRendererOptions`
+
+```csharp
+public sealed class RemoteRendererOptions
+public RemoteRendererOptions();
+public string ApiKey { get; init; }
+public Uri? Endpoint { get; init; }
+public TimeSpan NetworkAllowance { get; init; }
+```
+
+### `OfficeAgent.Rendering.RendererImage`
+
+```csharp
+public static class RendererImage
+public const string Repository = "ghcr.io/ilia-sokolov/officeagent-renderer";
+public static string Default { get; }
+```
+
+### `OfficeAgent.Rendering.SandboxLimits`
+
+```csharp
+public sealed class SandboxLimits
+public SandboxLimits();
+public double Cpus { get; init; }
+public string DockerExecutable { get; init; }
+public IReadOnlyDictionary<string, string> Environment { get; init; }
+public string Image { get; init; }
+public long MemoryBytes { get; init; }
+public int Pids { get; init; }
+public long ScratchBytes { get; init; }
+public TimeSpan StartupAllowance { get; init; }
+```
+
+### `OfficeAgent.Rendering.SandboxedDocumentRenderer`
+
+```csharp
+public sealed class SandboxedDocumentRenderer : OfficeAgent.Abstractions.IDocumentRenderer
+public SandboxedDocumentRenderer(SandboxLimits? limits = null);
+public IReadOnlyList<string> RunArguments(string containerName);
+public Task<RenderResult> RenderAsync(Stream document, RenderOptions options, CancellationToken cancellationToken = default);
 ```
 
 ## OfficeAgent.SharePoint

@@ -6,7 +6,7 @@
 
 Preview a tracked edit in Word, update an editable PowerPoint chart or [calculate Excel formulas](excel.md#formula-calculation).
 Save changes to local files or use [document providers](document-providers.md) to update Office files in SharePoint, Google Drive or iManage Work.
-For visual review, [render page images](rendering.md) with the optional .NET package. The calculation report identifies unsupported formulas. Preview checks the planned edits, while rendering shows the layout.
+For visual review, [render page images](rendering.md) with the optional .NET package or [configured MCP render tools](rendering.md#render-tools-for-agents) in the 1.5 source. The calculation report identifies unsupported formulas. Preview checks the planned edits, while rendering shows the layout.
 
 > [!IMPORTANT]
 > This documentation targets OfficeAgent.NET 1.4.1. Pin package and container versions in
@@ -97,7 +97,7 @@ corpora and evaluations remain evidence for that release, not instructions for a
 | `OfficeAgent.AzureBlob` | Azure Blob Storage document provider | `netstandard2.0`, `net10.0` |
 | `OfficeAgent.AmazonS3` | Amazon S3 (and S3-compatible) document provider | `netstandard2.0`, `net10.0` |
 | `OfficeAgent.Mcp` | Standalone MCP server and .NET global tool | `net10.0` |
-| `OfficeAgent.Rendering` | Optional bounded LibreOffice and Poppler page-image rendering | `net10.0` |
+| `OfficeAgent.Rendering` | Optional bounded LibreOffice page-image rendering, with PDFium or Poppler, on this machine, in a container per render, or through the renderer service | `net10.0` |
 
 Applications add `OfficeAgent.Core` plus at least one format module. Add a
 provider or agent adapter only when that hosting model needs it. The standalone
@@ -178,7 +178,7 @@ and optimistic-concurrency conflicts instead of guessing.
 OfficeAgent edits Office files directly, without automating desktop Office. Preview checks the
 edit plan. [Formula calculation](excel.md#formula-calculation) evaluates supported Excel functions
 and reports skipped cells. [Rendering](rendering.md) produces page images with LibreOffice
-and Poppler. Inspect them for overflow and check exact pagination in the target application.
+and PDFium or Poppler. Inspect them for overflow and check exact pagination in the target application.
 See the
 [project limitations](../README.md#scope-and-limitations) before production use.
 

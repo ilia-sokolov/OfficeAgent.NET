@@ -2,12 +2,21 @@
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
-    <Description>Render Word (DOCX), PowerPoint (PPTX) and Excel (XLSX) files as PNG page images for visual review by people or AI agents. This optional OfficeAgent .NET package runs LibreOffice and Poppler in bounded worker processes. Layout can differ from Microsoft Office.</Description>
-    <PackageTags>$(PackageTags);document-rendering;libreoffice;poppler;png</PackageTags>
+    <Description>Render Word (DOCX), PowerPoint (PPTX) and Excel (XLSX) files as PNG page images for visual review by people or AI agents. This optional OfficeAgent .NET package uses LibreOffice with PDFium or Poppler. Layout can differ from Microsoft Office.</Description>
+    <PackageTags>$(PackageTags);document-rendering;libreoffice;pdfium;poppler;png</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\OfficeAgent.Abstractions\OfficeAgent.Abstractions.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- PDFium for PdfRasterizer.Pdfium: Apache-2.0 builds of Google's BSD-licensed PDFium,
+         without V8. The platform packages, not the bblanchon.PDFium meta package, which also
+         brings Android, iOS and WebAssembly builds. -->
+    <PackageReference Include="bblanchon.PDFium.Linux" Version="161.0.8206" />
+    <PackageReference Include="bblanchon.PDFium.macOS" Version="161.0.8206" />
+    <PackageReference Include="bblanchon.PDFium.Win32" Version="161.0.8206" />
   </ItemGroup>
 
 </Project>

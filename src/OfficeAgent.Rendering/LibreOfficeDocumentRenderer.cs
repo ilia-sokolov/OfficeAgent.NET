@@ -17,6 +17,33 @@ public sealed class LibreOfficeRendererOptions
 
     /// <summary>Gets arguments inserted before the rasterizer's standard arguments.</summary>
     public IList<string> PdfToPpmPrefixArguments { get; set; } = new List<string>();
+
+    /// <summary>
+    /// Gets or sets what turns LibreOffice's PDF into page images. Defaults to
+    /// <see cref="PdfRasterizer.Pdftoppm"/>, the 1.4 behaviour.
+    /// </summary>
+    public PdfRasterizer Rasterizer { get; set; } = PdfRasterizer.Pdftoppm;
+}
+
+/// <summary>What turns the PDF LibreOffice writes into page images.</summary>
+public enum PdfRasterizer
+{
+    /// <summary>
+    /// Poppler's <c>pdftoppm</c>, run as a child process with
+    /// <see cref="LibreOfficeRendererOptions.PdfToPpmExecutable"/>. Poppler is GPL licensed and
+    /// must be installed separately.
+    /// </summary>
+    Pdftoppm,
+
+    /// <summary>
+    /// PDFium (BSD and Apache 2.0 licensed), which ships with this package for Windows, Linux
+    /// and macOS on x64 and arm64 and runs in the calling process. Nothing else to install
+    /// besides LibreOffice. PDFium is built without its JavaScript engine. The PDF is
+    /// LibreOffice's output, but it can carry images and graphics taken from the document; to
+    /// keep every byte of an untrusted document out of the calling process, render in the
+    /// sandbox image instead.
+    /// </summary>
+    Pdfium
 }
 
 /// <summary>
@@ -86,12 +113,17 @@ public sealed class LibreOfficeDocumentRenderer : IDocumentRenderer
             if (pdfPath is null)
                 return Failure(RenderFailureCodes.RendererOutputMissing, "LibreOffice completed without producing a PDF.");
 
+            if (_renderer.Rasterizer == PdfRasterizer.Pdfium)
+                return await RasterizeWithPdfiumAsync(pdfPath, options, clock, cancellationToken).ConfigureAwait(false);
+
             var pagePrefix = Path.Combine(outputDirectory, "page");
+            var range = new List<string> { "-f", options.FirstPage.ToString(System.Globalization.CultureInfo.InvariantCulture) };
+            if (options.LastPage is { } lastPage)
+                range.AddRange(new[] { "-l", lastPage.ToString(System.Globalization.CultureInfo.InvariantCulture) });
             var rasterArguments = _renderer.PdfToPpmPrefixArguments.Concat(new[]
             {
-                "-png", "-r", options.Dpi.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                pdfPath, pagePrefix
-            });
+                "-png", "-r", options.Dpi.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            }).Concat(range).Concat(new[] { pdfPath, pagePrefix });
             var rasterized = await RunBoundedAsync(
                 _renderer.PdfToPpmExecutable, rasterArguments, root, outputDirectory,
                 options, clock, countPages: true, cancellationToken).ConfigureAwait(false);
@@ -111,7 +143,7 @@ public sealed class LibreOfficeDocumentRenderer : IDocumentRenderer
                 outputBytes += bytes.Length;
                 if (outputBytes > options.MaximumOutputBytes)
                     return Failure(RenderFailureCodes.OutputLimitExceeded, "Rendering exceeded the configured output-size limit.");
-                pages.Add(new RenderedPage { PageNumber = index + 1, Content = bytes });
+                pages.Add(new RenderedPage { PageNumber = options.FirstPage + index, Content = bytes });
             }
 
             return RenderResult.Success(pages);
@@ -172,10 +204,39 @@ public sealed class LibreOfficeDocumentRenderer : IDocumentRenderer
             return "FileName must end in .docx, .pptx, or .xlsx.";
         if (options.Dpi is < 36 or > 600) return "Dpi must be between 36 and 600.";
         if (options.Timeout <= TimeSpan.Zero) return "Timeout must be positive.";
+        if (options.FirstPage < 1) return "FirstPage must be 1 or more.";
+        if (options.LastPage is { } last && last < options.FirstPage) return "LastPage must not come before FirstPage.";
         if (options.MaximumWorkingSetBytes <= 0 || options.MaximumPages <= 0 ||
             options.MaximumOutputBytes <= 0 || options.MaximumInputBytes <= 0)
             return "All renderer limits must be positive.";
         return null;
+    }
+
+    private static async Task<RenderResult> RasterizeWithPdfiumAsync(
+        string pdfPath,
+        RenderOptions options,
+        Stopwatch clock,
+        CancellationToken cancellationToken)
+    {
+        var remaining = options.Timeout - clock.Elapsed;
+        if (remaining <= TimeSpan.Zero)
+            return Failure(RenderFailureCodes.RenderTimeout, "Rendering exceeded the configured time limit.");
+        var pdf = await File.ReadAllBytesAsync(pdfPath, cancellationToken).ConfigureAwait(false);
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(remaining);
+        try
+        {
+            return await Task.Run(() => PdfiumRasterizer.Rasterize(pdf, options, deadline.Token), CancellationToken.None)
+                .ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return Failure(RenderFailureCodes.RenderTimeout, "Rendering exceeded the configured time limit.");
+        }
+        catch (DllNotFoundException)
+        {
+            return Failure(RenderFailureCodes.RendererUnavailable, "PDFium is not available for this platform.");
+        }
     }
 
     private static async Task<bool> CopyBoundedAsync(
@@ -331,8 +392,19 @@ public sealed class LibreOfficeDocumentRenderer : IDocumentRenderer
         catch (System.ComponentModel.Win32Exception) { }
     }
 
-    private static long OutputBytes(string directory) => Directory.EnumerateFiles(directory)
-        .Sum(path => new FileInfo(path).Length);
+    private static long OutputBytes(string directory)
+    {
+        var total = 0L;
+        foreach (var path in Directory.EnumerateFiles(directory))
+        {
+            // LibreOffice deletes its own temporary and lock files while this looks, so a file
+            // can be gone between being listed and being measured. It then takes no space.
+            try { total += new FileInfo(path).Length; }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+        return total;
+    }
 
     private static IEnumerable<string> PageFiles(string directory) =>
         Directory.EnumerateFiles(directory, "page-*.png", SearchOption.TopDirectoryOnly)

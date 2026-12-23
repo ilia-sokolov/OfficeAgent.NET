@@ -48,6 +48,7 @@ IGNORED_PUBLISH_FILES = {"appsettings.json", "aspnetcorev2_inprocess.dll"}
 # authoring and template tools, which is why the manifest also sets tools_generated.
 BUNDLE_TOOLS = [
     ("list_connections", "List the folders you can address documents in."),
+    ("get_guide", "Get the editing rules and plan examples for Word, PowerPoint, Excel, or plan operations."),
     ("describe_capabilities", "Report the formats, edit operations, change modes, and limits this server supports."),
     ("open_document", "Open a document by path and return its inspection in one call."),
     ("inspect_document", "Inspect a Word, PowerPoint, or Excel document."),

@@ -2,6 +2,21 @@
   "version": 1,
   "dependencies": {
     "net10.0": {
+      "bblanchon.PDFium.Linux": {
+        "type": "Transitive",
+        "resolved": "161.0.8206",
+        "contentHash": "xzaR5578Lme+YTsA+QLe17YY9ALkTey7j3UYEuzQWTJJ1+J3VEY+g4TLE5gpCTFVdpI1fV3W/c+kQK6s9AC5rg=="
+      },
+      "bblanchon.PDFium.macOS": {
+        "type": "Transitive",
+        "resolved": "161.0.8206",
+        "contentHash": "2MraB0Ut2c9mfsYTtgf1uT8lBJcRH0JdXM6e5STmpeAKAwZWnCfgWPe+TwGpWV61EvyFfEkDF26qkUcOrDELfg=="
+      },
+      "bblanchon.PDFium.Win32": {
+        "type": "Transitive",
+        "resolved": "161.0.8206",
+        "contentHash": "dihY/yir6tgtLGjIZ3SzKsdhoJi9Qhj1/fVOGFiLz83Pr9CT0hVMv81byd/GYqKpmtfSyXY6YMynNgs90fU2uQ=="
+      },
       "DocumentFormat.OpenXml": {
         "type": "Transitive",
         "resolved": "3.5.1",
@@ -45,13 +60,16 @@
           "DocumentFormat.OpenXml": "[3.5.1, )",
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[8.0.2, )",
           "Microsoft.Extensions.Logging.Abstractions": "[8.0.3, )",
-          "OfficeAgent.Abstractions": "[1.2.0, )"
+          "OfficeAgent.Abstractions": "[1.4.1, )"
         }
       },
       "officeagent.rendering": {
         "type": "Project",
         "dependencies": {
-          "OfficeAgent.Abstractions": "[1.2.0, )"
+          "OfficeAgent.Abstractions": "[1.4.1, )",
+          "bblanchon.PDFium.Linux": "[161.0.8206, )",
+          "bblanchon.PDFium.Win32": "[161.0.8206, )",
+          "bblanchon.PDFium.macOS": "[161.0.8206, )"
         }
       },
       "officeagent.word": {
@@ -59,8 +77,8 @@
         "dependencies": {
           "DocumentFormat.OpenXml": "[3.5.1, )",
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[8.0.2, )",
-          "OfficeAgent.Abstractions": "[1.2.0, )",
-          "OfficeAgent.Core": "[1.2.0, )"
+          "OfficeAgent.Abstractions": "[1.4.1, )",
+          "OfficeAgent.Core": "[1.4.1, )"
         }
       }
     }

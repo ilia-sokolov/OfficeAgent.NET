@@ -67,7 +67,7 @@ Look for one replacement attributed to Legal review. [Check the installation or 
 | --- | --- | --- |
 | Preview changes | Python, .NET or MCP | Check the target, proposed changes and validation report before saving. |
 | Calculate Excel formulas | `OfficeAgent.Excel.Calculation` in .NET, `CalculateFormulas` on an MCP connection, or [Python with a compatible engine](https://ilia-sokolov.github.io/officeagent-python/excel/) | Check errors and skipped cells. Use Excel for functions outside the supported set. |
-| Render pages | Optional `OfficeAgent.Rendering` for .NET with LibreOffice and Poppler | Inspect the PNG images. For exact Office layout, check the file in the target application. |
+| Render pages | Optional `OfficeAgent.Rendering` for .NET with LibreOffice and Poppler, or [MCP render tools](docs/rendering.md#render-tools-for-agents) in the 1.5 source with a configured backend | Inspect the PNG images. For exact Office layout, check the file in the target application. |
 
 ## What this project does
 
@@ -499,7 +499,7 @@ lookups and financial functions, writes cached values and reports skipped formul
 formula edits request recalculation when Excel opens the file.
 
 For **visual rendering**, use [OfficeAgent.Rendering](docs/rendering.md) to inspect page images
-after editing. Preview validates the plan. Check the images for overflow and use Microsoft Office
+after editing. On a server that exposes `render_preview`, an agent can also inspect the changed pages before saving. A structural preview validates the plan. Check the images for overflow and use Microsoft Office
 when exact pagination or Word field updates matter.
 
 Two more limits worth knowing before you build on it:

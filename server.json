@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.ilia-sokolov/officeagent",
   "title": "OfficeAgent.NET",
-  "description": "Edit Word, PowerPoint and Excel files in place. Preview changes and calculate Excel formulas.",
+  "description": "Edit Word, PowerPoint and Excel files in place. Calculate supported formulas and render pages.",
   "repository": {
     "url": "https://github.com/ilia-sokolov/OfficeAgent.NET",
     "source": "github"

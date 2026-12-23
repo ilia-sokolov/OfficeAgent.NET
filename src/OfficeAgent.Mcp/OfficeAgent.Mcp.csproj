@@ -9,8 +9,8 @@
     <PackAsTool>true</PackAsTool>
     <PackageType>McpServer</PackageType>
     <ToolCommandName>officeagent-mcp</ToolCommandName>
-    <Description>MCP server for AI agents including Claude, Codex, Cursor and Copilot Studio. Preview and apply edits to existing Word, PowerPoint and Excel files in local folders, SharePoint, Google Drive, iManage Work, Box, Azure Blob Storage or Amazon S3. Track Word changes, refresh editable charts and enable supported Excel formula calculation per connection. Runs over stdio or HTTP.</Description>
-    <PackageTags>$(PackageTags);mcp-server;sharepoint;google-drive;imanage;excel-formulas</PackageTags>
+    <Description>MCP server for AI agents including Claude, Codex, Cursor and Copilot Studio. Preview and apply edits to existing Word, PowerPoint and Excel files in local folders, SharePoint, Google Drive, iManage Work, Box, Azure Blob Storage or Amazon S3. Track Word changes, refresh editable charts and enable supported Excel formula calculation per connection. Configure a renderer to inspect pages and preview visual changes. Runs over stdio or HTTP.</Description>
+    <PackageTags>$(PackageTags);mcp-server;sharepoint;google-drive;imanage;excel-formulas;document-rendering</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>
@@ -31,6 +31,7 @@
     <ProjectReference Include="..\OfficeAgent.PowerPoint\OfficeAgent.PowerPoint.csproj" />
     <ProjectReference Include="..\OfficeAgent.Excel\OfficeAgent.Excel.csproj" />
     <ProjectReference Include="..\OfficeAgent.Excel.Calculation\OfficeAgent.Excel.Calculation.csproj" />
+    <ProjectReference Include="..\OfficeAgent.Rendering\OfficeAgent.Rendering.csproj" />
     <ProjectReference Include="..\OfficeAgent.Bridge\OfficeAgent.Bridge.csproj" />
   </ItemGroup>
 
@@ -39,6 +40,16 @@
     <PackageReference Include="Microsoft.Extensions.AI" Version="10.11.0" />
     <!-- Exports one trace per tool call to Application Insights, only when APPLICATIONINSIGHTS_CONNECTION_STRING is set. -->
     <PackageReference Include="Azure.Monitor.OpenTelemetry.AspNetCore" Version="1.6.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- OfficeAgent.Rendering brings PDFium. The server leaves it out: the operator
+         installs it with the install-pdfium option, or names a copy in
+         OfficeAgent:Rendering:PdfiumPath; see PdfiumLibrary.cs. That keeps some 25 MB of native code, which only the Local rendering
+         backend uses, out of every download. -->
+    <PackageReference Include="bblanchon.PDFium.Linux" Version="161.0.8206" ExcludeAssets="all" PrivateAssets="all" />
+    <PackageReference Include="bblanchon.PDFium.macOS" Version="161.0.8206" ExcludeAssets="all" PrivateAssets="all" />
+    <PackageReference Include="bblanchon.PDFium.Win32" Version="161.0.8206" ExcludeAssets="all" PrivateAssets="all" />
   </ItemGroup>
 
   <ItemGroup>

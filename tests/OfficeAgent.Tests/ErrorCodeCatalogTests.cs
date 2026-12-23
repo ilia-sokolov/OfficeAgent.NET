@@ -38,6 +38,7 @@ public sealed class ErrorCodeCatalogTests
         "custom-properties",
         "extended-properties",
         "non-body",             // a comparison coverage area name
+        "no-new-privileges",    // a container security option of the sandboxed renderer
         "on-behalf-of",         // configuration values for SharePoint authentication
         "app-only",
         "d-mmm-yy",             // Excel's built-in date number formats
@@ -49,6 +50,12 @@ public sealed class ErrorCodeCatalogTests
         "before-notice",        // the bridge's fault-injection points (OFFICEAGENT_BRIDGE_FAULT)
         "after-notice",
         "after-write",
+        "win-x64",              // the platforms with a pinned PDFium build
+        "win-arm64",
+        "linux-x64",
+        "linux-arm64",
+        "osx-x64",
+        "osx-arm64",
     };
 
     private static IEnumerable<(string Catalogue, string Name, string Value)> Codes() =>

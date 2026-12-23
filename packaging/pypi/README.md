@@ -8,7 +8,7 @@ The open-source [OfficeAgent MCP server](https://ilia-sokolov.github.io/OfficeAg
 
 - **Edit in place** in a local folder or through a [configured connection](https://ilia-sokolov.github.io/OfficeAgent.NET/document-providers/) to SharePoint, Google Drive, iManage Work, Box, Azure Blob Storage or Amazon S3.
 - **Calculate Excel formulas** by [enabling calculation](https://ilia-sokolov.github.io/OfficeAgent.NET/editors/#calculate-excel-formulas) on the connection. Check the calculation report for skipped cells and errors before using totals.
-- **Review page layout** through the separate [.NET rendering package](https://ilia-sokolov.github.io/OfficeAgent.NET/rendering/). The MCP plan preview checks proposed edits without drawing pages.
+- **Review page layout** with [MCP rendering](https://github.com/ilia-sokolov/OfficeAgent.NET/blob/main/docs/rendering.md#render-tools-for-agents) when the host exposes it. Use `render_document` for the current page and `render_preview` to see proposed edits before saving. The standard plan preview checks structure.
 
 The server executable comes from `officeagent-engine`, the platform wheel of the matching GitHub release, so
 nothing else needs to be installed: no .NET, no Office.

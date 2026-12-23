@@ -2,7 +2,7 @@
 """Checks that the deployment definitions name the version this commit builds.
 
 - `param image` in deploy/azure/main.bicep pins ghcr.io/ilia-sokolov/officeagent-mcp at the
-  `<Version>` of Directory.Build.props;
+  `<Version>` of Directory.Build.props, and `param rendererImage` the renderer image at the same;
 - `info.version` of both Copilot Studio connector definitions is that version;
 - deploy/azure/azuredeploy.json, which the Deploy to Azure button reads, is what
   `az bicep build` makes from main.bicep, apart from the generator's own metadata.
@@ -29,6 +29,7 @@ CONNECTORS = [
     ROOT / "deploy" / "copilot-studio" / "officeagent-apikey.swagger.yaml",
 ]
 IMAGE = "ghcr.io/ilia-sokolov/officeagent-mcp"
+RENDERER_IMAGE = "ghcr.io/ilia-sokolov/officeagent-renderer"
 
 
 def product_version() -> str:
@@ -38,8 +39,8 @@ def product_version() -> str:
     return match.group(1).strip()
 
 
-def image_version(bicep: str) -> str | None:
-    match = re.search(r"^param image string = '" + re.escape(IMAGE) + r":([^']+)'", bicep, re.MULTILINE)
+def image_version(bicep: str, parameter: str = "image", image: str = IMAGE) -> str | None:
+    match = re.search(r"^param " + parameter + r" string = '" + re.escape(image) + r":([^']+)'", bicep, re.MULTILINE)
     return match.group(1) if match else None
 
 
@@ -89,9 +90,13 @@ def main(argv: list[str] | None = None) -> int:
     version = product_version()
     problems: list[str] = []
 
-    pinned = image_version(BICEP.read_text(encoding="utf-8"))
+    bicep = BICEP.read_text(encoding="utf-8")
+    pinned = image_version(bicep)
     if pinned != version:
         problems.append(f"main.bicep pins the image at {pinned!r}; expected {version!r} (Directory.Build.props)")
+    renderer = image_version(bicep, "rendererImage", RENDERER_IMAGE)
+    if renderer != version:
+        problems.append(f"main.bicep pins the renderer image at {renderer!r}; expected {version!r} (Directory.Build.props)")
 
     for connector in CONNECTORS:
         found = connector_version(connector.read_text(encoding="utf-8"))

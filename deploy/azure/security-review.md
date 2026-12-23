@@ -8,15 +8,36 @@ template parameters unless marked as server settings.
 
 | Component | Where | Holds |
 | --- | --- | --- |
-| OfficeAgent MCP server | Azure Container Apps, in your subscription | Nothing between calls except the registration index |
+| OfficeAgent MCP server | Azure Container Apps, in your subscription | Nothing between calls except the registration index and the recent saves below |
 | Container Apps authentication (Easy Auth) | In front of the server | Validates the caller's Entra token; refuses every call without one except `/healthz` |
 | Registration index | Azure Files share, or the `registrations` Blob container with `maxReplicas` above 1 | Pairs of SharePoint drive id and item id behind each document id. No names, paths or content |
+| Recent saves | Server memory, or the `registrations` Blob container under `recent-saves/` with `maxReplicas` above 1, deleted after a day | One blob per Copilot-profile save, for recognising a retried call within 15 minutes: a hash of the request, the document's version and content hash, its name, browser link and ids, the change count and the time. No content |
 | Receipts | The `receipts` Blob container, with `keepReceipts` | One JSON blob per committed write: plan, input and output hashes, outcome, the signed-in user's object id and name, and the output document's id, name and version. No content |
 | Logs | Log Analytics workspace, 30 days | Request lines, provider, connection id, item ids, sizes, timings and error codes. Document names and text are logged only at Debug, which the image does not enable |
+| Renderer, with `rendering` | A second container app on an internal address in the same environment | Nothing between renders. Each render gets the document over https with a generated key, renders it in a fresh LibreOffice profile in the container's scratch space, returns the page images and deletes its files |
 | Traces | Application Insights, with `applicationInsights` | One span per tool call: tool, connection id, outcome, error code, the user's object id. No arguments, names, text or content |
 
 Documents are read from SharePoint into the server's memory, edited there, and written back
-through Microsoft Graph. They are not written to disk, the file share or Blob Storage.
+through Microsoft Graph. They are not written to disk, the file share or Blob Storage, except
+that with `rendering` a document the agent asks to see is copied to the renderer's temporary
+scratch space for the length of the render.
+
+## Rendering
+
+Off by default. With `rendering`, the full and Edit profiles gain `render_document` and
+`render_preview`, which return page images to the model; the Copilot profile has neither. The
+renderer runs LibreOffice, which parses the document, and PDFium, which parses LibreOffice's
+PDF, in its own container, never in the server. Before LibreOffice starts, the renderer refuses
+anything that is not the macro-free Word, PowerPoint or Excel package its name declares, and its
+LibreOffice configuration turns off macros and linked content. The renderer has no Entra
+identity, no Graph token and no access to storage.
+
+The container serves many renders, so a document that compromised LibreOffice could see the
+documents rendered after it on that instance. The template keeps the renderer on an internal
+address and limits each instance to one render at a time. For documents from outside the
+organization, a host with a container engine can run the server's `Sandbox` backend instead,
+which starts a fresh container with no network for every render; see the
+[renderer README](../renderer/README.md).
 
 ## Identity and access
 
@@ -42,8 +63,10 @@ through Microsoft Graph. They are not written to disk, the file share or Blob St
 ## What an agent can and cannot do
 
 - Every edit is validated against the document before anything is written; a plan that fails
-  writes nothing. A plan must carry the snapshot of the version it was built against
-  (`RequirePlanSnapshot`), so a retried call cannot apply the same change twice.
+  writes nothing. With the full tool profile, a plan must carry the snapshot of the version it
+  was built against (`RequirePlanSnapshot`), so a retried call cannot apply the same change twice.
+  The Copilot profile builds each plan inside the call; with `reviewBeforeSave`, nothing is saved
+  until a person chooses Apply, and Apply is refused once the document has changed.
 - Word edits are tracked changes by default, so a person accepts or rejects them in Word.
 - New copies and new documents go to the output folder you name; nothing new is created without
   one.
@@ -61,7 +84,10 @@ through Microsoft Graph. They are not written to disk, the file share or Blob St
   Microsoft 365 Copilot call the server from Microsoft's cloud, so they need a public entry
   point, through the gateway if not directly.
 - Outbound, the server calls Entra ID (login), Microsoft Graph, and its own storage, Key Vault
-  and Application Insights.
+  and Application Insights, and with `rendering` the renderer's internal address.
+- The renderer accepts calls only from inside the environment and only with the key. Container
+  Apps does not stop its outbound traffic; with `infrastructureSubnetId`, a network security
+  group or firewall on that subnet can.
 - Storage refuses public blob access and requires TLS 1.2. Private endpoints for storage are not
   created by the template.
 
