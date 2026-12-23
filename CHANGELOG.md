@@ -80,6 +80,14 @@ corresponding GitHub release.
 
 ### Fixed
 
+- **A render no longer fails when LibreOffice deletes a temporary file.** The output-size check
+  measured LibreOffice's own temporary files while it ran. When one was deleted at that moment,
+  the render threw, and the renderer container exited with code 139. About 1 render in 100
+  failed under load, in every release since 1.0.
+- **A refused save in the review view no longer says it is saving.** The header kept `Saving…`
+  after the document had changed and nothing was saved; it now says `Not saved`.
+- **A text that is not found is reported without naming a tool.** The message told Copilot to
+  check `inspect_document`, which its profile does not have.
 - **The review view keeps its buttons in sight.** It reports its height whenever it changes, so a
   host that narrows the frame no longer cuts off Apply and Discard.
 - **`revise_document` can replace a text and comment on it in one change.** A change with both

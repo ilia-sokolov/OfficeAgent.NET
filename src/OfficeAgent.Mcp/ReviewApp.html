@@ -852,6 +852,7 @@
           ? "The user applied " + chosen + " in the review; they were saved" + (result.outputName ? " as " + result.outputName : "") + "."
           : "The user applied the previewed change; it was saved" + (result.outputName ? " as " + result.outputName : "") + ".");
       } else {
+        $("status").textContent = "Not saved";
         const stale = result && (result.errors || []).some(e => e.code === "stale-snapshot");
         fail("Not saved", stale
           ? "The document changed after this preview, so nothing was saved. Ask for a new preview."
@@ -861,6 +862,7 @@
       }
     } catch (e) {
       $("busy").hidden = true;
+      $("status").textContent = "Not saved";
       fail("Not saved", "The save could not be completed: " + short(e && e.message), []);
     }
   }

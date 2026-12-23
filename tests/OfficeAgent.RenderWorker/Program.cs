@@ -47,6 +47,18 @@ internal static class Program
             var output = args[Array.IndexOf(args, "--outdir") + 1];
             var input = args[^1];
             var pdfPages = Value(args, "--pdf-pages=");
+            var churn = Value(args, "--churn-temporary-files-ms=");
+            if (churn > 0)
+            {
+                // LibreOffice writes lu*.tmp and .~lock.*# files beside its output and deletes them.
+                var churning = System.Diagnostics.Stopwatch.StartNew();
+                while (churning.ElapsedMilliseconds < churn)
+                {
+                    var temporary = Enumerable.Range(0, 40).Select(i => Path.Combine(output, $"lu{i}.tmp")).ToArray();
+                    foreach (var path in temporary) File.WriteAllBytes(path, new byte[16]);
+                    foreach (var path in temporary) Remove(path);
+                }
+            }
             await File.WriteAllBytesAsync(
                 Path.Combine(output, Path.GetFileNameWithoutExtension(input) + ".pdf"),
                 pdfPages > 0 ? Pdf(pdfPages) : new byte[] { 0x25, 0x50, 0x44, 0x46 }).ConfigureAwait(false);
@@ -64,6 +76,13 @@ internal static class Program
         }
         GC.KeepAlive(memory);
         return 0;
+    }
+
+    private static void Remove(string path)
+    {
+        try { File.Delete(path); }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
     }
 
     /// <summary>A valid PDF of US Letter pages, each with a black square in its top left corner.</summary>

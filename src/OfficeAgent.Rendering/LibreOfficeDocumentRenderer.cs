@@ -392,8 +392,19 @@ public sealed class LibreOfficeDocumentRenderer : IDocumentRenderer
         catch (System.ComponentModel.Win32Exception) { }
     }
 
-    private static long OutputBytes(string directory) => Directory.EnumerateFiles(directory)
-        .Sum(path => new FileInfo(path).Length);
+    private static long OutputBytes(string directory)
+    {
+        var total = 0L;
+        foreach (var path in Directory.EnumerateFiles(directory))
+        {
+            // LibreOffice deletes its own temporary and lock files while this looks, so a file
+            // can be gone between being listed and being measured. It then takes no space.
+            try { total += new FileInfo(path).Length; }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+        return total;
+    }
 
     private static IEnumerable<string> PageFiles(string directory) =>
         Directory.EnumerateFiles(directory, "page-*.png", SearchOption.TopDirectoryOnly)

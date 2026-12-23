@@ -200,7 +200,7 @@ internal sealed class FindTargetResolver
         {
             failures.Add(new Failure(ValidationErrorCodes.AnchorNotFound,
                 $"Operation {operationIndex}: no text matching \"{pattern}\" is in the document. " +
-                "Check the wording against inspect_document rather than retrying the same text."));
+                "Read the document again and copy its exact wording rather than retrying the same text."));
             return null;
         }
 

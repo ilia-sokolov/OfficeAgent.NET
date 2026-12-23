@@ -153,6 +153,8 @@ public sealed class CopilotProfileTests
         Assert.False(revised.GetProperty("done").GetBoolean());
         Assert.StartsWith("Not done. Nothing was saved.", revised.GetProperty("summary").GetString());
         Assert.Equal("anchor-not-found", revised.GetProperty("errors")[0].GetProperty("code").GetString());
+        // The message reaches the person and must not name a tool this profile does not have.
+        Assert.DoesNotContain("inspect_document", revised.GetProperty("errors")[0].GetProperty("message").GetString());
         Assert.Equal(original, File.ReadAllBytes(Path.Combine(workspace.Root, "contract.docx")));
     }
 

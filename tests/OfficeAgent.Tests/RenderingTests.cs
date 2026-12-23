@@ -93,6 +93,16 @@ public sealed class RenderingTests
     }
 
     [Fact]
+    public async Task Temporary_files_the_renderer_deletes_while_it_runs_do_not_fail_the_render()
+    {
+        var renderer = Renderer(libreOfficeArguments: new[] { "--churn-temporary-files-ms=3000" });
+
+        var result = await renderer.RenderAsync(new MemoryStream(Package()), Options());
+
+        Assert.True(result.Succeeded, $"{result.FailureCode}: {result.Message}");
+    }
+
+    [Fact]
     public async Task Renderer_rejects_output_that_exceeds_the_byte_limit()
     {
         var result = await Renderer().RenderAsync(
