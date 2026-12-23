@@ -2,6 +2,35 @@
 
 A coding agent with shell access can call the CLI. An MCP host can discover operations and pass document IDs between tools. In a .NET application, [expose tools in process](agent-integration.md). For Python scripts, see the [Python coding agent guide](https://ilia-sokolov.github.io/officeagent-python/agents/).
 
+[Set up VS Code or Cursor](editors.md){ .md-button .md-button--primary }
+[Calculate Excel formulas](editors.md#calculate-excel-formulas)
+
+## Install for Claude Code or Codex
+
+Install `officeagent` in the Python environment your agent uses. Choose one GitHub marketplace below. No repository checkout is needed.
+
+**Claude Code**
+
+```sh
+python -m pip install officeagent
+claude plugin marketplace add ilia-sokolov/officeagent-python
+claude plugin install officeagent-python@officeagent-python
+```
+
+**Codex**
+
+```sh
+python -m pip install officeagent
+codex plugin marketplace add ilia-sokolov/officeagent-python
+codex plugin add officeagent-skills@officeagent
+```
+
+Start a new session with a copy of the [sample agreement](https://ilia-sokolov.github.io/officeagent-python/samples/services-agreement.docx). Try this request.
+
+> Preview a tracked change from “thirty days” to “forty-five days” in services-agreement.docx as Legal review. Leave earlier revisions and comments intact. Do not save.
+
+Look for one replacement attributed to Legal review. [Check the installation or update skills](https://ilia-sokolov.github.io/officeagent-python/skills/) · [Run a Python or C# example](https://github.com/ilia-sokolov/officeagent-examples)
+
 ## Try a local edit from the terminal
 
 Use a fresh directory with [services-agreement.docx](examples/services-agreement.docx) and the .NET 10 SDK. The same tool supplies the CLI and the MCP server. [Other installation options](mcp-server.md) include standalone builds.

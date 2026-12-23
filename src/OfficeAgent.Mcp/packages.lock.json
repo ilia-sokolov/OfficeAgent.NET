@@ -348,6 +348,7 @@
           "OfficeAgent.AgentFramework": "[1.4.1, )",
           "OfficeAgent.Core": "[1.4.1, )",
           "OfficeAgent.Excel": "[1.4.1, )",
+          "OfficeAgent.Excel.Calculation": "[1.4.1, )",
           "OfficeAgent.PowerPoint": "[1.4.1, )",
           "OfficeAgent.Word": "[1.4.1, )"
         }

@@ -23,6 +23,8 @@ Use OfficeAgent to propose a change in a contract, fill a company template or up
 
 </div>
 
+[Install Claude Code or Codex workflows](agents.md#install-for-claude-code-or-codex) · [Run seven Python and C# examples](https://github.com/ilia-sokolov/officeagent-examples)
+
 ## See a contract review in Word
 
 A customer asks for 45 days to pay. The document already contains a proposed interest rate change and a question about liability. Our C# example changes the payment term and adds a comment. Open the copy in Word to accept or reject the new edit separately.
@@ -34,6 +36,10 @@ A customer asks for 45 days to pay. The document already contains a proposed int
 [Run the example](dotnet.md)
 
 ## Find your next step
+
+[Set up VS Code](editors.md#vs-code-with-copilot){ .md-button }
+[Set up Cursor](editors.md#cursor){ .md-button }
+[Calculate Excel formulas](editors.md#calculate-excel-formulas)
 
 - [Choose a task](recipes.md) for Word templates, PowerPoint layouts, Excel formulas and report updates.
 - [Compare OfficeAgent with the Open XML SDK](choose-officeagent.md#officeagentnet-or-the-open-xml-sdk-directly) before choosing a library.

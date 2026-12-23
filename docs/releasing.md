@@ -471,7 +471,14 @@ must carry that file's `fileSha256`, taken from the release's `SHA256SUMS`; clie
 before installing. A container entry (`"registryType": "oci"`) names
 `ghcr.io/ilia-sokolov/officeagent-mcp:<version>`, which the registry accepts because the image
 carries the `io.modelcontextprotocol.server.name` label. Add those entries, run
-`python scripts/validate_server_manifest.py`, and commit them before publishing.
+`python scripts/validate_server_manifest.py --checksums path/to/SHA256SUMS` against the
+published release file, and commit the updates before publishing. A schema check alone
+cannot detect hashes copied from a different build.
+
+After merging the verified manifest, run **Publish MCP Registry entry** from
+`main` with the release version without its leading `v`. The workflow compares
+the release checksums, publishes using GitHub OIDC and checks the public version.
+It only runs when started manually. For local publication use the commands below.
 
 ```bash
 mcp-publisher login github

@@ -116,6 +116,20 @@ client accepts an engine whose contract has the same major version and, from 1.0
 own minor version; in 0.x the minor version must match. The Python package's dependency range
 on `officeagent-engine` follows the same rule.
 
+## Excel calculation in contract 0.2
+
+Launch the local executable with `--bridge --contract=0.2` and check the version
+returned by `hello`. Older executables may ignore the flag and answer 0.1.
+Plain `--bridge` keeps the original 0.1 operations and contract hash for older clients.
+
+Check `capabilities.formulaCalculation` before using `calculate`. Pass an Excel
+handle and a plan, including an empty operations array to recalculate without edits.
+The operation applies the plan and updates supported formula caches in memory.
+Check `committed`, then read `report.calculation`. A committed result can still
+have skipped cells, formula errors or a circular reference. Skipped caches may be
+stale. Check every outcome before using totals. Call `save` separately to persist
+the workbook. Ordinary edits continue to leave recalculation to Excel.
+
 ## What each format supports
 
 | Job | Word | PowerPoint | Excel |
