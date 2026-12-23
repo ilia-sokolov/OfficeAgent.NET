@@ -7,7 +7,9 @@ using OfficeAgent.Abstractions;
 using OfficeAgent.AgentFramework;
 using OfficeAgent.Core;
 using OfficeAgent.Core.DocumentProviders;
+using Microsoft.Extensions.DependencyInjection;
 using OfficeAgent.Excel;
+using OfficeAgent.Excel.Calculation;
 using OfficeAgent.PowerPoint;
 using OfficeAgent.Word;
 using DocFormat = OfficeAgent.Abstractions.DocumentFormat;
@@ -50,14 +52,29 @@ internal sealed class BridgeOperations : IDisposable
     private readonly string? _fault;
     private int _nextHandle;
 
-    internal BridgeOperations(BridgeWriter writer)
+    private readonly bool _legacy;
+    private readonly ServiceProvider? _services;
+
+    internal BridgeOperations(BridgeWriter writer, bool legacy = false)
     {
         _writer = writer;
-        _client = new OfficeAgentClient(new WordModule(), new PowerPointModule(), new ExcelModule());
+        _legacy = legacy;
+        if (legacy)
+            _client = new OfficeAgentClient(new WordModule(), new PowerPointModule(), new ExcelModule());
+        else
+        {
+            _services = new ServiceCollection().AddWordFormat().AddPowerPointFormat().AddExcelFormat()
+                .AddExcelFormulaCalculation().AddOfficeAgent().BuildServiceProvider();
+            _client = _services.GetRequiredService<OfficeAgentClient>();
+        }
         _fault = Environment.GetEnvironmentVariable(FaultVariable);
     }
 
-    public void Dispose() => _documents.Clear();
+    public void Dispose()
+    {
+        _documents.Clear();
+        _services?.Dispose();
+    }
 
     // ── Session ────────────────────────────────────────────────────────
 
@@ -65,8 +82,8 @@ internal sealed class BridgeOperations : IDisposable
     internal HelloResult Hello(HelloRequest request) => new()
     {
         EngineVersion = EngineVersion,
-        ContractVersion = BridgeContract.Version,
-        ContractSha256 = BridgeContract.Sha256,
+        ContractVersion = _legacy ? BridgeContract.LegacyVersion : BridgeContract.Version,
+        ContractSha256 = _legacy ? BridgeContract.LegacySha256 : BridgeContract.Sha256,
         Platform = RuntimeInformation.RuntimeIdentifier,
         Formats = new[] { "word", "powerpoint", "excel" }
     };
@@ -136,6 +153,28 @@ internal sealed class BridgeOperations : IDisposable
         var plan = Plan(document, request.Plan);
         using var result = await _client.CommitAsync(document.Handle(), plan).ConfigureAwait(false);
         if (!result.Committed)
+            return new ApplyOutcome { Committed = false, Report = result.Report, Receipt = result.Receipt };
+
+        document.Bytes = result.ToBytes();
+        return new ApplyOutcome
+        {
+            Committed = true,
+            Report = result.Report,
+            Receipt = result.Receipt,
+            Sha256 = Sha256(document.Bytes)
+        };
+    }
+
+    [LibraryOperation("calculate", "Apply an Excel plan (possibly empty) and calculate supported formulas in memory. Inspect calculation for skipped cells and errors before saving.")]
+    internal async Task<ApplyOutcome> Calculate(PlanRequest request)
+    {
+        var document = Document(request.Handle);
+        if (document.Format != DocFormat.Excel)
+            throw new ArgumentException("Only Excel workbooks support formula calculation.");
+        if (Prepare(document, request.Plan) is { } refused) return refused;
+        using var result = await _client.ApplyAsync(document.Handle(), Plan(document, request.Plan),
+            new ApplyOptions { DryRun = false, CalculateFormulas = true }).ConfigureAwait(false);
+        if (!result.Committed || result.Report.Calculation is null)
             return new ApplyOutcome { Committed = false, Report = result.Report, Receipt = result.Receipt };
 
         document.Bytes = result.ToBytes();

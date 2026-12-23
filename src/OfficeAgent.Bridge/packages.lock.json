@@ -2,6 +2,32 @@
   "version": 1,
   "dependencies": {
     "net10.0": {
+      "Microsoft.Extensions.DependencyInjection": {
+        "type": "Direct",
+        "requested": "[10.0.0, )",
+        "resolved": "10.0.0",
+        "contentHash": "f0RBabswJq+gRu5a+hWIobrLWiUYPKMhCD9WO3sYBAdSy3FFH14LMvLVFZc2kPSCimBLxSuitUhsd6tb0TAY6A==",
+        "dependencies": {
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.0"
+        }
+      },
+      "ClosedXML": {
+        "type": "Transitive",
+        "resolved": "0.105.1",
+        "contentHash": "X1ruIP9h2FBEK7jmO0peq3s6/Zqt5ve5a9f9kn6WUjdsUWvGbQlqxuGLz822xuFLlmnSeAfWFTGeX/tZlmAt+g==",
+        "dependencies": {
+          "ClosedXML.Parser": "2.0.0",
+          "DocumentFormat.OpenXml": "[3.1.1, 4.0.0)",
+          "ExcelNumberFormat": "1.1.0",
+          "RBush.Signed": "4.0.0",
+          "SixLabors.Fonts": "[1.0.0, 3.0.0)"
+        }
+      },
+      "ClosedXML.Parser": {
+        "type": "Transitive",
+        "resolved": "2.0.0",
+        "contentHash": "ngTqjYreDYNytG1W5d3ewHsw0ukmmrgV7EKnS4/40rXoYZGt07jrBvo+N+GxT49rcageUMUiprV0jYT4nwVBHQ=="
+      },
       "DocumentFormat.OpenXml": {
         "type": "Transitive",
         "resolved": "3.5.1",
@@ -66,6 +92,16 @@
         "resolved": "10.0.13",
         "contentHash": "ZjTwxzhiw2TMEzIbUDkMF0dfDB2I4NQgIfKD0ELu9/5Mk+SRGdKZcD0/lvBrRCAPo6KN2r0BW86MRancoyJkoA=="
       },
+      "RBush.Signed": {
+        "type": "Transitive",
+        "resolved": "4.0.0",
+        "contentHash": "aP5KQxL5RnFNGW1f0euYVBfCatkLw5iEzMRJcXKq8LWWP4Cp3+qoSq1tDDL2vvJ2rM0ychmVMa2VaEKLS6uX4w=="
+      },
+      "SixLabors.Fonts": {
+        "type": "Transitive",
+        "resolved": "1.0.0",
+        "contentHash": "LFQsCZlV0xlUyXAOMUo5kkSl+8zAQXXbbdwWchtk0B4o7zotZhQsQOcJUELGHdfPfm/xDAsz6hONAuV25bJaAg=="
+      },
       "System.IO.Packaging": {
         "type": "Transitive",
         "resolved": "10.0.2",
@@ -84,10 +120,10 @@
         "dependencies": {
           "Microsoft.Extensions.AI": "[10.11.0, )",
           "Microsoft.Extensions.AI.Abstractions": "[10.11.0, )",
-          "OfficeAgent.Abstractions": "[1.3.2, )",
-          "OfficeAgent.Core": "[1.3.2, )",
-          "OfficeAgent.PowerPoint": "[1.3.2, )",
-          "OfficeAgent.Word": "[1.3.2, )"
+          "OfficeAgent.Abstractions": "[1.4.1, )",
+          "OfficeAgent.Core": "[1.4.1, )",
+          "OfficeAgent.PowerPoint": "[1.4.1, )",
+          "OfficeAgent.Word": "[1.4.1, )"
         }
       },
       "officeagent.core": {
@@ -96,7 +132,7 @@
           "DocumentFormat.OpenXml": "[3.5.1, )",
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[8.0.2, )",
           "Microsoft.Extensions.Logging.Abstractions": "[8.0.3, )",
-          "OfficeAgent.Abstractions": "[1.3.2, )"
+          "OfficeAgent.Abstractions": "[1.4.1, )"
         }
       },
       "officeagent.excel": {
@@ -105,8 +141,17 @@
           "DocumentFormat.OpenXml": "[3.5.1, )",
           "ExcelNumberFormat": "[1.1.0, )",
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[8.0.2, )",
-          "OfficeAgent.Abstractions": "[1.3.2, )",
-          "OfficeAgent.Core": "[1.3.2, )"
+          "OfficeAgent.Abstractions": "[1.4.1, )",
+          "OfficeAgent.Core": "[1.4.1, )"
+        }
+      },
+      "officeagent.excel.calculation": {
+        "type": "Project",
+        "dependencies": {
+          "ClosedXML": "[0.105.1, 0.106.0)",
+          "DocumentFormat.OpenXml": "[3.5.1, )",
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "[8.0.2, )",
+          "OfficeAgent.Abstractions": "[1.4.1, )"
         }
       },
       "officeagent.powerpoint": {
@@ -114,8 +159,8 @@
         "dependencies": {
           "DocumentFormat.OpenXml": "[3.5.1, )",
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[8.0.2, )",
-          "OfficeAgent.Abstractions": "[1.3.2, )",
-          "OfficeAgent.Core": "[1.3.2, )"
+          "OfficeAgent.Abstractions": "[1.4.1, )",
+          "OfficeAgent.Core": "[1.4.1, )"
         }
       },
       "officeagent.word": {
@@ -123,8 +168,8 @@
         "dependencies": {
           "DocumentFormat.OpenXml": "[3.5.1, )",
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[8.0.2, )",
-          "OfficeAgent.Abstractions": "[1.3.2, )",
-          "OfficeAgent.Core": "[1.3.2, )"
+          "OfficeAgent.Abstractions": "[1.4.1, )",
+          "OfficeAgent.Core": "[1.4.1, )"
         }
       }
     }

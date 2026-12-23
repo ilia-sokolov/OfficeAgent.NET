@@ -21,6 +21,7 @@ and Excel files without breaking them:
 - **Build slides on your own PowerPoint template:** new slides on the template's own
   layouts, with named shapes, tables, charts and pictures filled and the logo and fonts
   left alone.
+- **Calculate Excel formulas** after changing prices or quantities. The optional evaluator reports skipped cells and errors before you rely on the total.
 - **Change clauses, prices or dates as real tracked changes** that Word can accept or reject.
 
 Every change is a typed plan that is previewed first, and if any check fails nothing is
@@ -37,6 +38,32 @@ Office installed.
 | Claude Desktop | the one-click bundle in [Standalone downloads](docs/mcp-server.md#standalone-downloads) |
 | A .NET application, with or without an agent | `dotnet add package OfficeAgent.Word`, then [Getting started](docs/getting-started.md) |
 | Python code, or an agent that writes and runs Python, with no .NET installed | `pip install officeagent`, then the [officeagent README](https://github.com/ilia-sokolov/officeagent-python) |
+
+## Install for Claude Code or Codex
+
+Install `officeagent` in the Python environment your agent uses. Choose one GitHub marketplace below. No repository checkout is needed.
+
+**Claude Code**
+
+```sh
+python -m pip install officeagent
+claude plugin marketplace add ilia-sokolov/officeagent-python
+claude plugin install officeagent-python@officeagent-python
+```
+
+**Codex**
+
+```sh
+python -m pip install officeagent
+codex plugin marketplace add ilia-sokolov/officeagent-python
+codex plugin add officeagent-skills@officeagent
+```
+
+Start a new session with a copy of the [sample agreement](https://ilia-sokolov.github.io/officeagent-python/samples/services-agreement.docx). Try this request.
+
+> Preview a tracked change from “thirty days” to “forty-five days” in services-agreement.docx as Legal review. Leave earlier revisions and comments intact. Do not save.
+
+Look for one replacement attributed to Legal review. [Check the installation or update skills](https://ilia-sokolov.github.io/officeagent-python/skills/) · [Run a Python or C# example](https://github.com/ilia-sokolov/officeagent-examples)
 
 ## What this project does
 

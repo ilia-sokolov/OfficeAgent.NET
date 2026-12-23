@@ -30,7 +30,8 @@ using OfficeAgent.SharePoint;
 if (args.Contains("--bridge", StringComparer.OrdinalIgnoreCase))
 {
     Environment.ExitCode = await OfficeAgent.Bridge.BridgeHost.RunAsync(
-        Console.OpenStandardInput(), Console.OpenStandardOutput());
+        Console.OpenStandardInput(), Console.OpenStandardOutput(),
+        legacy: !args.Contains("--contract=0.2", StringComparer.Ordinal));
     return;
 }
 
