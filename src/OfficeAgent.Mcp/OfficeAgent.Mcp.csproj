@@ -9,7 +9,8 @@
     <PackAsTool>true</PackAsTool>
     <PackageType>McpServer</PackageType>
     <ToolCommandName>officeagent-mcp</ToolCommandName>
-    <Description>MCP server that lets Claude, Codex, Cursor, Copilot Studio and other AI agents edit existing Word, PowerPoint and Excel files and fill company templates without breaking their formatting. The agent previews a typed plan, nothing is written when a check fails, and Word edits can be saved as real tracked changes. Works over stdio or HTTP with local folders, SharePoint, iManage Work, Google Drive, Box, Azure Blob Storage and Amazon S3.</Description>
+    <Description>MCP server for AI agents including Claude, Codex, Cursor and Copilot Studio. Preview and apply edits to existing Word, PowerPoint and Excel files in local folders, SharePoint, Google Drive, iManage Work, Box, Azure Blob Storage or Amazon S3. Track Word changes, refresh editable charts and enable supported Excel formula calculation per connection. Runs over stdio or HTTP.</Description>
+    <PackageTags>$(PackageTags);mcp-server;sharepoint;google-drive;imanage;excel-formulas</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>

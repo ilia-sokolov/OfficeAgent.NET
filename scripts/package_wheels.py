@@ -104,9 +104,9 @@ def record_hash(data: bytes) -> str:
 def metadata(version: str, tag: str, engine: bool = False) -> str:
     readme = (PACKAGE_SOURCE / ("ENGINE_README.md" if engine else "README.md")).read_text(encoding="utf-8")
     summary = (
-        "The OfficeAgent engine executable for one platform, shared by officeagent and officeagent-mcp"
+        "Shared engine for Python and MCP agents editing Word, PowerPoint and Excel files"
         if engine else
-        "MCP server for inspecting and editing Word, PowerPoint and Excel files, with no .NET install"
+        "MCP server for AI agents to edit Word, PowerPoint and Excel files in place and calculate supported Excel formulas"
     )
     requires = [] if engine else [f"Requires-Dist: {ENGINE_DISTRIBUTION}=={version}"]
     return "\n".join([
@@ -119,9 +119,11 @@ def metadata(version: str, tag: str, engine: bool = False) -> str:
         "License-File: LICENSE",
         f"Project-URL: Homepage, {REPOSITORY}",
         f"Project-URL: Documentation, {REPOSITORY}/blob/{tag}/docs/mcp-server.md",
+        "Project-URL: Agent guide, https://ilia-sokolov.github.io/OfficeAgent.NET/agents/",
+        "Project-URL: Excel calculation, https://ilia-sokolov.github.io/OfficeAgent.NET/excel/#formula-calculation",
         f"Project-URL: Changelog, {REPOSITORY}/blob/{tag}/CHANGELOG.md",
         f"Project-URL: Issues, {REPOSITORY}/issues",
-        "Keywords: mcp,model-context-protocol,word,docx,excel,xlsx,powerpoint,pptx,office,tracked-changes",
+        "Keywords: mcp,model-context-protocol,word,docx,excel,xlsx,powerpoint,pptx,office,tracked-changes,ai-agents,excel-formulas,document-automation",
         "Classifier: Development Status :: 5 - Production/Stable",
         "Classifier: Intended Audience :: Developers",
         "Classifier: Operating System :: Microsoft :: Windows",

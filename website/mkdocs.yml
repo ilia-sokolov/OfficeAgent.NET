@@ -1,6 +1,6 @@
 site_name: OfficeAgent
 site_url: https://ilia-sokolov.github.io/OfficeAgent.NET/
-site_description: Edit Word, PowerPoint and Excel files with C#, Python, the CLI or MCP. Run a Word review and inspect the resulting document.
+site_description: Edit Word, PowerPoint and Excel files where they live. Use Python, .NET or MCP for agent workflows. Calculate Excel formulas and render pages for review.
 repo_url: https://github.com/ilia-sokolov/OfficeAgent.NET
 repo_name: OfficeAgent.NET
 edit_uri: ""

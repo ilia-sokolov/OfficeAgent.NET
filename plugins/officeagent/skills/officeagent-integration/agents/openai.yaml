@@ -1,6 +1,6 @@
 interface:
   display_name: "OfficeAgent Integration"
-  short_description: "Choose Python, CLI, .NET or MCP for Office edits"
+  short_description: "Choose how to edit, calculate or render Office files"
   default_prompt: "Use $officeagent-integration to choose and implement the right OfficeAgent interface for this application."
 
 policy:

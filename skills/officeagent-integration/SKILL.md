@@ -1,6 +1,6 @@
 ---
 name: officeagent-integration
-description: Choose an OfficeAgent integration for Word, PowerPoint or Excel automation in Python, a shell, .NET, MCP or Microsoft Agent Framework. Use for dependency selection, providers and application wiring, including tracked changes, templates, chart updates and workbook edits. For an actual document review use the workflow for the available interface.
+description: Choose and wire OfficeAgent for AI agents or applications editing Word, PowerPoint and Excel files. Use for Python, CLI, .NET or MCP integration, managed storage, Excel formula calculation and page rendering. For document edits use the matching task workflow.
 ---
 
 # Choose an OfficeAgent integration
@@ -13,6 +13,8 @@ Respect the requested language, file location and host permissions. Use the narr
 - **Shell automation.** For a local file and a supported command, check `officeagent --help` and follow the [CLI guide](https://ilia-sokolov.github.io/OfficeAgent.NET/cli/). Preview before writing a copy.
 - **MCP or managed storage.** Use the configured tools for provider IDs, session attachments or an explicit MCP request. Keep credentials and access controls in the host. For a Word review through those tools use `word-document-review`. For server wiring see [optional interfaces](#optional-agent-interfaces).
 - **C# or Microsoft Agent Framework.** Continue below with the direct .NET client. Add the tool adapter when the application needs model calls.
+- **Fresh Excel totals.** In .NET register `OfficeAgent.Excel.Calculation`. For MCP check `calculatesFormulas` on the connection. In Python check for `formulaCalculation` and `book.calculate()`. Verify the report covers the formulas and has no errors before using totals. Recalculate in Excel when coverage is incomplete.
+- **Visual review.** For page images use [OfficeAgent.Rendering](https://ilia-sokolov.github.io/OfficeAgent.NET/rendering/) in a .NET host with LibreOffice and Poppler. A successful plan preview alone cannot confirm layout.
 
 For Python, use the matching task skill when installed, or open its guide directly.
 
@@ -25,7 +27,7 @@ For Python, use the matching task skill when installed, or open its guide direct
 
 ## Build a .NET integration
 
-For unsupported formats, native Office layout, a full Excel calculation engine, or low-level OOXML operations outside the documented plan operations, choose another component or use the Open XML SDK directly. The optional `OfficeAgent.Excel.Calculation` package fills in cached formula values for an allowlisted set of functions and reports every formula it does not calculate; it does not replace Excel's own calculation. When both are needed in one application, follow the tested copy, edit, reinspect workflow in the versioned [SDK interoperability guide](https://github.com/ilia-sokolov/OfficeAgent.NET/blob/v1.4.1/docs/sdk-interoperability.md) and recipe 4 of [recipes](references/recipes.md).
+For low-level OOXML operations outside the documented plan operations, use the Open XML SDK directly. When combining the SDK and OfficeAgent, follow the tested copy, edit, reinspect workflow in the versioned [SDK interoperability guide](https://github.com/ilia-sokolov/OfficeAgent.NET/blob/v1.4.1/docs/sdk-interoperability.md) and recipe 4 of [recipes](references/recipes.md).
 
 Read the versioned [selection guide](https://github.com/ilia-sokolov/OfficeAgent.NET/blob/v1.4.1/docs/choose-officeagent.md) before choosing packages. Keep all OfficeAgent NuGet packages on the same version.
 

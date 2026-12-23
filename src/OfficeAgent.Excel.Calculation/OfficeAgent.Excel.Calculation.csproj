@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFrameworks>netstandard2.0;net10.0</TargetFrameworks>
-    <Description>Optional Excel formula calculation for OfficeAgent.NET: after an edit, calculates a verified set of functions with ClosedXML and writes the results into the workbook's cached values, reporting every formula it cannot calculate rather than guessing.</Description>
+    <Description>Calculate supported Excel formulas in .NET after editing XLSX files with OfficeAgent. Preview totals, save cached results and check the report for skipped formulas, errors and circular references. Uses ClosedXML without requiring Excel.</Description>
+    <PackageTags>$(PackageTags);excel-formulas;formula-calculation;closedxml</PackageTags>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\OfficeAgent.Abstractions\OfficeAgent.Abstractions.csproj" />
