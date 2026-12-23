@@ -3,12 +3,12 @@
 Use OfficeAgent.NET when an application or agent needs to change an existing Word, PowerPoint or Excel file and preview the edits before saving. Open files locally or through [managed storage](document-providers.md), [calculate supported Excel formulas](excel.md#formula-calculation) and [render pages](rendering.md) for visual review. The direct .NET API runs without MCP or a model.
 
 > [!IMPORTANT]
-> This guide is versioned for OfficeAgent.NET `1.4.1`. Its executable recipe pins
-> `1.4.1` and is exercised against locally packed packages by the release pipeline.
+> This guide is versioned for OfficeAgent.NET `1.5.0`. Its executable recipe pins
+> `1.5.0` and is exercised against locally packed packages by the release pipeline.
 > Keep every OfficeAgent package on the same version.
 
 The supported-job summaries and recipe describe the source and package contract in
-the `v1.4.1` tag. For another release, use the documentation from that release's tag.
+the `v1.5.0` tag. For another release, use the documentation from that release's tag.
 
 ## Use OfficeAgent.NET when
 
@@ -118,8 +118,8 @@ Create the project and install the exact packages:
 ```bash
 dotnet new console -n OfficeAgentSelectionTrial
 cd OfficeAgentSelectionTrial
-dotnet add package OfficeAgent.Core --version 1.4.1
-dotnet add package OfficeAgent.Word --version 1.4.1
+dotnet add package OfficeAgent.Core --version 1.5.0
+dotnet add package OfficeAgent.Word --version 1.5.0
 ```
 
 Replace `Program.cs` with:

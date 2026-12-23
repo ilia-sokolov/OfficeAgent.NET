@@ -67,7 +67,7 @@ Look for one replacement attributed to Legal review. [Check the installation or 
 | --- | --- | --- |
 | Preview changes | Python, .NET or MCP | Check the target, proposed changes and validation report before saving. |
 | Calculate Excel formulas | `OfficeAgent.Excel.Calculation` in .NET, `CalculateFormulas` on an MCP connection, or [Python with a compatible engine](https://ilia-sokolov.github.io/officeagent-python/excel/) | Check errors and skipped cells. Use Excel for functions outside the supported set. |
-| Render pages | Optional `OfficeAgent.Rendering` for .NET with LibreOffice and Poppler, or [MCP render tools](docs/rendering.md#render-tools-for-agents) in the 1.5 source with a configured backend | Inspect the PNG images. For exact Office layout, check the file in the target application. |
+| Render pages | Optional `OfficeAgent.Rendering` for .NET with LibreOffice and Poppler, or [MCP render tools](docs/rendering.md#render-tools-for-agents) with a configured backend | Inspect the PNG images. For exact Office layout, check the file in the target application. |
 
 ## What this project does
 
@@ -150,7 +150,7 @@ verify in Word; review is one part of the broader document operation set.
 Install the exact server version documented by this release:
 
 ```bash
-dotnet tool install --global OfficeAgent.Mcp --version 1.4.1
+dotnet tool install --global OfficeAgent.Mcp --version 1.5.0
 ```
 
 Make a folder for the agent to work in and download the
@@ -160,7 +160,7 @@ agreement with a clause to change, a table, an open comment, and a pending redli
 ```bash
 mkdir -p ~/officeagent-documents
 curl -Lo ~/officeagent-documents/services-agreement.docx \
-  https://raw.githubusercontent.com/ilia-sokolov/OfficeAgent.NET/v1.4.1/samples/documents/services-agreement.docx
+  https://raw.githubusercontent.com/ilia-sokolov/OfficeAgent.NET/v1.5.0/samples/documents/services-agreement.docx
 ```
 
 PowerShell:
@@ -169,7 +169,7 @@ PowerShell:
 $officeAgentDocuments = Join-Path $env:USERPROFILE "officeagent-documents"
 New-Item -ItemType Directory -Force $officeAgentDocuments | Out-Null
 Invoke-WebRequest `
-  https://raw.githubusercontent.com/ilia-sokolov/OfficeAgent.NET/v1.4.1/samples/documents/services-agreement.docx `
+  https://raw.githubusercontent.com/ilia-sokolov/OfficeAgent.NET/v1.5.0/samples/documents/services-agreement.docx `
   -OutFile (Join-Path $officeAgentDocuments "services-agreement.docx")
 ```
 

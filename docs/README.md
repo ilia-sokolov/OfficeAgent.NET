@@ -6,10 +6,10 @@
 
 Preview a tracked edit in Word, update an editable PowerPoint chart or [calculate Excel formulas](excel.md#formula-calculation).
 Save changes to local files or use [document providers](document-providers.md) to update Office files in SharePoint, Google Drive or iManage Work.
-For visual review, [render page images](rendering.md) with the optional .NET package or [configured MCP render tools](rendering.md#render-tools-for-agents) in the 1.5 source. The calculation report identifies unsupported formulas. Preview checks the planned edits, while rendering shows the layout.
+For visual review, [render page images](rendering.md) with the optional .NET package or [configured MCP render tools](rendering.md#render-tools-for-agents). The calculation report identifies unsupported formulas. Preview checks the planned edits, while rendering shows the layout.
 
 > [!IMPORTANT]
-> This documentation targets OfficeAgent.NET 1.4.1. Pin package and container versions in
+> This documentation targets OfficeAgent.NET 1.5.0. Pin package and container versions in
 > production, review release notes before upgrading, and test representative documents.
 
 ## Choose by role

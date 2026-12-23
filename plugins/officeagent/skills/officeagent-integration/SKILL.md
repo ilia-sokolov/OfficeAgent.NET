@@ -27,9 +27,9 @@ For Python, use the matching task skill when installed, or open its guide direct
 
 ## Build a .NET integration
 
-For low-level OOXML operations outside the documented plan operations, use the Open XML SDK directly. When combining the SDK and OfficeAgent, follow the tested copy, edit, reinspect workflow in the versioned [SDK interoperability guide](https://github.com/ilia-sokolov/OfficeAgent.NET/blob/v1.4.1/docs/sdk-interoperability.md) and recipe 4 of [recipes](references/recipes.md).
+For low-level OOXML operations outside the documented plan operations, use the Open XML SDK directly. When combining the SDK and OfficeAgent, follow the tested copy, edit, reinspect workflow in the versioned [SDK interoperability guide](https://github.com/ilia-sokolov/OfficeAgent.NET/blob/v1.5.0/docs/sdk-interoperability.md) and recipe 4 of [recipes](references/recipes.md).
 
-Read the versioned [selection guide](https://github.com/ilia-sokolov/OfficeAgent.NET/blob/v1.4.1/docs/choose-officeagent.md) before choosing packages. Keep all OfficeAgent NuGet packages on the same version.
+Read the versioned [selection guide](https://github.com/ilia-sokolov/OfficeAgent.NET/blob/v1.5.0/docs/choose-officeagent.md) before choosing packages. Keep all OfficeAgent NuGet packages on the same version.
 
 ### Build in this order
 
@@ -59,8 +59,8 @@ Do not apply a comparison when `IsComplete` is false or `Plan` is null. On `stal
 
 Read [interface configuration](references/interfaces.md) for minimal package and host wiring. Keep the provider and direct `OfficeAgentClient` workflow testable independently of model calls.
 
-For Microsoft Agent Framework, follow the versioned [agent integration guide](https://github.com/ilia-sokolov/OfficeAgent.NET/blob/v1.4.1/docs/agent-integration.md). Expose registration or creation tools only when the host explicitly grants those capabilities.
+For Microsoft Agent Framework, follow the versioned [agent integration guide](https://github.com/ilia-sokolov/OfficeAgent.NET/blob/v1.5.0/docs/agent-integration.md). Expose registration or creation tools only when the host explicitly grants those capabilities.
 
-For MCP, install and configure `OfficeAgent.Mcp` separately using the versioned [MCP guide](https://github.com/ilia-sokolov/OfficeAgent.NET/blob/v1.4.1/docs/mcp-server.md). Confirm the server appears in the client's tool list before relying on it. The skill archive alone cannot prove that runtime connection.
+For MCP, install and configure `OfficeAgent.Mcp` separately using the versioned [MCP guide](https://github.com/ilia-sokolov/OfficeAgent.NET/blob/v1.5.0/docs/mcp-server.md). Confirm the server appears in the client's tool list before relying on it. The skill archive alone cannot prove that runtime connection.
 
-For supported installation and removal of this skill, use the versioned [skill installation guide](https://github.com/ilia-sokolov/OfficeAgent.NET/blob/v1.4.1/docs/skill-installation.md).
+For supported installation and removal of this skill, use the versioned [skill installation guide](https://github.com/ilia-sokolov/OfficeAgent.NET/blob/v1.5.0/docs/skill-installation.md).
