@@ -13,7 +13,7 @@
 # Debian 12, and the LibreOffice pins below are Debian 12 builds, so the base is plain Debian
 # rather than a .NET runtime image.
 
-FROM debian:bookworm-slim@sha256:7c7b2c966bc9ee8cedfeef67e0e279108992c77681fa595db4a9d65c06ccc587 AS base
+FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS base
 
 ARG LIBREOFFICE_VERSION=4:7.4.7-1+deb12u14
 RUN apt-get update \
