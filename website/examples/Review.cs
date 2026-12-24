@@ -1,6 +1,6 @@
 #:property PublishAot=false
-#:package OfficeAgent.Core@1.4.1
-#:package OfficeAgent.Word@1.4.1
+#:package OfficeAgent.Core@1.5.0
+#:package OfficeAgent.Word@1.5.0
 
 using OfficeAgent.Abstractions;
 using OfficeAgent.Core;

@@ -10,7 +10,7 @@ For Office files in SharePoint, Google Drive or iManage Work, keep the document 
 
 For example, ask an agent to change a discount to 10% and report the new total. Enable formula calculation on the connection and check the report for skipped formulas or errors. For a visual check, render the saved workbook with the optional .NET renderer. A plan preview checks edits without drawing pages.
 
-The [1.5 source](https://github.com/ilia-sokolov/OfficeAgent.NET/blob/main/docs/rendering.md#render-tools-for-agents) also supports MCP rendering with a configured backend. If the server exposes `render_document`, use it for the current page. Use `render_preview` to see the proposed change without saving. These tools are absent from the 1.4.1 release.
+From 1.5.0 the server also supports [MCP rendering](rendering.md#render-tools-for-agents) with a configured backend. If the server exposes `render_document`, use it for the current page. Use `render_preview` to see the proposed change without saving.
 
 ## Install for Claude Code or Codex
 

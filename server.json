@@ -81,7 +81,7 @@
     {
       "registryType": "mcpb",
       "identifier": "https://github.com/ilia-sokolov/OfficeAgent.NET/releases/download/v1.5.0/officeagent-mcp-win-x64.mcpb",
-      "fileSha256": "99a2bc5afa05a6a6ce685d6ebda7db498983d67d87302473cd96a1fa3d159882",
+      "fileSha256": "3d2d0dd51fa09e5711ea4c06b041501d9cfd6f59e9c3422d6f914f90e1f20a19",
       "transport": {
         "type": "stdio"
       }
@@ -89,7 +89,7 @@
     {
       "registryType": "mcpb",
       "identifier": "https://github.com/ilia-sokolov/OfficeAgent.NET/releases/download/v1.5.0/officeagent-mcp-win-arm64.mcpb",
-      "fileSha256": "441cd373a6dc6376208bddf453bb7117b1520ad719f84429a9c9617438d5ebad",
+      "fileSha256": "9ad868fb29b1a71c238e1964b866dafa931380be731b3ec4ed28e6b0e122be19",
       "transport": {
         "type": "stdio"
       }
@@ -97,7 +97,7 @@
     {
       "registryType": "mcpb",
       "identifier": "https://github.com/ilia-sokolov/OfficeAgent.NET/releases/download/v1.5.0/officeagent-mcp-osx-x64.mcpb",
-      "fileSha256": "e9a9ac59c259e4d77cdf06cde58b54b49c64d3dbe783373518445f0140efcbfc",
+      "fileSha256": "4d51c9cc3fe3f1ff078e270ea875bff67f8bb8108ab42fbdcc13a9362839b2aa",
       "transport": {
         "type": "stdio"
       }
@@ -105,7 +105,7 @@
     {
       "registryType": "mcpb",
       "identifier": "https://github.com/ilia-sokolov/OfficeAgent.NET/releases/download/v1.5.0/officeagent-mcp-osx-arm64.mcpb",
-      "fileSha256": "03c4011b7f46367d4eeff85bffa708b5e05fe4748198c89221540dd9da1b6706",
+      "fileSha256": "3803f7d2de25fda7f550cfc7056de4930a980d5710171dcb6edb47e258707f09",
       "transport": {
         "type": "stdio"
       }
