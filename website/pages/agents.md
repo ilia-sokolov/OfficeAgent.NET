@@ -4,13 +4,27 @@ A coding agent with shell access can call the CLI. An MCP host can discover oper
 
 [Set up VS Code or Cursor](editors.md){ .md-button .md-button--primary }
 [Calculate Excel formulas](editors.md#calculate-excel-formulas){ .md-button }
-[Render pages in .NET](rendering.md){ .md-button }
+[Render pages with MCP](rendering.md#render-tools-for-agents){ .md-button }
 
 For Office files in SharePoint, Google Drive or iManage Work, keep the document on its [configured connection](document-providers.md). Inspect the file, preview the plan and use the returned document ID or version to verify the save.
 
-For example, ask an agent to change a discount to 10% and report the new total. Enable formula calculation on the connection and check the report for skipped formulas or errors. For a visual check, render the saved workbook with the optional .NET renderer. A plan preview checks edits without drawing pages.
+## Check a change before saving
 
-The [1.5 source](https://github.com/ilia-sokolov/OfficeAgent.NET/blob/main/docs/rendering.md#render-tools-for-agents) also supports MCP rendering with a configured backend. If the server exposes `render_document`, use it for the current page. Use `render_preview` to see the proposed change without saving. These tools are absent from the 1.4.1 release.
+Try this on a copy of a pricing workbook.
+
+> Change the discount to 10%. Calculate the new total and show me the affected pages. Wait for approval before saving.
+
+1. Check the connection's `calculatesFormulas` setting and preview the change. Inspect skipped formulas and errors before using the total. [Enable formula calculation](editors.md#calculate-excel-formulas) when needed.
+2. With [rendering enabled](rendering.md#render-tools-for-agents) on the full or Edit profile, call `render_document` for the original page. Call `render_preview` with the plan and `pages` set to `"changed"` to inspect the proposed layout without saving. Check the PNGs for clipped labels or rows split across pages.
+3. Confirm the plan with the reviewer. A structural preview verifies the proposed edits even when no renderer is configured.
+
+## Choose an MCP profile
+
+| Workflow | Settings for OfficeAgent {{version}} |
+| --- | --- |
+| General editing | The full profile offers `get_guide` on demand. Ask for the format or operation you need. Use `ResponseFormat=Compact` for shorter structured results. |
+| A small set of editing tools | The [Edit profile](mcp-server.md#the-edit-profile) uses compact results by default. Check the tool list for optional rendering. |
+| Microsoft 365 Copilot | Enable `ReviewApp` and `ReviewBeforeSave` with `ToolProfile=Copilot`. For `revise_document` and `update_workbook`, the user reviews the changes and chooses **Apply**. The Copilot profile uses its own [review view](mcp-server.md#review-before-it-is-saved) and omits the render tools. |
 
 ## Install for Claude Code or Codex
 
