@@ -19,21 +19,21 @@
       },
       "Microsoft.Extensions.DependencyInjection": {
         "type": "Direct",
-        "requested": "[10.0.0, )",
-        "resolved": "10.0.0",
-        "contentHash": "f0RBabswJq+gRu5a+hWIobrLWiUYPKMhCD9WO3sYBAdSy3FFH14LMvLVFZc2kPSCimBLxSuitUhsd6tb0TAY6A==",
+        "requested": "[10.0.16, )",
+        "resolved": "10.0.16",
+        "contentHash": "lsWeN69Zagl5ohY+2dPJ+QgdAuDGwqPpYQmGgVKZ+o+FHrIB7YaUc9TpmnH+2HFJwtt0sZBTxPRRVr+z4HTbhQ==",
         "dependencies": {
-          "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.0"
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.16"
         }
       },
       "Microsoft.NET.Test.Sdk": {
         "type": "Direct",
-        "requested": "[17.14.1, )",
-        "resolved": "17.14.1",
-        "contentHash": "HJKqKOE+vshXra2aEHpi2TlxYX7Z9VFYkr+E5rwEvHC8eIXiyO+K9kNm8vmNom3e2rA56WqxU+/N9NJlLGXsJQ==",
+        "requested": "[17.14.2, )",
+        "resolved": "17.14.2",
+        "contentHash": "SvwMteSx1nlKYMx2oKAYBFQz4eBjhv82QdruQeybp6OSlhATzW8pK/wtDuAOSlNaf5UnFykaxd/7/eosRN9k0g==",
         "dependencies": {
-          "Microsoft.CodeCoverage": "17.14.1",
-          "Microsoft.TestPlatform.TestHost": "17.14.1"
+          "Microsoft.CodeCoverage": "17.14.2",
+          "Microsoft.TestPlatform.TestHost": "17.14.2"
         }
       },
       "xunit": {
@@ -60,15 +60,24 @@
       },
       "AWSSDK.Core": {
         "type": "Transitive",
-        "resolved": "4.0.102.11",
-        "contentHash": "K9PP9/qHQ7pqSB0lYwStJrpXQ8P1xc7Fbn3CyPg8EX78p4+yz8dhIiwiRc3aVbVrUZxmPAPRvmZm+ey1euIXGg=="
+        "resolved": "4.1.100.2",
+        "contentHash": "RFr59X/zFZuhAVDdUOY3O/WKTobh0DYDGwm4XTQojYEMbXKkkdAfIWBXYC60TIRsFJp7GS1cLKErPpRwB/86SQ==",
+        "dependencies": {
+          "AWSSDK.Extensions.Numerics": "[4.1.100, 5.0.0)",
+          "System.IO.Hashing": "11.0.0"
+        }
+      },
+      "AWSSDK.Extensions.Numerics": {
+        "type": "Transitive",
+        "resolved": "4.1.100",
+        "contentHash": "NrBfkUSdDNYI3HmFqPiK0RDVbEnTaXiu29JIPUCqftLhLxaFAy1DaZCzSMQeMSYPI22u+C6mUW6GVOSp7L+lRA=="
       },
       "AWSSDK.S3": {
         "type": "Transitive",
-        "resolved": "4.0.104.4",
-        "contentHash": "Qi+NicEv1md8Vxm6c40zf5pRsQ9DzPm4UwewjxSk4zbHpdzAMZK8bDZJGdp4Za9/vHP8GTbSdnDuseZQ5h9tmw==",
+        "resolved": "4.1.100.2",
+        "contentHash": "taRPmS9MAKsL7mbwaeWDq/VHVcSQOUEqC7G7FgztEJP0Ihfc9DTGFUXfRmlYZRo8e1Wo53U0y/KR8WoTR4RLpQ==",
         "dependencies": {
-          "AWSSDK.Core": "[4.0.102.11, 5.0.0)"
+          "AWSSDK.Core": "[4.1.100.2, 5.0.0)"
         }
       },
       "Azure.Core": {
@@ -117,18 +126,18 @@
       },
       "Azure.Storage.Blobs": {
         "type": "Transitive",
-        "resolved": "12.30.1",
-        "contentHash": "ywPqtDHLH5MY0Cp/wfLQgqhHOuJmD+bYVJawjXudtaQr9aJB+9orhk8oE6hHPy5s8H5bzq2q/mDkESf8w1rzBg==",
+        "resolved": "12.30.2",
+        "contentHash": "7c0H70SRY3Axty6YunsEFqw0k9KYzEgpmi4iRROAM325S2Ou5tyF1VvPw7imyjmopzhSqFx5LvwuE4/CLBDhng==",
         "dependencies": {
           "Apache.Arrow": "22.1.0",
           "Azure.Core": "1.60.0",
-          "Azure.Storage.Common": "12.29.0"
+          "Azure.Storage.Common": "12.29.1"
         }
       },
       "Azure.Storage.Common": {
         "type": "Transitive",
-        "resolved": "12.29.0",
-        "contentHash": "0VqPcAinzXFJDAELqC+VPFUL6AaU1mmIpDAHarr7DVw3zcJrlo4k3Xc3TCTVBkDgY6YUOjJ00Fd9ZB9En5H2Jg==",
+        "resolved": "12.29.1",
+        "contentHash": "T0CHonZVqUhIze/357Sbbg2ite4YM41rIvf+cEJMas/uRp5YiPGq3MV1E8/nvdWClJrzmmorXv4bg3qu1FuXIg==",
         "dependencies": {
           "Azure.Core": "1.60.0",
           "System.IO.Hashing": "10.0.9"
@@ -136,18 +145,18 @@
       },
       "bblanchon.PDFium.Linux": {
         "type": "Transitive",
-        "resolved": "161.0.8206",
-        "contentHash": "xzaR5578Lme+YTsA+QLe17YY9ALkTey7j3UYEuzQWTJJ1+J3VEY+g4TLE5gpCTFVdpI1fV3W/c+kQK6s9AC5rg=="
+        "resolved": "161.0.8218",
+        "contentHash": "IcKpFc7xk10514RSjQilRW+94bqL3naGjPUhNGr6jRj3kTewRlBUu9HalA+sJ0UfR50/HY7KrsNRp+IG0fhDhg=="
       },
       "bblanchon.PDFium.macOS": {
         "type": "Transitive",
-        "resolved": "161.0.8206",
-        "contentHash": "2MraB0Ut2c9mfsYTtgf1uT8lBJcRH0JdXM6e5STmpeAKAwZWnCfgWPe+TwGpWV61EvyFfEkDF26qkUcOrDELfg=="
+        "resolved": "161.0.8218",
+        "contentHash": "z86xSamjd0Jje8P8M44vvGJB0JhMK09fwnnrbe6wL18y/Y+GeKfsVDJ6qbUb/mqoVPCmoZWLLX9l7WUmlKuHMQ=="
       },
       "bblanchon.PDFium.Win32": {
         "type": "Transitive",
-        "resolved": "161.0.8206",
-        "contentHash": "dihY/yir6tgtLGjIZ3SzKsdhoJi9Qhj1/fVOGFiLz83Pr9CT0hVMv81byd/GYqKpmtfSyXY6YMynNgs90fU2uQ=="
+        "resolved": "161.0.8218",
+        "contentHash": "S31SKPM+MRvZ0RweXT+lDZOEaLwJ42trWUUaxb4H8cbX+gQ+zfLBclW2xbYL2BDiYbA1r/e57Hn5aR9Dou14xQ=="
       },
       "ClosedXML": {
         "type": "Transitive",
@@ -176,8 +185,8 @@
       },
       "ExcelNumberFormat": {
         "type": "Transitive",
-        "resolved": "1.1.0",
-        "contentHash": "R3BVHPs9O+RkExbZYTGT0+9HLbi8ZrNij1Yziyw6znd3J7P3uoIR07uwTLGOogtz1p6+0sna66eBoXu7tBiVQA=="
+        "resolved": "1.2.0",
+        "contentHash": "13HfFpG3NBUHevDM5Z8BiMvE6BXJPYE54r9wbKTwa4kBJggSVtDDB73Mz0bGLmID1HgM/3lA1mssMqphdG0+9g=="
       },
       "Microsoft.Bcl.AsyncInterfaces": {
         "type": "Transitive",
@@ -186,15 +195,15 @@
       },
       "Microsoft.CodeCoverage": {
         "type": "Transitive",
-        "resolved": "17.14.1",
-        "contentHash": "pmTrhfFIoplzFVbhVwUquT+77CbGH+h4/3mBpdmIlYtBi9nAB+kKI6dN3A/nV4DFi3wLLx/BlHIPK+MkbQ6Tpg=="
+        "resolved": "17.14.2",
+        "contentHash": "ClUZus3UFavgM3ut4t0cfH7WHgrhc9RP1VCduJpmEGdt8Qn8NsF1IxP3GaUb2rnPck1HIO+IYSmIMZxeftCfhA=="
       },
       "Microsoft.Extensions.AI": {
         "type": "Transitive",
-        "resolved": "10.11.0",
-        "contentHash": "PtgeWqaC3gQ8/saMgkUiwKeqCBPfDOcjfqDLcXtwJI//pu79gYZqUMPOh7/bFdFWcJihP/rWq9sgQd2xQtEP0A==",
+        "resolved": "10.11.1",
+        "contentHash": "VaQmPXuKSnHcv1tVDAWUx/MDahzTK43ozkurbhGcKMR4BnEA41ktF+fSO+aZNQGcgQg2KYI7D5ca3dTzlrO9/A==",
         "dependencies": {
-          "Microsoft.Extensions.AI.Abstractions": "10.11.0",
+          "Microsoft.Extensions.AI.Abstractions": "10.11.1",
           "Microsoft.Extensions.Caching.Abstractions": "10.0.13",
           "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.13",
           "Microsoft.Extensions.Logging.Abstractions": "10.0.13",
@@ -203,8 +212,8 @@
       },
       "Microsoft.Extensions.AI.Abstractions": {
         "type": "Transitive",
-        "resolved": "10.11.0",
-        "contentHash": "h4DX/TdJU4fk1GGaf19n6Kujkj6VXbGeL4UEOsQ8+ZJC5fVApPauokCtvBP684BYbczUYZQNfo1mbmyHG4WVSg=="
+        "resolved": "10.11.1",
+        "contentHash": "LcfA+SF7/GYZcI/XIC6WW17g7xytFvMQOzlBvbK5rvcltQKYXqnX47WaE/tvFqNm2GQtqhWnG/EkJC+T5PBKMw=="
       },
       "Microsoft.Extensions.Caching.Abstractions": {
         "type": "Transitive",
@@ -242,8 +251,8 @@
       },
       "Microsoft.Extensions.DependencyInjection.Abstractions": {
         "type": "Transitive",
-        "resolved": "10.0.13",
-        "contentHash": "G2GrGWNAPZBsii2F6AU8n+JT2tC1/I0Ml/e9ZyNCgPjf3hZqronP7o0X91aAynCmVeae8KkSIUNXXeXCNRmdVQ=="
+        "resolved": "10.0.16",
+        "contentHash": "kKh8j78Ec09QGH5Vp82pHxlPIa6U1svZPpGDdKSLK9/3sj02Ot93CDLGZQe8rX8T0ga8dGmD4cOJM302qwMzxw=="
       },
       "Microsoft.Extensions.Diagnostics.Abstractions": {
         "type": "Transitive",
@@ -357,15 +366,15 @@
       },
       "Microsoft.TestPlatform.ObjectModel": {
         "type": "Transitive",
-        "resolved": "17.14.1",
-        "contentHash": "xTP1W6Mi6SWmuxd3a+jj9G9UoC850WGwZUps1Wah9r1ZxgXhdJfj1QqDLJkFjHDCvN42qDL2Ps5KjQYWUU0zcQ=="
+        "resolved": "17.14.2",
+        "contentHash": "Bd6FxwMQlDLwxPoAUTLvLtpkVYZK0zfvdMMtoxgV+4+gzS4u4lag0vd2/hazZI4i/GRd/mGndMrZWTZT5lyIdw=="
       },
       "Microsoft.TestPlatform.TestHost": {
         "type": "Transitive",
-        "resolved": "17.14.1",
-        "contentHash": "d78LPzGKkJwsJXAQwsbJJ7LE7D1wB+rAyhHHAaODF+RDSQ0NgMjDFkSA1Djw18VrxO76GlKAjRUhl+H8NL8Z+Q==",
+        "resolved": "17.14.2",
+        "contentHash": "caKAaaKcr2Yk3kBMozodubTFEGbCFPbw5tF3rBY0YU6B/nuIvo5vXHMPnjtIw57dYUKYVJmDpSkme/8Eastkzw==",
         "dependencies": {
-          "Microsoft.TestPlatform.ObjectModel": "17.14.1",
+          "Microsoft.TestPlatform.ObjectModel": "17.14.2",
           "Newtonsoft.Json": "13.0.3"
         }
       },
@@ -488,8 +497,8 @@
       },
       "System.IO.Hashing": {
         "type": "Transitive",
-        "resolved": "10.0.9",
-        "contentHash": "vixglGnKEexAJDeIRhyayZYzxyrgK1K9GU3K/zRZVwDbaDcMkSqj4WDHoVmQMNfsdUtLALfNSJw6mBIpdxie4A=="
+        "resolved": "11.0.0",
+        "contentHash": "U+Bv2qCYt6eONi+arSP0QIp4uTO6os6uceBsqiAwruZ+Wo2HrRhO/0tj38M9URJtS+4DhAtT3ka2TGNFYsnhyQ=="
       },
       "System.IO.Packaging": {
         "type": "Transitive",
@@ -554,8 +563,8 @@
       "hostedgateway": {
         "type": "Project",
         "dependencies": {
-          "OfficeAgent.AgentFramework": "[1.4.1, )",
-          "OfficeAgent.Mcp": "[1.4.1, )"
+          "OfficeAgent.AgentFramework": "[1.5.0, )",
+          "OfficeAgent.Mcp": "[1.5.0, )"
         }
       },
       "officeagent.abstractions": {
@@ -564,92 +573,92 @@
       "officeagent.agentframework": {
         "type": "Project",
         "dependencies": {
-          "Microsoft.Extensions.AI": "[10.11.0, )",
-          "Microsoft.Extensions.AI.Abstractions": "[10.11.0, )",
-          "OfficeAgent.Abstractions": "[1.4.1, )",
-          "OfficeAgent.Core": "[1.4.1, )",
-          "OfficeAgent.PowerPoint": "[1.4.1, )",
-          "OfficeAgent.Word": "[1.4.1, )"
+          "Microsoft.Extensions.AI": "[10.11.1, )",
+          "Microsoft.Extensions.AI.Abstractions": "[10.11.1, )",
+          "OfficeAgent.Abstractions": "[1.5.0, )",
+          "OfficeAgent.Core": "[1.5.0, )",
+          "OfficeAgent.PowerPoint": "[1.5.0, )",
+          "OfficeAgent.Word": "[1.5.0, )"
         }
       },
       "officeagent.amazons3": {
         "type": "Project",
         "dependencies": {
-          "AWSSDK.S3": "[4.0.104.4, )",
+          "AWSSDK.S3": "[4.1.100.2, )",
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[8.0.2, )",
-          "OfficeAgent.Abstractions": "[1.4.1, )",
-          "OfficeAgent.Core": "[1.4.1, )"
+          "OfficeAgent.Abstractions": "[1.5.0, )",
+          "OfficeAgent.Core": "[1.5.0, )"
         }
       },
       "officeagent.apidocs": {
         "type": "Project",
         "dependencies": {
-          "OfficeAgent.Abstractions": "[1.4.1, )",
-          "OfficeAgent.AgentFramework": "[1.4.1, )",
-          "OfficeAgent.AmazonS3": "[1.4.1, )",
-          "OfficeAgent.AzureBlob": "[1.4.1, )",
-          "OfficeAgent.Box": "[1.4.1, )",
-          "OfficeAgent.Bridge": "[1.4.1, )",
-          "OfficeAgent.Core": "[1.4.1, )",
-          "OfficeAgent.Excel": "[1.4.1, )",
-          "OfficeAgent.Excel.Calculation": "[1.4.1, )",
-          "OfficeAgent.GoogleDrive": "[1.4.1, )",
-          "OfficeAgent.IManage": "[1.4.1, )",
-          "OfficeAgent.Mcp": "[1.4.1, )",
-          "OfficeAgent.PowerPoint": "[1.4.1, )",
-          "OfficeAgent.Rendering": "[1.4.1, )",
-          "OfficeAgent.SharePoint": "[1.4.1, )",
-          "OfficeAgent.Word": "[1.4.1, )"
+          "OfficeAgent.Abstractions": "[1.5.0, )",
+          "OfficeAgent.AgentFramework": "[1.5.0, )",
+          "OfficeAgent.AmazonS3": "[1.5.0, )",
+          "OfficeAgent.AzureBlob": "[1.5.0, )",
+          "OfficeAgent.Box": "[1.5.0, )",
+          "OfficeAgent.Bridge": "[1.5.0, )",
+          "OfficeAgent.Core": "[1.5.0, )",
+          "OfficeAgent.Excel": "[1.5.0, )",
+          "OfficeAgent.Excel.Calculation": "[1.5.0, )",
+          "OfficeAgent.GoogleDrive": "[1.5.0, )",
+          "OfficeAgent.IManage": "[1.5.0, )",
+          "OfficeAgent.Mcp": "[1.5.0, )",
+          "OfficeAgent.PowerPoint": "[1.5.0, )",
+          "OfficeAgent.Rendering": "[1.5.0, )",
+          "OfficeAgent.SharePoint": "[1.5.0, )",
+          "OfficeAgent.Word": "[1.5.0, )"
         }
       },
       "officeagent.azureblob": {
         "type": "Project",
         "dependencies": {
           "Azure.Identity": "[1.21.0, )",
-          "Azure.Storage.Blobs": "[12.30.1, )",
-          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.9, )",
-          "OfficeAgent.Abstractions": "[1.4.1, )",
-          "OfficeAgent.Core": "[1.4.1, )"
+          "Azure.Storage.Blobs": "[12.30.2, )",
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.16, )",
+          "OfficeAgent.Abstractions": "[1.5.0, )",
+          "OfficeAgent.Core": "[1.5.0, )"
         }
       },
       "officeagent.box": {
         "type": "Project",
         "dependencies": {
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[8.0.2, )",
-          "OfficeAgent.Abstractions": "[1.4.1, )",
-          "OfficeAgent.Core": "[1.4.1, )"
+          "OfficeAgent.Abstractions": "[1.5.0, )",
+          "OfficeAgent.Core": "[1.5.0, )"
         }
       },
       "officeagent.bridge": {
         "type": "Project",
         "dependencies": {
-          "Microsoft.Extensions.DependencyInjection": "[10.0.0, )",
-          "OfficeAgent.Abstractions": "[1.4.1, )",
-          "OfficeAgent.AgentFramework": "[1.4.1, )",
-          "OfficeAgent.Core": "[1.4.1, )",
-          "OfficeAgent.Excel": "[1.4.1, )",
-          "OfficeAgent.Excel.Calculation": "[1.4.1, )",
-          "OfficeAgent.PowerPoint": "[1.4.1, )",
-          "OfficeAgent.Word": "[1.4.1, )"
+          "Microsoft.Extensions.DependencyInjection": "[10.0.16, )",
+          "OfficeAgent.Abstractions": "[1.5.0, )",
+          "OfficeAgent.AgentFramework": "[1.5.0, )",
+          "OfficeAgent.Core": "[1.5.0, )",
+          "OfficeAgent.Excel": "[1.5.0, )",
+          "OfficeAgent.Excel.Calculation": "[1.5.0, )",
+          "OfficeAgent.PowerPoint": "[1.5.0, )",
+          "OfficeAgent.Word": "[1.5.0, )"
         }
       },
       "officeagent.core": {
         "type": "Project",
         "dependencies": {
           "DocumentFormat.OpenXml": "[3.5.1, )",
-          "Microsoft.Extensions.DependencyInjection.Abstractions": "[8.0.2, )",
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.16, )",
           "Microsoft.Extensions.Logging.Abstractions": "[8.0.3, )",
-          "OfficeAgent.Abstractions": "[1.4.1, )"
+          "OfficeAgent.Abstractions": "[1.5.0, )"
         }
       },
       "officeagent.excel": {
         "type": "Project",
         "dependencies": {
           "DocumentFormat.OpenXml": "[3.5.1, )",
-          "ExcelNumberFormat": "[1.1.0, )",
+          "ExcelNumberFormat": "[1.2.0, )",
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[8.0.2, )",
-          "OfficeAgent.Abstractions": "[1.4.1, )",
-          "OfficeAgent.Core": "[1.4.1, )"
+          "OfficeAgent.Abstractions": "[1.5.0, )",
+          "OfficeAgent.Core": "[1.5.0, )"
         }
       },
       "officeagent.excel.calculation": {
@@ -658,46 +667,46 @@
           "ClosedXML": "[0.105.1, 0.106.0)",
           "DocumentFormat.OpenXml": "[3.5.1, )",
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[8.0.2, )",
-          "OfficeAgent.Abstractions": "[1.4.1, )"
+          "OfficeAgent.Abstractions": "[1.5.0, )"
         }
       },
       "officeagent.googledrive": {
         "type": "Project",
         "dependencies": {
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[8.0.2, )",
-          "OfficeAgent.Abstractions": "[1.4.1, )",
-          "OfficeAgent.Core": "[1.4.1, )"
+          "OfficeAgent.Abstractions": "[1.5.0, )",
+          "OfficeAgent.Core": "[1.5.0, )"
         }
       },
       "officeagent.imanage": {
         "type": "Project",
         "dependencies": {
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[8.0.2, )",
-          "OfficeAgent.Abstractions": "[1.4.1, )",
-          "OfficeAgent.Core": "[1.4.1, )"
+          "OfficeAgent.Abstractions": "[1.5.0, )",
+          "OfficeAgent.Core": "[1.5.0, )"
         }
       },
       "officeagent.mcp": {
         "type": "Project",
         "dependencies": {
           "Azure.Monitor.OpenTelemetry.AspNetCore": "[1.6.0, )",
-          "Microsoft.Extensions.AI": "[10.11.0, )",
+          "Microsoft.Extensions.AI": "[10.11.1, )",
           "ModelContextProtocol.AspNetCore": "[1.4.1, )",
-          "OfficeAgent.Abstractions": "[1.4.1, )",
-          "OfficeAgent.AgentFramework": "[1.4.1, )",
-          "OfficeAgent.AmazonS3": "[1.4.1, )",
-          "OfficeAgent.AzureBlob": "[1.4.1, )",
-          "OfficeAgent.Box": "[1.4.1, )",
-          "OfficeAgent.Bridge": "[1.4.1, )",
-          "OfficeAgent.Core": "[1.4.1, )",
-          "OfficeAgent.Excel": "[1.4.1, )",
-          "OfficeAgent.Excel.Calculation": "[1.4.1, )",
-          "OfficeAgent.GoogleDrive": "[1.4.1, )",
-          "OfficeAgent.IManage": "[1.4.1, )",
-          "OfficeAgent.PowerPoint": "[1.4.1, )",
-          "OfficeAgent.Rendering": "[1.4.1, )",
-          "OfficeAgent.SharePoint": "[1.4.1, )",
-          "OfficeAgent.Word": "[1.4.1, )"
+          "OfficeAgent.Abstractions": "[1.5.0, )",
+          "OfficeAgent.AgentFramework": "[1.5.0, )",
+          "OfficeAgent.AmazonS3": "[1.5.0, )",
+          "OfficeAgent.AzureBlob": "[1.5.0, )",
+          "OfficeAgent.Box": "[1.5.0, )",
+          "OfficeAgent.Bridge": "[1.5.0, )",
+          "OfficeAgent.Core": "[1.5.0, )",
+          "OfficeAgent.Excel": "[1.5.0, )",
+          "OfficeAgent.Excel.Calculation": "[1.5.0, )",
+          "OfficeAgent.GoogleDrive": "[1.5.0, )",
+          "OfficeAgent.IManage": "[1.5.0, )",
+          "OfficeAgent.PowerPoint": "[1.5.0, )",
+          "OfficeAgent.Rendering": "[1.5.0, )",
+          "OfficeAgent.SharePoint": "[1.5.0, )",
+          "OfficeAgent.Word": "[1.5.0, )"
         }
       },
       "officeagent.powerpoint": {
@@ -705,17 +714,17 @@
         "dependencies": {
           "DocumentFormat.OpenXml": "[3.5.1, )",
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[8.0.2, )",
-          "OfficeAgent.Abstractions": "[1.4.1, )",
-          "OfficeAgent.Core": "[1.4.1, )"
+          "OfficeAgent.Abstractions": "[1.5.0, )",
+          "OfficeAgent.Core": "[1.5.0, )"
         }
       },
       "officeagent.rendering": {
         "type": "Project",
         "dependencies": {
-          "OfficeAgent.Abstractions": "[1.4.1, )",
-          "bblanchon.PDFium.Linux": "[161.0.8206, )",
-          "bblanchon.PDFium.Win32": "[161.0.8206, )",
-          "bblanchon.PDFium.macOS": "[161.0.8206, )"
+          "OfficeAgent.Abstractions": "[1.5.0, )",
+          "bblanchon.PDFium.Linux": "[161.0.8218, )",
+          "bblanchon.PDFium.Win32": "[161.0.8218, )",
+          "bblanchon.PDFium.macOS": "[161.0.8218, )"
         }
       },
       "officeagent.renderworker": {
@@ -725,8 +734,8 @@
         "type": "Project",
         "dependencies": {
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[8.0.2, )",
-          "OfficeAgent.Abstractions": "[1.4.1, )",
-          "OfficeAgent.Core": "[1.4.1, )"
+          "OfficeAgent.Abstractions": "[1.5.0, )",
+          "OfficeAgent.Core": "[1.5.0, )"
         }
       },
       "officeagent.word": {
@@ -734,8 +743,8 @@
         "dependencies": {
           "DocumentFormat.OpenXml": "[3.5.1, )",
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[8.0.2, )",
-          "OfficeAgent.Abstractions": "[1.4.1, )",
-          "OfficeAgent.Core": "[1.4.1, )"
+          "OfficeAgent.Abstractions": "[1.5.0, )",
+          "OfficeAgent.Core": "[1.5.0, )"
         }
       }
     }
