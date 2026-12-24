@@ -175,7 +175,7 @@ first of them.
 | --- | --- | --- |
 | Structural and schema validity | The output is a well formed OOXML package that passes Open XML schema validation, and the operation produced the change it reported | Yes. The engine validates before it commits, and the receipt binds the exact input and output bytes |
 | Native Office opening | Word, PowerPoint or Excel opens the file without a repair prompt, and accept and reject behave as intended | No. Opening the file above is your own observation, not a check this project ran for you |
-| Rendered visual parity | Layout, pagination and appearance match a reference rendering | No, and this project does not claim it. OfficeAgent does not paginate or render |
+| Rendered visual parity | Layout, pagination and appearance match a reference rendering | This walkthrough checks structure. [Render page images](rendering.md#render-tools-for-agents) with MCP or .NET to inspect the layout. Use Office for exact pagination or field updates. |
 
 A schema-valid document is not automatically a document Word is happy with, and a document
 Word opens is not automatically one that looks right. Treat the three as separate questions.

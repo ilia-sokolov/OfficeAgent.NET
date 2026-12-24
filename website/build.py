@@ -43,10 +43,21 @@ def manual(folder, tag, repo, hub):
             if name == SAMPLE or name.endswith("/"):
                 continue
             path = folder / Path(name).name
+            # Preserve the tagged content in the archive and link to corrections on the hub.
+            errata = {"getting-started.md", "library-bridge.md", "library-contract.json",
+                      "maintenance.md", "agent-integration.md", "excel.md"}
+            if hub and tag == "v1.5.0" and path.name in errata:
+                data = (ROOT / "docs" / path.name).read_bytes().replace(b"\r\n", b"\n")
+            else:
+                data = source.read(name)
             if path.suffix != ".md":
-                path.write_bytes(source.read(name))
+                path.write_bytes(data)
                 continue
-            text = source.read(name).decode("utf-8-sig").replace("\r\n", "\n")
+            text = data.decode("utf-8-sig").replace("\r\n", "\n")
+            if not hub and tag == "v1.5.0" and path.name in errata:
+                page = path.stem
+                note = f"> Archived manual. [Read the corrected guide](https://ilia-sokolov.github.io/OfficeAgent.NET/{page}/)."
+                text = text.replace("\n", "\n\n" + note + "\n", 1)
             text = re.sub(r"\]\(\.\./([^#)\s]+)", link, text)
             text = re.sub(r"^> \[!(\w+)\]", lambda m: "> **" + m[1].title() + "**", text, flags=re.M)
             if path.name == "README.md":
@@ -78,14 +89,26 @@ def render(version, hub=False):
                 for v in VERSIONS
             )
             editor = editor_settings(version)
+            images = ROOT / "artifacts/slides"
+            gallery = ""
+            if images.is_dir():
+                for label in ("before", "after"):
+                    name = f"{label}.png"
+                    shutil.copyfile(images / name, folder / "examples" / name)
+                    gallery += f"![Quarterly revenue {label} adding Q4](examples/{name})\n\n"
             for page in (HERE / "pages").glob("*.md"):
                 text = page.read_text(encoding="utf-8").replace("{{version}}", version)
                 text = text.replace("{{review}}", code.strip()).replace("{{manuals}}", versions)
+                text = text.replace("{{slide_images}}", gallery)
                 for key, value in editor.items():
                     text = text.replace("{{" + key + "}}", value)
                 (folder / page.name).write_text(text, encoding="utf-8")
             index = (ROOT / "llms.txt").read_text(encoding="utf-8")
-            (folder / "llms.txt").write_text(index.replace("/OfficeAgent.NET/main/", f"/OfficeAgent.NET/{tag}/"), encoding="utf-8")
+            index = index.replace("/OfficeAgent.NET/main/", f"/OfficeAgent.NET/{tag}/")
+            for name in ("library-contract.json", "library-bridge.md", "getting-started.md", "agent-integration.md"):
+                dest = name if name.endswith(".json") else name[:-3] + "/"
+                index = index.replace(f"https://raw.githubusercontent.com/ilia-sokolov/OfficeAgent.NET/{tag}/docs/{name}", base + dest)
+            (folder / "llms.txt").write_text(index, encoding="utf-8")
         else:
             config["site_name"] = f"OfficeAgent.NET {version}"
             config["site_url"] = base + tag + "/"

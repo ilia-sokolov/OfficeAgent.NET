@@ -9,8 +9,32 @@ hide:
 
 Redline a contract in SharePoint, refresh a chart in a PowerPoint deck on Google Drive or update a workbook in iManage Work. Preview each change before saving it back to the source. Work locally or use a [configured connection](document-providers.md) in .NET or MCP.
 
-[Calculate Excel formulas](excel.md#formula-calculation){ .md-button .md-button--primary }
-[Render pages and slides](rendering.md#render-tools-for-agents){ .md-button }
+## Try a sample and check the result
+
+<div class="grid cards" markdown>
+
+-   **[Word · Redline a contract](dotnet.md)**
+
+    Change 30 days to 45. Check that the earlier interest revision and liability comment survive.
+
+    [Original DOCX](examples/services-agreement.docx) · [Reviewed DOCX](examples/reviewed.docx)
+
+-   **[PowerPoint · Refresh a chart](https://ilia-sokolov.github.io/officeagent-python/recipes/powerpoint-chart/)**
+
+    Add Q4 revenue of 52.5 against a target of 52. Inspect slide 3 and the embedded data.
+
+    [Original PPTX](examples/quarterly-review.pptx) · [Review the slide](visual-review.md)
+
+-   **[Excel · Recalculate a forecast](https://ilia-sokolov.github.io/officeagent-python/recipes/excel-calculation/)**
+
+    Change consulting days and the discount. Verify the saved total moves from 18,870 to 21,438.
+
+    [Original XLSX](https://ilia-sokolov.github.io/officeagent-python/samples/pricing-model.xlsx) · [Calculated XLSX](https://ilia-sokolov.github.io/officeagent-python/outputs/calculated.xlsx)
+
+</div>
+
+[Render slides before saving](visual-review.md){ .md-button .md-button--primary }
+[Edit on managed storage](managed-edit.md){ .md-button }
 
 <div class="grid cards" markdown>
 
@@ -29,6 +53,21 @@ Redline a contract in SharePoint, refresh a chart in a PowerPoint deck on Google
 </div>
 
 [Install Claude Code or Codex workflows](agents.md#install-for-claude-code-or-codex) · [Run seven Python and C# examples](https://github.com/ilia-sokolov/officeagent-examples)
+
+## Choose by task
+
+| Task | Python | .NET | MCP |
+| --- | --- | --- | --- |
+| Edit existing DOCX, PPTX and XLSX files | Yes | Yes | Yes |
+| Track Word changes and keep comments | Yes | Yes | Yes |
+| Refresh an editable PowerPoint chart | Yes | Yes | Yes |
+| Calculate supported Excel formulas | `book.calculate()` | `OfficeAgent.Excel.Calculation` | `CalculateFormulas` on the connection |
+| Preview changes before saving | `preview()` | Dry run | `preview_plan` on Full or Edit |
+| Inspect page or slide images | Use MCP or .NET | `OfficeAgent.Rendering` | Configured render tools |
+| Edit in SharePoint, Google Drive or iManage Work | Use MCP or .NET | Document provider | Configured connection |
+| Save to the original local file | `save()` | Replace | Replace on a folder connection |
+
+For Python calculation use `officeagent` 0.2+ with `officeagent-engine` 1.5+ and check `officeagent doctor --json`. Review skipped formulas and errors before using totals. Rendering needs a backend. Check exact layout in Office. Managed files require an authorised connection.
 
 ## Check the result before sharing it
 

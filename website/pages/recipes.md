@@ -4,7 +4,9 @@ Start with the included files and check the result before using your own documen
 
 | Task | Start with | What to check |
 | --- | --- | --- |
-| Calculate Excel formulas | [C# evaluator](excel.md#formula-calculation) · [MCP configuration](editors.md#calculate-excel-formulas) · [Python recalculation](https://ilia-sokolov.github.io/officeagent-python/excel/) | Inspect errors and skipped formulas before using totals. |
+| Update a PowerPoint chart and inspect the proposed slide | [Render the Q4 chart](visual-review.md) | Compare the Q4 bars, category labels and legend. |
+| Save an approved edit in place | [Run the storage example](managed-edit.md) | Verify the output ID and receipt against a fresh read. |
+| Calculate Excel formulas | [C# evaluator](excel.md#formula-calculation) · [MCP configuration](editors.md#calculate-excel-formulas) · [Python recalculation](https://ilia-sokolov.github.io/officeagent-python/recipes/excel-calculation/) | Inspect errors and skipped formulas before using totals. |
 | Render pages or slides | [MCP preview](rendering.md#render-tools-for-agents) · [.NET rendering](rendering.md) · [PageCounter sample](https://github.com/ilia-sokolov/OfficeAgent.NET/tree/v{{version}}/samples/PageCounter) | Inspect PNG pages for overflow. Use the target Office application for exact layout. |
 | Redline a contract | [C# script](dotnet.md) · [Agent prompt](agents.md) · [Python](https://ilia-sokolov.github.io/officeagent-python/word-tracked-changes/) | The earlier revision and comment remain available for review. |
 | Accept or reject proposed text | [Pending revisions](pending-revisions.md) · [Python](https://ilia-sokolov.github.io/officeagent-python/recipes/revisions/) | Inspect which revisions are supported before deciding. |

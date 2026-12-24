@@ -46,6 +46,8 @@ def check_editor_link():
     assert config["name"] == "officeagent" and config["command"] == "uvx"
     assert config["args"][1:] == ["--stdio"]
     version = config["args"][0].removeprefix("officeagent-mcp==")
+    assert f"officeagent-mcp=={version}" in (SITE / "visual-review/index.html").read_text(encoding="utf-8")
+    assert f"officeagent-mcp=={version}" in (SITE.parents[1] / ".github/workflows/docs.yml").read_text(encoding="utf-8")
     assert f"OfficeAgent.Word@{version}" in (SITE / "examples/Review.cs").read_text()
     assert config["env"]["OfficeAgent__EphemeralConnectionId"] == "session"
     assert not any("FileSystemConnections" in key for key in config["env"])
@@ -80,6 +82,21 @@ def run_example():
 
 
 if __name__ == "__main__":
+    root = SITE.parents[1]
+    contract = json.loads((SITE / "library-contract.json").read_text(encoding="utf-8"))
+    assert contract["protocol"]["start"] == "officeagent-mcp --bridge --contract=0.2"
+    assert "calculate" in contract["operations"]
+    assert contract == json.loads((root / "docs/library-contract.json").read_text(encoding="utf-8"))
+    matrix = (root / "README.md").read_text(encoding="utf-8").split("## Choose by task")[1].split("\n\n[Render")[0].strip()
+    assert matrix in (root / "website/pages/index.md").read_text(encoding="utf-8")
+    for path in ("getting-started/index.html", "agents/index.html", "agent-integration/index.html", "llms.txt"):
+        text = (SITE / path).read_text(encoding="utf-8")
+        assert "OfficeAgent does not paginate or render" not in text
+        if not path.startswith("getting-started"):
+            assert "render_preview" in text and "render_document" in text, path
+    for folder in (root, root / "plugins/officeagent", root / "plugins/officeagent-skills"):
+        guidance = (folder / "skills/word-document-review/SKILL.md").read_text(encoding="utf-8")
+        assert "render_preview" in guidance and "No rendering." not in guidance
     check_links()
     check_editor_link()
     run_example()

@@ -8,6 +8,8 @@ A coding agent with shell access can call the CLI. An MCP host can discover oper
 
 For Office files in SharePoint, Google Drive or iManage Work, keep the document on its [configured connection](document-providers.md). Inspect the file, preview the plan and use the returned document ID or version to verify the save.
 
+[Run a chart preview with PNGs](visual-review.md) · [Review a change on managed storage](managed-edit.md)
+
 ## Check a change before saving
 
 Try this on a copy of a pricing workbook.

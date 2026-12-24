@@ -86,8 +86,7 @@ and a deck take. Inspection lists them as `docProperty` nodes with their current
 
 ## Formula calculation
 
-A formula written by `setCell` has no cached value until Excel opens the workbook and
-recalculates. A reader that does not calculate - a file previewer, a data pipeline,
+Without calculation, a formula written by `setCell` has no cached value until a spreadsheet engine recalculates it. A reader that does not calculate - a file previewer, a data pipeline,
 `inspect_document` itself - sees an empty cell. The optional `OfficeAgent.Excel.Calculation`
 package closes that gap for the functions it is verified to calculate correctly:
 

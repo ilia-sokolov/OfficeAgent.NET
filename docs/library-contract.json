@@ -3,7 +3,7 @@
   "contractVersion": "0.2.0",
   "protocol": {
     "transport": "JSON-RPC 2.0 over stdin and stdout, one message per line, UTF-8. Logs go to stderr.",
-    "start": "officeagent-mcp --bridge",
+    "start": "officeagent-mcp --bridge --contract=0.2",
     "errors": "A refusal is a JSON-RPC error whose data.code is a wire error code and data.details carries specifics. Invalid params use -32602, unknown methods -32601, everything else -32000.",
     "concurrency": "One request at a time per engine process; each reply is sent before the next request is read."
   },
