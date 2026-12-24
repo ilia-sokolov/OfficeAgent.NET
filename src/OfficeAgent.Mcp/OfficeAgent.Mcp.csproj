@@ -36,8 +36,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="ModelContextProtocol.AspNetCore" Version="1.4.1" />
-    <PackageReference Include="Microsoft.Extensions.AI" Version="10.11.0" />
+    <PackageReference Include="ModelContextProtocol.AspNetCore" Version="1.4.2" />
+    <PackageReference Include="Microsoft.Extensions.AI" Version="10.11.1" />
     <!-- Exports one trace per tool call to Application Insights, only when APPLICATIONINSIGHTS_CONNECTION_STRING is set. -->
     <PackageReference Include="Azure.Monitor.OpenTelemetry.AspNetCore" Version="1.6.0" />
   </ItemGroup>
@@ -47,9 +47,9 @@
          installs it with the install-pdfium option, or names a copy in
          OfficeAgent:Rendering:PdfiumPath; see PdfiumLibrary.cs. That keeps some 25 MB of native code, which only the Local rendering
          backend uses, out of every download. -->
-    <PackageReference Include="bblanchon.PDFium.Linux" Version="161.0.8206" ExcludeAssets="all" PrivateAssets="all" />
-    <PackageReference Include="bblanchon.PDFium.macOS" Version="161.0.8206" ExcludeAssets="all" PrivateAssets="all" />
-    <PackageReference Include="bblanchon.PDFium.Win32" Version="161.0.8206" ExcludeAssets="all" PrivateAssets="all" />
+    <PackageReference Include="bblanchon.PDFium.Linux" Version="161.0.8218" ExcludeAssets="all" PrivateAssets="all" />
+    <PackageReference Include="bblanchon.PDFium.macOS" Version="161.0.8218" ExcludeAssets="all" PrivateAssets="all" />
+    <PackageReference Include="bblanchon.PDFium.Win32" Version="161.0.8218" ExcludeAssets="all" PrivateAssets="all" />
   </ItemGroup>
 
   <ItemGroup>
