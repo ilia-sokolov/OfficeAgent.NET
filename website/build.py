@@ -17,7 +17,7 @@ from editor_config import editor_settings
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 OUTPUT = ROOT / "artifacts/site"
-VERSIONS = ("1.4.1", "1.4.0")
+VERSIONS = ("1.5.0", "1.4.1", "1.4.0")
 SAMPLE = "samples/documents/services-agreement.docx"
 
 

@@ -10,7 +10,7 @@ hide:
 Redline a contract in SharePoint, refresh a chart in a PowerPoint deck on Google Drive or update a workbook in iManage Work. Preview each change before saving it back to the source. Work locally or use a [configured connection](document-providers.md) in .NET or MCP.
 
 [Calculate Excel formulas](excel.md#formula-calculation){ .md-button .md-button--primary }
-[Render pages and slides](rendering.md){ .md-button }
+[Render pages and slides](rendering.md#render-tools-for-agents){ .md-button }
 
 <div class="grid cards" markdown>
 
@@ -20,7 +20,7 @@ Redline a contract in SharePoint, refresh a chart in a PowerPoint deck on Google
 
 -   **[Connect an agent](agents.md)**
 
-    Try the CLI or set up an MCP client with a review step.
+    Set up MCP, try compact results and review edits before saving.
 
 -   **[Write Python ↗](https://ilia-sokolov.github.io/officeagent-python/)**
 
@@ -36,7 +36,8 @@ Redline a contract in SharePoint, refresh a chart in a PowerPoint deck on Google
 | --- | --- | --- |
 | Preview an edit | [Python](https://ilia-sokolov.github.io/officeagent-python/), [.NET](dotnet.md) or [MCP](agents.md) | Confirm the exact paragraph, cell or chart and review the proposed change. |
 | Calculate a forecast | [.NET evaluator](excel.md#formula-calculation), [MCP settings](editors.md#calculate-excel-formulas) or [Python 0.2+](https://ilia-sokolov.github.io/officeagent-python/recipes/excel-calculation/) with a calculation-enabled engine | Check common formulas such as `ROUND` and `VLOOKUP`. Review skipped cells and errors before using totals. |
-| Render a file | [OfficeAgent.Rendering](rendering.md) for .NET with LibreOffice and Poppler | Check the page images for clipped text or a table split across pages. Exact layout can differ in Microsoft Office. |
+| Render a file | [MCP render tools](rendering.md#render-tools-for-agents) or [OfficeAgent.Rendering](rendering.md) for .NET | Compare the original with the proposed pages before saving. Check table breaks and clipped text. Exact layout can differ in Office. |
+| Review a change in Microsoft 365 Copilot | [Review before saving](mcp-server.md#review-before-it-is-saved) | Choose which edits to apply. The server checks that the original is unchanged. |
 
 ## See a contract review in Word
 

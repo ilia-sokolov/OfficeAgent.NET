@@ -6,7 +6,8 @@ Inspect the target, preview the edit plan and verify the saved result. For [VS C
 
 - [Edit in place](https://ilia-sokolov.github.io/OfficeAgent.NET/document-providers/) through configured .NET or MCP connections to SharePoint, Google Drive or iManage Work. Keep managed IDs on the connection. Python accepts local files and bytes.
 - [Calculate Excel formulas](https://ilia-sokolov.github.io/OfficeAgent.NET/excel/#formula-calculation) with the optional .NET evaluator or enable `CalculateFormulas` on the MCP connection. In [Python](https://ilia-sokolov.github.io/officeagent-python/excel/), check for `formulaCalculation` before calling `book.calculate()`. Verify coverage and errors before using totals.
-- [Render DOCX, PPTX and XLSX pages](https://ilia-sokolov.github.io/OfficeAgent.NET/rendering/) with `OfficeAgent.Rendering` in .NET, LibreOffice and Poppler. Inspect the resulting PNGs for layout. A plan preview alone checks structure. If the MCP host advertises `render_document` or `render_preview`, use those for current or proposed pages respectively. Check the tool list first.
+- [Render DOCX, PPTX and XLSX pages](https://ilia-sokolov.github.io/OfficeAgent.NET/rendering/#render-tools-for-agents) on OfficeAgent MCP 1.5.0 with a configured backend. Check the tool list, then use `render_document` for the original or `render_preview` with `pages="changed"` for proposed changes. Inspect the PNGs before reporting a visual check. The .NET library uses `OfficeAgent.Rendering`.
+- [Select an MCP profile](https://ilia-sokolov.github.io/OfficeAgent.NET/agents/#choose-an-mcp-profile). The full profile supports `get_guide` on demand. Edit and Copilot use compact results by default. With `ReviewBeforeSave` and `ReviewApp` in Microsoft 365 Copilot, wait for the user to apply proposed revisions and workbook changes.
 
 Good fits:
 

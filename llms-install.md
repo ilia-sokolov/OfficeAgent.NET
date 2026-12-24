@@ -2,7 +2,7 @@
 
 These steps are for an AI agent, such as Cline, that sets up MCP servers for a user. OfficeAgent edits existing Word, PowerPoint and Excel files in one folder the user chooses. It runs locally over stdio and needs no API key.
 
-For [managed documents](https://ilia-sokolov.github.io/OfficeAgent.NET/document-providers/), use an existing authorised connection. For [Excel formula calculation](https://ilia-sokolov.github.io/OfficeAgent.NET/editors/#calculate-excel-formulas), check the connection settings. [Visual rendering](https://ilia-sokolov.github.io/OfficeAgent.NET/rendering/) uses a separate .NET package.
+For [managed documents](https://ilia-sokolov.github.io/OfficeAgent.NET/document-providers/), use an existing authorised connection. For [Excel formula calculation](https://ilia-sokolov.github.io/OfficeAgent.NET/editors/#calculate-excel-formulas), check the connection settings. For [visual rendering](https://ilia-sokolov.github.io/OfficeAgent.NET/rendering/#render-tools-for-agents), check for `render_document` and `render_preview` on a full or Edit server with a configured backend.
 
 ## 1. Ask the user for a folder
 
