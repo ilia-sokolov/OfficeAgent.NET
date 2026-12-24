@@ -46,7 +46,9 @@ def check_editor_link():
     assert config["name"] == "officeagent" and config["command"] == "uvx"
     assert config["args"][1:] == ["--stdio"]
     version = config["args"][0].removeprefix("officeagent-mcp==")
-    assert f"officeagent-mcp=={version}" in (SITE / "visual-review/index.html").read_text(encoding="utf-8")
+    for guide in ("visual-review", "managed-edit"):
+        html = (SITE / guide / "index.html").read_text(encoding="utf-8")
+        assert f"officeagent-mcp=={version}" in re.sub(r"<[^>]*>", "", html), guide
     assert f"officeagent-mcp=={version}" in (SITE.parents[1] / ".github/workflows/docs.yml").read_text(encoding="utf-8")
     assert f"OfficeAgent.Word@{version}" in (SITE / "examples/Review.cs").read_text()
     assert config["env"]["OfficeAgent__EphemeralConnectionId"] == "session"
