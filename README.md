@@ -35,6 +35,23 @@ Work locally without Microsoft Office. For files in [SharePoint, Google Drive, i
 | A .NET application, with or without an agent | `dotnet add package OfficeAgent.Word`, then [Getting started](docs/getting-started.md) |
 | Python code, or an agent that writes and runs Python, with no .NET installed | `pip install officeagent`, then the [officeagent README](https://github.com/ilia-sokolov/officeagent-python) |
 
+## Choose by task
+
+| Task | Python | .NET | MCP |
+| --- | --- | --- | --- |
+| Edit existing DOCX, PPTX and XLSX files | Yes | Yes | Yes |
+| Track Word changes and keep comments | Yes | Yes | Yes |
+| Refresh an editable PowerPoint chart | Yes | Yes | Yes |
+| Calculate supported Excel formulas | `book.calculate()` | `OfficeAgent.Excel.Calculation` | `CalculateFormulas` on the connection |
+| Preview changes before saving | `preview()` | Dry run | `preview_plan` on Full or Edit |
+| Inspect page or slide images | Use MCP or .NET | `OfficeAgent.Rendering` | Configured render tools |
+| Edit in SharePoint, Google Drive or iManage Work | Use MCP or .NET | Document provider | Configured connection |
+| Save to the original local file | `save()` | Replace | Replace on a folder connection |
+
+For Python calculation use `officeagent` 0.2+ with `officeagent-engine` 1.5+ and check `officeagent doctor --json`. Review skipped formulas and errors before using totals. Rendering needs a backend. Check exact layout in Office. Managed files require an authorised connection.
+
+[Render the Q4 chart](https://ilia-sokolov.github.io/OfficeAgent.NET/visual-review/) · [Edit a sample on managed storage](https://ilia-sokolov.github.io/OfficeAgent.NET/managed-edit/)
+
 ## Install for Claude Code or Codex
 
 Install `officeagent` in the Python environment your agent uses. Choose one GitHub marketplace below. No repository checkout is needed.
@@ -97,7 +114,7 @@ it for a workflow that depends on Office's layout or calculation engine.
 | PowerPoint creation and editing | Build decks, blank or from a `.pptx` or `.potx` template, or update them with slides on the template's own layouts, text, tables, native editable charts, images, media, notes, comments, sections, transitions, and animations |
 | Excel inspection and editing | Inspect worksheets, tables, and bounded ranges; read cells as Excel displays them; find raw or displayed values; set cells and formulas; append table rows; manage cell notes |
 | Formula calculation | Calculate supported workbook formulas, save cached results and report skipped cells and errors. |
-| Visual rendering | Render DOCX, PPTX and XLSX pages with the optional .NET renderer. |
+| Visual rendering | Inspect DOCX, PPTX and XLSX pages with the optional .NET renderer or configured MCP render tools. |
 | Report refresh | Update the numbers, tables and charts of a Word report or PowerPoint deck from an Excel workbook, through links the document keeps for next month |
 | Translation and bulk edits | Rewrite a paragraph in another language and keep its formatting; change every match of a phrase; apply one plan to up to 100 documents |
 | Template generation | Find the organization's templates, bind unique Word content-control tags or PowerPoint shape names, expand repeating Word table rows, and create bounded batches with one receipt per output |

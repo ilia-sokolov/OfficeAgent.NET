@@ -68,7 +68,9 @@ public sealed class LibraryBridgeTests : IDisposable
     public void Every_operation_is_in_the_contract_with_a_request_and_result_schema()
     {
         var contract = JsonNode.Parse(BridgeContract.Text)!;
+        Assert.Equal("officeagent-mcp --bridge --contract=0.2", contract["protocol"]!["start"]!.GetValue<string>());
         var operations = contract["operations"]!.AsObject();
+        Assert.True(operations.ContainsKey("calculate"));
         Assert.Equal(BridgeOperation.All.Select(operation => operation.Name), operations.Select(pair => pair.Key));
         Assert.All(operations, pair =>
         {

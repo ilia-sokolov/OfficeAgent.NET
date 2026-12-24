@@ -1,6 +1,6 @@
 ---
 name: word-document-review
-description: Review and edit existing Word documents (.docx) through OfficeAgent MCP tools with tracked changes, comments, revision decisions, table updates, footnotes, or page-layout changes. Use when a user asks to revise, redline, mark up, or resolve review state in an existing Word file. Do not use for read-only extraction, summarization, or creating a new document.
+description: Review and edit existing Word documents (.docx) through OfficeAgent MCP tools with tracked changes, comments, revision decisions, table updates, footnotes, page-layout changes or visual inspection of proposed edits with rendering tools. Use when a user asks to revise, redline, mark up, or resolve review state in an existing Word file. Do not use for read-only extraction, summarization, or creating a new document.
 ---
 
 # Reviewing an existing Word document
@@ -198,7 +198,7 @@ call is almost never it.
 | `anchor-not-found` | Nothing matches | Check the wording against `inspect_document`. Re-sending the same text will fail identically. |
 | `invalid-operation` | The operation is structurally wrong — an empty `expect` against a paragraph with text, a `format` with no properties, a deck asked for `Tracked` | Read the message; it names the specific problem. |
 | `unsupported-operation` | The verb does not exist for this format — `revision`, `setProperty`, `pageSetup`, `insertBreak`, `note` on a deck | Do not translate it into something else silently. Tell the user this format cannot do it. |
-| `requires-renderer` | Needs pagination or field recalculation | Out of scope. Explain rather than approximating. |
+| `requires-renderer` | Needs pagination or field recalculation | Use render tools for visual inspection when available. Ask for Word to update fields or confirm exact pagination. |
 | `operation-conflict` | Two operations target one location in a plan | Merge them, or apply in separate plans. |
 | `revision-overlap` | The edit spans somebody else's pending tracked change | Resolve that revision first with a `revision` operation if the user asks, or target a span wholly inside or outside it. Never resolve it as a side effect. |
 | `encrypted-document` | The file is protected by a sensitivity label or a password | OfficeAgent does not decrypt. Tell the user and ask for an unprotected copy. |
@@ -219,8 +219,11 @@ For every apply result, read `writeOutcome`. Only `notWritten` proves storage wa
 
 Be straight with the user about these rather than approximating:
 
-- **No rendering.** Page counts, "does this fit on one page", table-of-contents *text*, and
-  field values are outside the engine. It edits the document; Word lays it out.
+- **Visual review.** When available, use `render_document` for the current page and
+  `render_preview` with the same plan and `pages="changed"` for proposed edits.
+  Inspect the images for overflow and split rows. Check for omitted pages.
+  Structural preview alone cannot verify layout. Use Word for exact pagination,
+  table-of-contents updates and field values.
 - **This skill is for Word.** OfficeAgent also edits decks and workbooks, but review
   state - tracked changes and comment threads - is Word's.
 - **Decks cannot be redlined.** PresentationML has no revision model.

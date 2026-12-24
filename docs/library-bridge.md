@@ -1,6 +1,6 @@
 # Library bridge
 
-`officeagent-mcp --bridge` runs the engine as a library behind a line protocol, for a client in
+`officeagent-mcp --bridge --contract=0.2` runs the engine as a library behind a line protocol, for a client in
 another language. The [`officeagent` Python package](https://github.com/ilia-sokolov/officeagent-python)
 is that client: it starts the engine from the `officeagent-engine` wheel and exposes these
 operations as Python methods. The bridge is not MCP. It has its own operations, shaped for a
@@ -13,19 +13,21 @@ launcher and the library, and a fix reaches both in the same release.
 
 | | |
 | --- | --- |
-| Start | `officeagent-mcp --bridge` (any other arguments are ignored) |
+| Start | `officeagent-mcp --bridge --contract=0.2` for calculation or `officeagent-mcp --bridge` for legacy 0.1 |
 | Transport | JSON-RPC 2.0 over stdin and stdout, one message per line, UTF-8. Nothing else is written to stdout; logs go to stderr. |
 | Concurrency | One request at a time per process. Each reply is sent before the next request is read. Run more processes for parallel work. |
 | End | Close stdin. The process exits and its open documents are discarded. |
 
 ```json
-{"jsonrpc":"2.0","id":1,"method":"hello","params":{"client":"my-client","clientVersion":"0.1.0"}}
-{"jsonrpc":"2.0","id":1,"result":{"engineVersion":"1.4.0","contractVersion":"0.1.0","contractSha256":"…","platform":"win-x64","formats":["word","powerpoint","excel"]}}
+{"jsonrpc":"2.0","id":1,"method":"hello","params":{"client":"my-client","clientVersion":"0.2.0"}}
+{"jsonrpc":"2.0","id":1,"result":{"engineVersion":"1.5.0","contractVersion":"0.2.0","contractSha256":"…","platform":"win-x64","formats":["word","powerpoint","excel"]}}
 ```
 
-Call `hello` first. `contractSha256` is the SHA-256 of
-[`library-contract.json`](library-contract.json) with LF line endings, so a client can tell
-whether the engine speaks exactly the contract it was generated from.
+Call `hello` first and check `contractVersion`. The 1.5.0 executable reports the SHA-256 of
+[its original contract](https://github.com/ilia-sokolov/OfficeAgent.NET/blob/v1.5.0/docs/library-contract.json)
+with LF line endings. That file omitted `--contract=0.2` in `protocol.start`. The
+[current contract](library-contract.json) corrects the command, so its digest changes even
+though the schemas are identical. Match the hash to the exact engine release.
 
 ### Errors
 
@@ -53,6 +55,7 @@ The contract lists every code an operation can return under `errorCodes`.
 | `find` | Text hits with their anchors and context |
 | `preview` | Validates a plan and reports what it would change. Changes nothing. |
 | `apply` | Applies a plan in memory, all or nothing |
+| `calculate` (0.2) | Applies edits and calculates supported Excel formulas in memory. Check `report.calculation` before saving. |
 | `save` | Writes the document to its own path or a new one (see below) |
 | `toBytes` | The document's current bytes as base64 |
 | `refresh` | Updates a Word report or deck from the workbook cells its bindings name |
@@ -112,9 +115,8 @@ operation schemas. Clients generate their types from it.
 
 The contract is versioned on its own, starting at 0.1.0, and is not covered by the
 [1.x compatibility promise](compatibility.md) while it is 0.x: a minor version may change it. A
-client accepts an engine whose contract has the same major version and, from 1.0, at least its
-own minor version; in 0.x the minor version must match. The Python package's dependency range
-on `officeagent-engine` follows the same rule.
+client should explicitly support each 0.x minor version it uses. Python 0.2 supports
+both 0.1 and 0.2 and checks the engine capabilities before calculating.
 
 ## Excel calculation in contract 0.2
 
@@ -138,6 +140,7 @@ the workbook. Ordinary edits continue to leave recalculation to Excel.
 | Change text | Yes, tracked or direct | Yes, direct only | `setCell` value or formula |
 | Fill named fields | Content controls, bookmarks | Shape names | No |
 | Tables | Fill, insert and remove rows and columns, merge cells | Fill, insert and remove rows and columns | Append rows to an Excel table (none with a totals row) |
+| Calculate formulas | No | No | Supported functions with contract 0.2 |
 | Charts | No | Insert, update, replace data | No |
 | Comments | Add, reply, resolve | Add, resolve | Legacy cell notes, add and remove |
 | Tracked changes | Yes | Refused | Refused |

@@ -95,10 +95,13 @@ than omitting a property.
 
 | Option | Added tools | Boundary |
 | --- | --- | --- |
+| `OfficeAgentToolsOptions.Renderer` | `render_document`, `render_preview` | Read-only PNG pages on Full and Edit. In MCP configure `Rendering:Backend`. See [visual review](rendering.md#render-tools-for-agents). |
 | `AllowRegistration` | `register_document`, `remove_document`, `open_document`, `edit_document`, `edit_documents`, `refresh_document`, `list_documents`, `find_templates` | Lets the agent find and name a provider-relative source. The underlying file is never deleted by `remove_document`. |
 | `AllowCreation` | `create_document`, `discover_template`, `preview_template_batch`, `populate_template_batch`, `merge_documents` | Lets the agent create new stored outputs. A preflight is available only when its corresponding commit can also be enabled. |
 | `AllowInlineContent` | `create_document_content`, `inspect_document_content`, `edit_document_content` | Carries the complete document as base64 with no storage. Use for bounded, self-contained calls. |
 | `AllowEphemeralDocuments` | `import_document_content`, `export_document_content` | Transfers bytes into and out of a session connection; ordinary default tools handle the edits between those calls. |
+
+For Excel, inspect `calculatesFormulas` on the target connection. Check the [calculation report](excel.md#formula-calculation) for errors and skipped cells before reporting a total. A server may offer the evaluator while a particular connection leaves it off.
 
 The workflow-specific contracts remain:
 

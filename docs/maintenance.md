@@ -95,7 +95,7 @@ Every package reference in `src`, from its project file. There is no central
 | `OfficeAgent.SharePoint`, `OfficeAgent.IManage`, `OfficeAgent.GoogleDrive`, `OfficeAgent.Box` | `Microsoft.Extensions.DependencyInjection.Abstractions` 8.0.2; `System.Text.Json` 8.0.6 and `System.Net.Http` 4.3.4 on netstandard2.0. No vendor SDK: each calls its service's REST API |
 | `OfficeAgent.AzureBlob` | **`Azure.Storage.Blobs` 12.30.1** and **`Azure.Identity` 1.21.0** (new in 1.3), `Microsoft.Extensions.DependencyInjection.Abstractions` 10.0.9, which matches what `Azure.Core` brings |
 | `OfficeAgent.AmazonS3` | **`AWSSDK.S3` 4.0.104.4** (new in 1.3), `Microsoft.Extensions.DependencyInjection.Abstractions` 8.0.2; `System.Text.Json` 8.0.6 on netstandard2.0 |
-| `OfficeAgent.Mcp` | `ModelContextProtocol.AspNetCore` 1.4.1, `Microsoft.Extensions.AI` 10.11.0, the ASP.NET Core shared framework, and every package above except `OfficeAgent.Rendering` |
+| `OfficeAgent.Mcp` | `ModelContextProtocol.AspNetCore` 1.4.1, `Microsoft.Extensions.AI` 10.11.0, the ASP.NET Core shared framework, and the packages above including `OfficeAgent.Rendering`. The server excludes native PDFium binaries. See [Local rendering setup](rendering.md#pdfium-for-the-local-backend) |
 
 Projects that are not packages add their own: the fuzz target uses `SharpFuzz` 2.3.0, and the
 samples use Microsoft Agent Framework, Semantic Kernel, Azure OpenAI and ClosedXML. The PyPI

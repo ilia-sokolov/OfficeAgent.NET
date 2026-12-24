@@ -1,5 +1,12 @@
 # Releasing
 
+## Documentation checks before publishing
+
+- Check the release pins in the hub, C# download, editor settings and slide workflow together. Run `python website/build.py` and `python website/check.py`. Run `python website/check_slides.py` with the tools in the documentation workflow to generate both slide images before building.
+- Compare the feature table with the Python README. Test default and configured MCP discovery, calculation reports and approval before replacing a sample. Confirm the storage instructions keep IDs on their connection.
+- Regenerate the API and bridge contracts. Verify both startup modes, then send the exact contract and release digest to the Python maintainers.
+- Run `python scripts/sync_claude_plugin.py --check`. Verify version-specific site links, search, examples, `llms.txt` and the registry against the published release. Keep private evaluation data outside release assets.
+
 This is the reusable maintainer runbook for publishing an OfficeAgent.NET release. Create a
 GitHub issue for release-specific scope, blockers, and approvals; keep this file independent
 of any one version.
