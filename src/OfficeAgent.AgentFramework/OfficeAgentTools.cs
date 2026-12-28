@@ -600,71 +600,65 @@ public sealed partial class OfficeAgentTools
                 "Keep documentId for follow-up calls; paging works as in inspect_document.")));
             functions.Add(AIFunctionFactory.Create(EditDocument, Opts(schema,
                 "edit_document",
-                "Edit a document named by source in one call: registers it, resolves targets and applies the operations, instead of register+find+apply. " +
-                "planJson is an operations array [...] or {\"operations\":[...]}, as preview_plan documents. " +
-                "A target may name text directly, e.g. {\"op\":\"changeText\",\"target\":{\"find\":\"Acme Corp\"},\"with\":\"Globex Inc.\"}. " +
-                "Multiple matches fail with 'ambiguous-anchor' listing candidates: re-issue with \"match\":2 (zero-based) or more context; no match fails with 'anchor-not-found'. " +
-                "\"match\":\"all\" repeats the operation for every match, headers/footers/notes included, and skips it where there is none. " +
-                "find ignores case and matches inside words unless \"caseSensitive\":true or \"wholeWord\":true. " +
-                "inspect/find anchors ({paraId,expect}) also work, mixed in one plan. " +
-                "saveMode/newName behave as in apply_plan; nothing is written unless all operations validate. " +
-                "Returns the apply_plan shape plus sourceDocumentId, usable for follow-up calls even when the edit failed.")));
+                "Edit a document by source in one call: register, resolve targets, and apply operations. " +
+                "planJson is an operations array or {\"operations\":[...]}. " +
+                "Targets may use text directly, e.g. {\"op\":\"changeText\",\"target\":{\"find\":\"Acme Corp\"},\"with\":\"Globex Inc.\"}. " +
+                "Multiple matches fail with 'ambiguous-anchor' and candidates; retry with \"match\":n (zero-based) or more context. No match fails with 'anchor-not-found'. " +
+                "\"match\":\"all\" applies to every match (including headers/footers/notes) and skips when none. " +
+                "find is case-insensitive and matches inside words unless \"caseSensitive\":true or \"wholeWord\":true. " +
+                "inspect/find anchors ({paraId,expect}) also work. saveMode/newName behave as in apply_plan; nothing is written unless all operations validate. " +
+                "Returns the apply_plan shape plus sourceDocumentId.")));
             functions.Add(AIFunctionFactory.Create(RefreshDocument, Opts(schema,
                 "refresh_document",
-                "Update a Word report or PowerPoint deck from an Excel workbook in one call. " +
-                "source is the document, workbookSource the workbook, both as edit_document takes source; workbookConnectionId defaults to connectionId. " +
-                "Bindings in the document (written by bindData or by hand) name a workbook range: a bound cell takes its displayed, formatted value; a bound table is filled from its range, growing/shrinking by rows; a bound chart takes its range (series names in first row, categories in first column) and keeps colours/layout. " +
-                "A range is Sheet!B2, 'Sheet name'!A1:D6, a defined name or table name. " +
-                "Run preview=true first: lists every binding and what it will write, saves nothing. " +
-                "All or nothing: an unreadable binding means nothing is written; every problem is listed. " +
-                "saveMode/newName as in apply_plan; NewVersion keeps last month's document beside the new one. " +
-                "Returns the edit_document shape plus bindings:[{kind,marker,reference,range,target,summary,errorCode,message}].")));
+                "Update a Word report or PowerPoint deck from an Excel workbook via bindings (bindData or xl:<range> markers). " +
+                "source is the document, workbookSource the workbook; workbookConnectionId defaults to connectionId. " +
+                "Ranges may be Sheet!B2, 'Sheet'!A1:D6, defined name, or table name. Cell bindings use formatted values; table/chart bindings refill from the range. " +
+                "preview=true lists bindings and planned writes without saving. All-or-nothing: any unreadable binding blocks writes and reports all problems. " +
+                "saveMode/newName as in apply_plan. Returns edit_document shape plus bindings[].")));
             // A batch plan cannot carry each document's snapshot, so a host that requires one would
             // refuse every call; offering the tool would only cost the agent a turn to find out.
             if (!RequirePlanSnapshot)
                 functions.Add(AIFunctionFactory.Create(EditDocuments, Opts(schema,
                     "edit_documents",
-                    "Apply one plan to several documents in one call, e.g. rename a company across a folder. " +
-                    $"sources: up to {MaximumBatchDocuments} documents, each as edit_document takes source; list the folder yourself first. " +
-                    "Target text with \"match\":\"all\" so it changes wherever it appears, e.g. {\"find\":\"Acme Corp\",\"match\":\"all\",\"caseSensitive\":true}. " +
-                    "find ignores case and matches inside words unless \"caseSensitive\":true or \"wholeWord\":true; a rename usually wants both. " +
-                    "Each document saves atomically on its own: a failure leaves it untouched and the others saved; no \"match\":\"all\" match means unchanged, not saved. " +
-                    "Run preview=true first to see all changes without writing, then again without it. The plan cannot carry a snapshot. " +
-                    "saveMode as in apply_plan; NewDocument keeps each source and saves a copy beside it. " +
-                    "Returns {isValid,preview,summary:{total,committed,previewed,unchanged,failed,notAttempted},items}; each item is {source,status} plus its edit_document result, receipt included.")));
+                    "Apply one plan to several documents (e.g. rename across a folder). " +
+                    $"sources: up to {MaximumBatchDocuments} items as edit_document takes source. " +
+                    "Use text targets with \"match\":\"all\" to change every match; find is case-insensitive/inside-word unless caseSensitive/wholeWord are true. " +
+                    "Each document saves atomically; failures leave that document untouched, no \"match\":\"all\" match means unchanged. " +
+                    "Run preview=true first, then without preview. Plan cannot carry a snapshot. saveMode as in apply_plan; NewDocument keeps sources. " +
+                    "Returns {isValid,preview,summary,items} with per-document edit results.")));
         }
         if (options.AllowCreation && options.AllowConnectionAddressing)
         {
             functions.Add(AIFunctionFactory.Create(CreateDocument, Opts(schema,
                 "create_document",
                 "Create and register a new document in a connection, optionally applying a plan first. " +
-                "name is a bare file name (never overwritten); extension picks the format: .docx Word, .pptx PowerPoint, .xlsx Excel. " +
-                "planJson \"\" makes a minimal document. " +
-                "Anchors: Word {\"paraId\":\"auto-0000\",\"expect\":\"\"}; a deck {\"paraId\":\"slide256/shape2/p0\",\"expect\":\"\"}. " +
-                "Pass templateSource (as register_document takes source) and templateConnectionId (default connectionId) to start from a template copy with its anchors (an ordinary document works too); the template is never changed. " +
-                "A .dotx/.potx/.xltx template yields a normal .docx/.pptx/.xlsx, so name must use that extension; a macro-enabled template is refused ('macro-enabled-document'). " +
-                "Plan-validation errors guarantee no write; provider/cancellation errors may occur after storage accepted the file, so do not retry the same name - report the possibly unregistered name to the host. " +
+                "name is a bare file name; extension picks format (.docx/.pptx/.xlsx). planJson \"\" makes a minimal document. " +
+                "Anchors: Word {\"paraId\":\"auto-0000\",\"expect\":\"\"}; deck {\"paraId\":\"slide256/shape2/p0\",\"expect\":\"\"}. " +
+                "templateSource/templateConnectionId start from a template copy (never changed); .dotx/.potx/.xltx produce normal doc formats, macro-enabled templates are refused. " +
+                "Validation errors write nothing; a provider/cancel error after storage may leave an unregistered file, so do not retry the same name. " +
                 "Returns the preview_plan shape; non-applicable values are null.")));
             functions.Add(AIFunctionFactory.Create(DiscoverTemplate, Opts(schema,
                 "discover_template",
-                "Read a Word or PowerPoint template (.docx, .dotx, .pptx or .potx) and report what it can be bound to, without writing anything. " +
-                "Returns {slots, mediaSlots, repeatingRows, diagnostics, templateSha256}: scalar slots are content-control tags or PowerPoint shape names, mediaSlots are image placements and native charts already in the template, and repeatingRows are Word-only {{Field}} rows. " +
-                "Call this before building a batch instead of guessing tag names: a name that does not exist is a binding error at commit time. Diagnostics report ambiguity, such as one tag used twice, which still reads but cannot be bound.")));
+                "Read a Word/PowerPoint template (.docx/.dotx/.pptx/.potx) and report bindable slots without writing anything. " +
+                "Returns {slots, mediaSlots, repeatingRows, diagnostics, templateSha256}. slots are content-control tags or shape names; mediaSlots are image/chart placements; repeatingRows are Word-only {{Field}} rows. " +
+                "Use before batching; unknown names fail at commit and diagnostics report ambiguity (e.g. duplicate tag).")));
             functions.Add(AIFunctionFactory.Create(PreviewTemplateBatch, Opts(schema,
                 "preview_template_batch",
                 "Validate a whole template batch and write nothing. Same requestJson as populate_template_batch. " +
-                "Returns {isValid, items, diagnostics, token, limits}; every item is validated even after an earlier one fails, so one call reports all the problems rather than the first. Each item reports operationCount, rowCount, imageCount and imageBytes so an oversized batch is visible before it is committed. " +
-                "token binds this preview to the exact template bytes and the exact normalized batch, including the bytes any image id resolved to. Pass it back as populate_template_batch's expectedTokenJson to refuse a commit if either changed after you reviewed it.")));
+                "Returns {isValid, items, diagnostics, token, limits}; all items are validated, so one call reports every problem. Items include operationCount/rowCount/imageCount/imageBytes. " +
+                "token binds the preview to the exact template bytes and normalized batch (including resolved image bytes). Pass it as expectedTokenJson to refuse a changed commit.")));
             functions.Add(AIFunctionFactory.Create(PopulateTemplateBatch, Opts(schema,
                 "populate_template_batch",
-                "Populate one Word or PowerPoint template into separate new documents. requestJson contains items with outputName and binding. " +
-                "A .dotx or .potx template produces normal .docx or .pptx documents, so every outputName must end in the template format's document extension. " +
-                "Scalar values address content-control tags or PowerPoint shape names. Bindings may also place an image or set the data of a native chart the template already contains; discover_template lists those slots. Repeating rows are Word-only and replace {{Field}} placeholders in an explicitly selected row. " +
-                "The batch is preflighted whether or not you asked for a preview, so a batch that cannot validate writes nothing rather than leaving part of itself in storage. Pass expectedTokenJson from preview_template_batch to additionally refuse a commit whose template or batch changed since that preview. " +
-                "Every output validates and saves atomically and returns its own receipt.")));
+                "Populate one Word/PowerPoint template into separate new documents. requestJson has items with outputName and binding. " +
+                "Output names must use the template's document extension (.dotx/.potx produce .docx/.pptx). " +
+                "Bindings set scalar slots (tags/shape names), media/chart slots, and Word-only repeating {{Field}} rows. discover_template lists slots. " +
+                "The batch is preflighted; invalid batches write nothing. Pass expectedTokenJson from preview_template_batch to refuse a changed template/batch. " +
+                "Each output validates, saves atomically, and returns its own receipt.")));
             functions.Add(AIFunctionFactory.Create(MergeDocuments, Opts(schema,
                 "merge_documents",
-                "Commit a Word assembly plan from preview_document_merge. planJson is the complete returned plan, including all source hashes. Revalidates every input and creates one new .docx in destinationConnectionId. Requires read access to every source and create access to the destination. Provider errors can indicate an uncertain write; do not retry blindly.")));
+                "Commit a Word assembly plan from preview_document_merge. planJson must be the complete returned plan (including source hashes). " +
+                "Revalidates inputs and creates one new .docx in destinationConnectionId. Requires read access to sources and create access to destination. " +
+                "A provider error may mean an uncertain write; do not retry blindly.")));
         }
         if (options.AllowInlineContent)
         {
