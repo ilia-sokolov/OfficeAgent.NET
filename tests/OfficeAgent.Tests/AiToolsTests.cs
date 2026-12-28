@@ -33,6 +33,32 @@ public class AiToolsTests
     }
 
     [Fact]
+    public void Tool_descriptions_are_at_most_1000_characters_except_plan_guidance_tools()
+    {
+        using var workspace = new ToolsWorkspace();
+        var tools = new OfficeAgentTools(workspace.Client);
+        var functions = tools.AsAIFunctions(new OfficeAgentToolsOptions
+        {
+            AllowRegistration = true,
+            AllowCreation = true,
+            AllowInlineContent = true,
+            AllowEphemeralDocuments = true
+        });
+
+        // preview_plan, create_document_content and edit_document_content carry the plan
+        // guidance and need a separate design decision (#121); every other tool must fit
+        // the 1,000-character limit some MCP clients show, or its ending is never seen.
+        string[] exempt = { "preview_plan", "create_document_content", "edit_document_content" };
+        var overLimit = functions
+            .Where(function => !exempt.Contains(function.Name) && (function.Description?.Length ?? 0) > 1000)
+            .Select(function => $"{function.Name}: {function.Description!.Length}")
+            .ToArray();
+
+        Assert.True(overLimit.Length == 0,
+            "Tool descriptions over 1,000 characters: " + string.Join(", ", overLimit));
+    }
+
+    [Fact]
     public void ApplyPlan_description_requires_uncertain_write_reconciliation()
     {
         using var workspace = new ToolsWorkspace();
