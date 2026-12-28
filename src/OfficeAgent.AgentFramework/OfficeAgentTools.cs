@@ -600,50 +600,51 @@ public sealed partial class OfficeAgentTools
                 "Keep documentId for follow-up calls; paging works as in inspect_document.")));
             functions.Add(AIFunctionFactory.Create(EditDocument, Opts(schema,
                 "edit_document",
-                "Edit a document the user named by source, in one call: registers it, resolves targets, and applies the operations - use this instead of register_document + find_in_document + apply_plan. " +
-                "planJson is an operations array [ … ] or { \"operations\": [ … ] }, the same operations preview_plan documents.\n" +
-                "Targets may name text directly instead of a paragraph id, so no lookup call is needed first:\n" +
-                "{ \"op\": \"changeText\", \"target\": { \"find\": \"Acme Corp\" }, \"with\": \"Globex Inc.\" }\n" +
-                "If that text matches more than once the call fails with 'ambiguous-anchor' and lists each candidate with its context; re-issue with { \"find\": \"Acme Corp\", \"match\": 2 } (zero-based) or use more surrounding text. Text that matches nothing fails with 'anchor-not-found'. " +
-                "{ \"find\": \"Acme Corp\", \"match\": \"all\" } repeats the operation for every match - every one in headers, footers and notes too - and skips it where there is none. " +
-                "find ignores case and matches inside words unless the target adds \"caseSensitive\": true or \"wholeWord\": true. " +
-                "Anchors resolved from inspect_document/find_in_document ({ \"paraId\": …, \"expect\": … }) work here too, and can be mixed in the same plan. " +
-                "saveMode and newName behave as in apply_plan. Nothing is written unless every operation validates. " +
-                "Returns the apply_plan shape plus sourceDocumentId - the id of the document that was opened, usable for follow-up calls even when the edit failed.")));
+                "Edit a document named by source in one call: registers it, resolves targets and applies the operations, instead of register+find+apply. " +
+                "planJson is an operations array [...] or {\"operations\":[...]}, as preview_plan documents. " +
+                "A target may name text directly, e.g. {\"op\":\"changeText\",\"target\":{\"find\":\"Acme Corp\"},\"with\":\"Globex Inc.\"}. " +
+                "Multiple matches fail with 'ambiguous-anchor' listing candidates: re-issue with \"match\":2 (zero-based) or more context; no match fails with 'anchor-not-found'. " +
+                "\"match\":\"all\" repeats the operation for every match, headers/footers/notes included, and skips it where there is none. " +
+                "find ignores case and matches inside words unless \"caseSensitive\":true or \"wholeWord\":true. " +
+                "inspect/find anchors ({paraId,expect}) also work, mixed in one plan. " +
+                "saveMode/newName behave as in apply_plan; nothing is written unless all operations validate. " +
+                "Returns the apply_plan shape plus sourceDocumentId, usable for follow-up calls even when the edit failed.")));
             functions.Add(AIFunctionFactory.Create(RefreshDocument, Opts(schema,
                 "refresh_document",
-                "Update a Word report or PowerPoint deck from an Excel workbook in one call: this month's numbers, tables and charts from this month's workbook. " +
-                "source is the document and workbookSource the workbook, both as edit_document takes source; workbookConnectionId defaults to connectionId. " +
-                "The document says what to update through markers that name a workbook range, written by the bindData operation or by hand: a Word content control or PowerPoint text shape bound to one cell takes its displayed value, number format applied; a bound table is filled from its range, growing or shrinking by rows; a bound chart takes its range with the series names in the first row and the categories in the first column, and keeps its colours and layout. " +
-                "A range is Sheet!B2, 'Sheet name'!A1:D6, a defined name, or an Excel table name. " +
-                "Run with preview=true first: it lists every binding and what it will write, and saves nothing. A refresh is all or nothing - if any binding cannot be read, nothing is written and each problem is listed. " +
-                "saveMode and newName behave as in apply_plan; NewVersion keeps last month's document beside the new one. " +
-                "Returns the edit_document shape plus bindings: [{kind, marker, reference, range, target, summary, errorCode, message}].")));
+                "Update a Word report or PowerPoint deck from an Excel workbook in one call. " +
+                "source is the document, workbookSource the workbook, both as edit_document takes source; workbookConnectionId defaults to connectionId. " +
+                "Bindings in the document (written by bindData or by hand) name a workbook range: a bound cell takes its displayed, formatted value; a bound table is filled from its range, growing/shrinking by rows; a bound chart takes its range (series names in first row, categories in first column) and keeps colours/layout. " +
+                "A range is Sheet!B2, 'Sheet name'!A1:D6, a defined name or table name. " +
+                "Run preview=true first: lists every binding and what it will write, saves nothing. " +
+                "All or nothing: an unreadable binding means nothing is written; every problem is listed. " +
+                "saveMode/newName as in apply_plan; NewVersion keeps last month's document beside the new one. " +
+                "Returns the edit_document shape plus bindings:[{kind,marker,reference,range,target,summary,errorCode,message}].")));
             // A batch plan cannot carry each document's snapshot, so a host that requires one would
             // refuse every call; offering the tool would only cost the agent a turn to find out.
             if (!RequirePlanSnapshot)
                 functions.Add(AIFunctionFactory.Create(EditDocuments, Opts(schema,
                     "edit_documents",
-                    "Apply one plan to several documents in one call - rename a company, update a disclaimer, or change a term across a folder. " +
-                    $"sources lists up to {MaximumBatchDocuments} documents, each exactly as edit_document takes source; list the folder yourself first. " +
-                    "Name text with \"match\": \"all\" so each document changes wherever the text appears: { \"op\": \"changeText\", \"target\": { \"find\": \"Acme Corp\", \"match\": \"all\", \"caseSensitive\": true }, \"with\": \"Globex Inc.\" }. " +
-                    "find ignores case and matches inside words unless the target adds \"caseSensitive\": true or \"wholeWord\": true; a rename usually wants both. " +
-                    "Each document is edited on its own and atomically: one that fails is left untouched and the others still save. A document in which no \"match\": \"all\" target matched is reported as unchanged and not saved. " +
-                    "Run with preview=true first to see every document's changes without writing anything, then again without it. The plan cannot carry a snapshot. " +
-                    "saveMode behaves as in apply_plan; NewDocument keeps each source and saves a new copy beside it. " +
-                    "Returns {isValid, preview, summary: {total, committed, previewed, unchanged, failed, notAttempted}, items}; each item is {source, status} followed by exactly what edit_document returns for that document, receipt included.")));
+                    "Apply one plan to several documents in one call, e.g. rename a company across a folder. " +
+                    $"sources: up to {MaximumBatchDocuments} documents, each as edit_document takes source; list the folder yourself first. " +
+                    "Target text with \"match\":\"all\" so it changes wherever it appears, e.g. {\"find\":\"Acme Corp\",\"match\":\"all\",\"caseSensitive\":true}. " +
+                    "find ignores case and matches inside words unless \"caseSensitive\":true or \"wholeWord\":true; a rename usually wants both. " +
+                    "Each document saves atomically on its own: a failure leaves it untouched and the others saved; no \"match\":\"all\" match means unchanged, not saved. " +
+                    "Run preview=true first to see all changes without writing, then again without it. The plan cannot carry a snapshot. " +
+                    "saveMode as in apply_plan; NewDocument keeps each source and saves a copy beside it. " +
+                    "Returns {isValid,preview,summary:{total,committed,previewed,unchanged,failed,notAttempted},items}; each item is {source,status} plus its edit_document result, receipt included.")));
         }
         if (options.AllowCreation && options.AllowConnectionAddressing)
         {
             functions.Add(AIFunctionFactory.Create(CreateDocument, Opts(schema,
                 "create_document",
-                "Create and register a new document in a host-configured connection, optionally applying an initial plan before writing. " +
-                "name is a bare file name such as 'quarterly-report.docx'; an existing name is never overwritten. " +
-                "The extension picks the format: '.docx' makes Word, '.pptx' PowerPoint, and '.xlsx' Excel. " +
-                "Pass planJson \"\" for a minimal document. The starting anchor differs by format: a Word document has one empty paragraph at { \"paraId\": \"auto-0000\", \"expect\": \"\" }; a deck has one empty title placeholder at { \"paraId\": \"slide256/shape2/p0\", \"expect\": \"\" }, and its slide-targeted verbs use { \"kind\": \"slide\", \"path\": \"slide#256\" }. " +
-                "To start from the company's template instead, pass templateSource, a source exactly as register_document takes it, in templateConnectionId (default: connectionId). The new document is a copy of the template with planJson applied, and the template is never changed; inspect the template first for its anchors, which the copy keeps. A .dotx, .potx or .xltx becomes a normal .docx, .pptx or .xlsx, so name must use that extension; an ordinary document works as a template too. A macro-enabled template is refused with 'macro-enabled-document'. " +
-                "Plan-validation errors guarantee no write. Provider and cancellation errors may occur after storage accepted the file, so do not retry the same name; report the possibly unregistered name to the host for recovery. " +
-                "Returns {isValid, committed, receipt, sourceDocumentId, outputConnectionId, outputDocumentId, outputVersion, outputName, outputContentType, changes, errors, calculation}; non-applicable values are null.")));
+                "Create and register a new document in a connection, optionally applying a plan first. " +
+                "name is a bare file name (never overwritten); extension picks the format: .docx Word, .pptx PowerPoint, .xlsx Excel. " +
+                "planJson \"\" makes a minimal document. " +
+                "Anchors: Word {\"paraId\":\"auto-0000\",\"expect\":\"\"}; a deck {\"paraId\":\"slide256/shape2/p0\",\"expect\":\"\"}. " +
+                "Pass templateSource (as register_document takes source) and templateConnectionId (default connectionId) to start from a template copy with its anchors (an ordinary document works too); the template is never changed. " +
+                "A .dotx/.potx/.xltx template yields a normal .docx/.pptx/.xlsx, so name must use that extension; a macro-enabled template is refused ('macro-enabled-document'). " +
+                "Plan-validation errors guarantee no write; provider/cancellation errors may occur after storage accepted the file, so do not retry the same name - report the possibly unregistered name to the host. " +
+                "Returns the preview_plan shape; non-applicable values are null.")));
             functions.Add(AIFunctionFactory.Create(DiscoverTemplate, Opts(schema,
                 "discover_template",
                 "Read a Word or PowerPoint template (.docx, .dotx, .pptx or .potx) and report what it can be bound to, without writing anything. " +
@@ -823,7 +824,7 @@ public sealed partial class OfficeAgentTools
             (guidance == OfficeAgentGuidance.OnDemand ? PlanOperationsBrief : PlanOperations))),
         AIFunctionFactory.Create(ApplyPlan, Opts(schema,
             "apply_plan",
-            "Apply a DocumentPlan JSON to (connectionId, documentId) and save through the provider. Returns {isValid, committed, writeOutcome, possibleOutput, receipt, sourceDocumentId, outputConnectionId, outputDocumentId, outputVersion, outputName, outputContentType, changes, errors, calculation}; non-applicable values are null. The receipt hashes the effective plan and exact input/output bytes and keeps the host-authenticated actor separate from the plan's display revision author. saveMode: 'Replace' (default, overwrites the source after an optimistic version check), 'NewVersion' (keeps the source and mints a new id under the same connection), 'NewDocument' (mints a fresh id with an optional newName for display). Plan-validation and operation-conflict failures have writeOutcome 'notWritten'. A provider failure after a write began may instead return 'unknown' or 'writtenNotRegistered' with possibleOutput; never retry those blindly or report the document unchanged until the host reconciles the possible output.")),
+            "Apply a DocumentPlan JSON to (connectionId, documentId) and save through the provider. Returns {isValid, committed, writeOutcome, possibleOutput, receipt, sourceDocumentId, outputConnectionId, outputDocumentId, outputVersion, outputName, outputContentType, changes, errors, calculation}; non-applicable values are null. saveMode: 'Replace' (default, overwrites the source after a version check), 'NewVersion' (keeps the source, mints a new id in the same connection), 'NewDocument' (mints a fresh id; newName sets its display name). Plan-validation and operation-conflict failures have writeOutcome 'notWritten'. A provider failure after a write began may return 'unknown' or 'writtenNotRegistered' with possibleOutput; never retry those blindly or report the document unchanged until the host reconciles the possible output.")),
         AIFunctionFactory.Create(CompareDocuments, Opts(schema,
             "compare_documents",
             "Read two Word documents and return paragraph differences, exact input SHA-256 hashes, coverage diagnostics, and a tracked-change plan bound to the original snapshot. " +
