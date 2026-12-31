@@ -274,6 +274,68 @@ public sealed class CliTests : IDisposable
     }
 
     [Fact]
+    public async Task Compare_refuses_when_a_document_has_tracked_changes()
+    {
+        var original = Save("original.docx", DocxFactory.Contract());
+        var revised = Path.Combine(_folder, "revised.docx");
+        Assert.Equal(CliHost.Done, (await RunAsync("replace", original, "Acme Corp", "Contoso Ltd", "--all", "--track", "-o", revised)).Exit);
+
+        var run = await RunAsync("compare", original, revised);
+
+        Assert.Equal(CliHost.Refused, run.Exit);
+        var error = JsonNode.Parse(run.Err)!;
+        Assert.Equal("unsupported-existing-revisions", (string?)error["code"]);
+        Assert.Contains("tracked revisions", (string?)error["message"], StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("0 differences", run.Out);
+    }
+
+    [Fact]
+    public async Task Compare_refuses_when_the_format_cannot_be_compared()
+    {
+        var workbook = Save("a.xlsx", DataRefreshTests.FinanceWorkbook());
+        var other = Save("b.xlsx", DataRefreshTests.FinanceWorkbook());
+
+        var run = await RunAsync("compare", workbook, other);
+
+        Assert.Equal(CliHost.Refused, run.Exit);
+        var error = JsonNode.Parse(run.Err)!;
+        Assert.Equal("unsupported-comparison-format", (string?)error["code"]);
+        Assert.DoesNotContain("0 differences", run.Out);
+    }
+
+    [Fact]
+    public async Task Compare_json_reports_incomplete_comparison_and_exits_refused()
+    {
+        var original = Save("original.docx", DocxFactory.Contract());
+        var revised = Path.Combine(_folder, "revised.docx");
+        Assert.Equal(CliHost.Done, (await RunAsync("replace", original, "Acme Corp", "Contoso Ltd", "--all", "--track", "-o", revised)).Exit);
+
+        var run = await RunAsync("compare", original, revised, "--json");
+
+        Assert.Equal(CliHost.Refused, run.Exit);
+        var result = JsonNode.Parse(run.Out)!;
+        Assert.False((bool)result["isComplete"]!);
+        Assert.NotEmpty(result["diagnostics"]!.AsArray());
+    }
+
+    [Fact]
+    public async Task Compare_reports_incomplete_when_differences_exist_but_not_everything_was_compared()
+    {
+        var original = Save("original.docx", DocxFactory.Contract());
+        var revised = Path.Combine(_folder, "revised.docx");
+        Assert.Equal(CliHost.Done, (await RunAsync("replace", original, "Acme Corp", "Contoso Ltd", "--all", "-o", revised)).Exit);
+        var revisedBytes = AddHeader(File.ReadAllBytes(revised), "Confidential");
+        File.WriteAllBytes(revised, revisedBytes);
+
+        var run = await RunAsync("compare", original, revised);
+
+        Assert.Equal(CliHost.Refused, run.Exit);
+        Assert.Contains("difference", run.Out);
+        Assert.DoesNotContain("0 differences", run.Out);
+        Assert.Contains("Comparison incomplete:", run.Out);
+    }
+
+    [Fact]
     public async Task Refresh_writes_the_workbook_values_into_a_bound_report()
     {
         var office = new OfficeAgentClient(new WordModule(), new PowerPointModule(), new ExcelModule());
@@ -376,5 +438,35 @@ public sealed class CliTests : IDisposable
         using var zip = ZipFile.OpenRead(path);
         using var reader = new StreamReader(zip.GetEntry("word/document.xml")!.Open());
         return reader.ReadToEnd();
+    }
+
+    private static byte[] AddHeader(byte[] document, string text)
+    {
+        using var stream = new MemoryStream();
+        stream.Write(document);
+        using (var word = DocumentFormat.OpenXml.Packaging.WordprocessingDocument.Open(stream, true))
+        {
+            var main = word.MainDocumentPart!;
+            var headerPart = main.AddNewPart<DocumentFormat.OpenXml.Packaging.HeaderPart>();
+            headerPart.Header = new DocumentFormat.OpenXml.Wordprocessing.Header(
+                new DocumentFormat.OpenXml.Wordprocessing.Paragraph(
+                    new DocumentFormat.OpenXml.Wordprocessing.Run(
+                        new DocumentFormat.OpenXml.Wordprocessing.Text(text))));
+            headerPart.Header.Save();
+            var headerId = main.GetIdOfPart(headerPart);
+            var sectPr = main.Document.Body!.Elements<DocumentFormat.OpenXml.Wordprocessing.SectionProperties>().LastOrDefault();
+            if (sectPr is null)
+            {
+                sectPr = new DocumentFormat.OpenXml.Wordprocessing.SectionProperties();
+                main.Document.Body.Append(sectPr);
+            }
+            sectPr.Append(new DocumentFormat.OpenXml.Wordprocessing.HeaderReference
+            {
+                Id = headerId,
+                Type = DocumentFormat.OpenXml.Wordprocessing.HeaderFooterValues.Default
+            });
+            main.Document.Save();
+        }
+        return stream.ToArray();
     }
 }
