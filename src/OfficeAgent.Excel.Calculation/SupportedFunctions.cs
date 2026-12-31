@@ -22,7 +22,8 @@ internal static class SupportedFunctions
         "MAX", "MIN", "MOD", "MROUND", "ODD", "PI", "POWER", "PRODUCT", "QUOTIENT", "ROUND", "ROUNDDOWN",
         "ROUNDUP", "SIGN", "SQRT", "SUBTOTAL", "SUM", "SUMIF", "SUMIFS", "SUMPRODUCT", "TRUNC",
         // Statistics.
-        "LARGE", "MEDIAN", "STDEV.P", "STDEV.S", "VAR.S",
+        "AVERAGEA", "DEVSQ", "GEOMEAN", "LARGE", "MAXA", "MEDIAN", "MINA", "STDEV", "STDEVP", "STDEV.P",
+        "STDEV.S", "VAR", "VARP", "VAR.P", "VAR.S",
         // Logic and information.
         "AND", "IF", "IFERROR", "ISBLANK", "ISERROR", "ISEVEN", "ISNA", "ISNUMBER", "ISODD", "ISTEXT", "N",
         "NA", "NOT", "OR", "TYPE",
@@ -51,7 +52,7 @@ internal static class SupportedFunctions
     /// </summary>
     public static readonly IReadOnlyList<string> Future = new[]
     {
-        "CEILING.MATH", "CONCAT", "DAYS", "FLOOR.MATH", "NUMBERVALUE", "STDEV.P", "STDEV.S", "TEXTJOIN", "VAR.S"
+        "CEILING.MATH", "CONCAT", "DAYS", "FLOOR.MATH", "NUMBERVALUE", "STDEV.P", "STDEV.S", "TEXTJOIN", "VAR.P", "VAR.S"
     };
 
     private static readonly HashSet<string> Set = new(All, StringComparer.OrdinalIgnoreCase);

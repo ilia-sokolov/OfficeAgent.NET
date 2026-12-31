@@ -52,6 +52,11 @@ public class FormulaCalculationTests
             { "MROUND(10,3)", 9d }, { "SUBTOTAL(9,Data!A1:A5)", 15d },
             { "MEDIAN(Data!A1:A5)", 3d }, { "LARGE(Data!A1:A5,2)", 4d }, { "STDEV.S(Data!A1:A5)", Math.Sqrt(2.5) },
             { "VAR.S(Data!A1:A5)", 2.5 }, { "STDEV.P(Data!A1:A5)", Math.Sqrt(2) },
+            { "STDEV(Data!A1:A5)", Math.Sqrt(2.5) }, { "STDEVP(Data!A1:A5)", Math.Sqrt(2) },
+            { "VAR(Data!A1:A5)", 2.5 }, { "VARP(Data!A1:A5)", 2d }, { "VAR.P(Data!A1:A5)", 2d },
+            { "DEVSQ(Data!A1:A5)", 10d }, { "GEOMEAN(Data!A1:A5)", Math.Pow(120, 1.0 / 5) },
+            { "AVERAGEA(Data!A1:A5)", 3d }, { "MAXA(Data!A1:A5)", 5d }, { "MINA(Data!A1:A5)", 1d },
+            { "AVERAGEA(Data!A1:B1)", 0.5 }, { "MAXA(Data!A1:B1)", 1d }, { "MINA(Data!A1:B1)", 0d },
             { "IF(Data!A1>0,\"pos\",\"neg\")", "pos" }, { "AND(TRUE,FALSE)", false }, { "OR(TRUE,FALSE)", true }, { "NOT(FALSE)", true },
             { "IFERROR(1/0,\"div\")", "div" }, { "ISBLANK(Data!A9)", true }, { "ISNUMBER(Data!A1)", true }, { "ISTEXT(Data!B1)", true },
             { "ISERROR(1/0)", true }, { "ISNA(NA())", true }, { "ISEVEN(4)", true }, { "ISODD(4)", false }, { "N(TRUE)", 1d }, { "TYPE(1)", 1d },
@@ -196,6 +201,7 @@ public class FormulaCalculationTests
     /// </summary>
     [Theory]
     [InlineData("STDEV.S(B2:B3)", "_xlfn.STDEV.S(B2:B3)")]
+    [InlineData("VAR.P(B2:B3)", "_xlfn.VAR.P(B2:B3)")]
     [InlineData("=TEXTJOIN(\",\",TRUE,B2:B3)", "_xlfn.TEXTJOIN(\",\",TRUE,B2:B3)")]
     [InlineData("_xlfn.STDEV.S(B2:B3)", "_xlfn.STDEV.S(B2:B3)")]
     [InlineData("FILTER(B2:B3,B2:B3>8)", "_xlfn._xlws.FILTER(B2:B3,B2:B3>8)")]
