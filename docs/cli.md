@@ -11,7 +11,7 @@ files, with no server and no configuration.
 | Python 3.10 or later | `pip install officeagent`, then `officeagent ...` (or `uvx officeagent ...`) |
 | The MCP server installed (`officeagent-mcp`, the .NET tool or a standalone download) | `officeagent-mcp cli ...` |
 
-Both run the same commands. The examples below use `officeagent`.
+Both run the same commands. The examples below use `officeagent`. Run `officeagent --version` to print the version, or `officeagent --help` to list the commands.
 
 ## Common jobs
 

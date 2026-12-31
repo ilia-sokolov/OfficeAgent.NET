@@ -33,6 +33,16 @@ public sealed class CliTests : IDisposable
     }
 
     [Fact]
+    public async Task Version_prints_the_version_and_exits_done()
+    {
+        var run = await RunAsync("--version");
+
+        Assert.Equal(CliHost.Done, run.Exit);
+        Assert.False(string.IsNullOrWhiteSpace(run.Out));
+        Assert.Equal(string.Empty, run.Err);
+    }
+
+    [Fact]
     public async Task A_replace_saves_a_new_file_and_leaves_the_source_as_it_was()
     {
         var source = Save("contract.docx", DocxFactory.Contract());

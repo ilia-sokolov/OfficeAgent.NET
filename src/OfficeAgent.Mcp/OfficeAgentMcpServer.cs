@@ -44,6 +44,20 @@ public static class OfficeAgentMcpServer
             : assemblyVersion?.ToString(3) ?? "0.0.0";
     }
 
+    internal static string CommandLineHelp(string version) => $"""
+        officeagent-mcp {version}
+
+        Usage:
+          officeagent-mcp [--stdio] [--config FILE]   Start the MCP server (HTTP by default, --stdio for local MCP clients)
+          officeagent-mcp cli <command> [options]     Run the OfficeAgent command line
+          officeagent-mcp --bridge                    Run the library bridge protocol
+          officeagent-mcp --install-pdfium            Install PDFium for local PDF rendering
+          officeagent-mcp --version                   Print the version
+          officeagent-mcp --help                      Show this help
+
+        Docs: docs/mcp-server.md
+        """;
+
     /// <summary>
     /// Instructions advertised to MCP clients: the same contract the in-process
     /// Microsoft.Extensions.AI tools teach, plus registration guidance when enabled, and

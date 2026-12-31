@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -89,6 +90,11 @@ internal static class CliHost
         {
             stdout.WriteLine(HelpText);
             return args.Length == 0 ? Usage : Done;
+        }
+        if (args[0] is "--version")
+        {
+            stdout.WriteLine(ReportedVersion());
+            return Done;
         }
 
         CommandLine line;
@@ -553,6 +559,19 @@ internal static class CliHost
             : after.Length > 0 ? $"{verb}: \"{after}\""
             : before.Length > 0 ? $"{verb}: \"{before}\" removed"
             : verb;
+    }
+
+    internal static string ReportedVersion()
+    {
+        var assembly = Assembly.GetEntryAssembly() ?? typeof(CliHost).Assembly;
+        var informational = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        if (!string.IsNullOrWhiteSpace(informational))
+        {
+            var plus = informational.IndexOf('+');
+            return plus >= 0 ? informational[..plus] : informational;
+        }
+        var version = assembly.GetName().Version;
+        return version is null ? "0.0.0" : $"{version.Major}.{version.Minor}.{version.Build}";
     }
 
     private static string Shorten(string text, int maximum)
