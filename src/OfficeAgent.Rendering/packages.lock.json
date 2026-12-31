@@ -4,21 +4,21 @@
     "net10.0": {
       "bblanchon.PDFium.Linux": {
         "type": "Direct",
-        "requested": "[161.0.8206, )",
-        "resolved": "161.0.8206",
-        "contentHash": "xzaR5578Lme+YTsA+QLe17YY9ALkTey7j3UYEuzQWTJJ1+J3VEY+g4TLE5gpCTFVdpI1fV3W/c+kQK6s9AC5rg=="
+        "requested": "[161.0.8218, )",
+        "resolved": "161.0.8218",
+        "contentHash": "IcKpFc7xk10514RSjQilRW+94bqL3naGjPUhNGr6jRj3kTewRlBUu9HalA+sJ0UfR50/HY7KrsNRp+IG0fhDhg=="
       },
       "bblanchon.PDFium.macOS": {
         "type": "Direct",
-        "requested": "[161.0.8206, )",
-        "resolved": "161.0.8206",
-        "contentHash": "2MraB0Ut2c9mfsYTtgf1uT8lBJcRH0JdXM6e5STmpeAKAwZWnCfgWPe+TwGpWV61EvyFfEkDF26qkUcOrDELfg=="
+        "requested": "[161.0.8218, )",
+        "resolved": "161.0.8218",
+        "contentHash": "z86xSamjd0Jje8P8M44vvGJB0JhMK09fwnnrbe6wL18y/Y+GeKfsVDJ6qbUb/mqoVPCmoZWLLX9l7WUmlKuHMQ=="
       },
       "bblanchon.PDFium.Win32": {
         "type": "Direct",
-        "requested": "[161.0.8206, )",
-        "resolved": "161.0.8206",
-        "contentHash": "dihY/yir6tgtLGjIZ3SzKsdhoJi9Qhj1/fVOGFiLz83Pr9CT0hVMv81byd/GYqKpmtfSyXY6YMynNgs90fU2uQ=="
+        "requested": "[161.0.8218, )",
+        "resolved": "161.0.8218",
+        "contentHash": "S31SKPM+MRvZ0RweXT+lDZOEaLwJ42trWUUaxb4H8cbX+gQ+zfLBclW2xbYL2BDiYbA1r/e57Hn5aR9Dou14xQ=="
       },
       "officeagent.abstractions": {
         "type": "Project"
