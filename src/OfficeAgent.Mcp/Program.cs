@@ -57,6 +57,18 @@ var version = OfficeAgentMcpServer.ReportedVersion(
     serverAssembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion,
     serverAssembly.GetName().Version);
 
+if (args.Contains("--version", StringComparer.OrdinalIgnoreCase))
+{
+    Console.Out.WriteLine(version);
+    return;
+}
+
+if (args.Contains("--help", StringComparer.OrdinalIgnoreCase))
+{
+    Console.Out.WriteLine(OfficeAgentMcpServer.CommandLineHelp(version));
+    return;
+}
+
 var configurationPath = OfficeAgentConfiguration.ResolvePath(args);
 
 if (UseStdio(args, configurationPath))

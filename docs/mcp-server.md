@@ -11,6 +11,8 @@ One binary, two transports:
 | stdio | `officeagent-mcp --stdio` | Local: the MCP client starts the server as a child process and speaks JSON-RPC over stdin/stdout. |
 | streamable HTTP | `officeagent-mcp` | Cloud or shared: ASP.NET Core serves the MCP endpoint at `/` and a health probe at `/healthz`. |
 
+Run `officeagent-mcp --version` to print the version, or `officeagent-mcp --help` to see the available options.
+
 ## Install and run
 
 ```bash
