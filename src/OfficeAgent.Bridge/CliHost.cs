@@ -115,7 +115,7 @@ internal static class CliHost
                 "apply" => await EditAsync(line, session, stdout, stderr, ReadPlan(line, stdin), track: line.Has("--track")).ConfigureAwait(false),
                 "preview" => await EditAsync(line.WithFlag("--dry-run"), session, stdout, stderr, ReadPlan(line, stdin), track: line.Has("--track")).ConfigureAwait(false),
                 "refresh" => await RefreshAsync(line, session, stdout, stderr).ConfigureAwait(false),
-                "compare" => await CompareAsync(line, session, stdout).ConfigureAwait(false),
+                "compare" => await CompareAsync(line, session, stdout, stderr).ConfigureAwait(false),
                 "create" => await CreateAsync(line, operations, stdout).ConfigureAwait(false),
                 "list" => List(line, stdout, templatesOnly: false),
                 "templates" => List(line, stdout, templatesOnly: true),
@@ -337,7 +337,7 @@ internal static class CliHost
         return failed.Count == 0 ? Done : Refused;
     }
 
-    private static async Task<int> CompareAsync(CommandLine line, Session session, TextWriter stdout)
+    private static async Task<int> CompareAsync(CommandLine line, Session session, TextWriter stdout, TextWriter stderr)
     {
         var original = line.Positional(0, "OLD");
         var revised = line.Positional(1, "NEW");
@@ -347,12 +347,35 @@ internal static class CliHost
             ["original"] = new JsonObject { ["path"] = Path.GetFullPath(original) },
             ["revised"] = new JsonObject { ["path"] = Path.GetFullPath(revised) }
         }).ConfigureAwait(false);
+        var diagnostics = compared["diagnostics"] as JsonArray ?? compared["Diagnostics"] as JsonArray ?? new JsonArray();
+        var isComplete = compared["isComplete"]?.GetValue<bool?>() ?? compared["IsComplete"]?.GetValue<bool?>() ?? diagnostics.Count == 0;
         if (line.Json)
         {
             stdout.WriteLine(compared.ToJsonString(Output));
-            return Done;
+            return isComplete ? Done : Refused;
         }
+
         var changes = compared["changes"] as JsonArray ?? compared["differences"] as JsonArray ?? new JsonArray();
+        if (!isComplete)
+        {
+            if (changes.Count == 0)
+            {
+                var message = DiagnosticMessage(diagnostics) ?? "The comparison did not run.";
+                return Error(stderr, Refused,
+                    (string?)diagnostics.FirstOrDefault()?["code"] ?? (string?)diagnostics.FirstOrDefault()?["Code"] ?? "refused",
+                    message,
+                    new JsonObject { ["diagnostics"] = diagnostics.DeepClone() });
+            }
+
+            stdout.WriteLine(changes.Count == 1 ? "1 difference" : $"{changes.Count} differences");
+            foreach (var change in changes.Take(200))
+                stdout.WriteLine(Describe(change));
+            stdout.WriteLine("Comparison incomplete:");
+            foreach (var message in DiagnosticMessages(diagnostics))
+                stdout.WriteLine($"- {message}");
+            return Refused;
+        }
+
         stdout.WriteLine(changes.Count == 1 ? "1 difference" : $"{changes.Count} differences");
         foreach (var change in changes.Take(200))
             stdout.WriteLine(Describe(change));
@@ -553,6 +576,19 @@ internal static class CliHost
             : after.Length > 0 ? $"{verb}: \"{after}\""
             : before.Length > 0 ? $"{verb}: \"{before}\" removed"
             : verb;
+    }
+
+    private static string? DiagnosticMessage(JsonArray diagnostics) =>
+        DiagnosticMessages(diagnostics).FirstOrDefault();
+
+    private static IEnumerable<string> DiagnosticMessages(JsonArray diagnostics)
+    {
+        foreach (var diagnostic in diagnostics)
+        {
+            var message = (string?)diagnostic?["message"] ?? (string?)diagnostic?["Message"];
+            if (!string.IsNullOrWhiteSpace(message))
+                yield return message;
+        }
     }
 
     private static string Shorten(string text, int maximum)
