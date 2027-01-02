@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using DocumentFormat.OpenXml;
 using OfficeAgent.Abstractions;
 using OfficeAgent.Core;
@@ -13,6 +14,11 @@ namespace OfficeAgent.Word;
 /// </summary>
 internal sealed class FillHandler : IOperationHandler
 {
+    private static readonly Regex Placeholder = new(
+        @"\{\{(?<name>[A-Za-z_][A-Za-z0-9_.-]*)\}\}",
+        RegexOptions.CultureInvariant,
+        TimeSpan.FromSeconds(1));
+
     public bool CanHandle(PlanOperation operation) =>
         operation is FillOp { Target: StructuralAnchor };
 
@@ -23,9 +29,24 @@ internal sealed class FillHandler : IOperationHandler
 
         var matches = FindContentControls(context, anchor.Tag);
         if (matches.Count == 0)
-            return OperationPreview.Fail(new ValidationError(
-                ValidationErrorCodes.AnchorNotFound,
-                $"No content control with tag '{anchor.Tag}'.", anchor));
+        {
+            // No content control: fall back to {{Field}} placeholders in
+            // ordinary text, every occurrence (#164).
+            var occurrences = CountPlaceholders(context, anchor.Tag);
+            if (occurrences == 0)
+                return OperationPreview.Fail(new ValidationError(
+                    ValidationErrorCodes.AnchorNotFound,
+                    $"No content control or placeholder with tag '{anchor.Tag}'.", anchor));
+            return OperationPreview.Ok(new ProposedChange
+            {
+                Target = anchor,
+                Verb = "fill",
+                Before = "{{" + anchor.Tag + "}}",
+                After = op.Value,
+                Context = $"placeholder '{{{{{anchor.Tag}}}}}' x{occurrences}",
+                BlastRadius = occurrences
+            });
+        }
         if (matches.Count > 1)
             return OperationPreview.Fail(new ValidationError(
                 ValidationErrorCodes.AmbiguousAnchor,
@@ -48,8 +69,12 @@ internal sealed class FillHandler : IOperationHandler
         var op = (FillOp)operation;
         var anchor = (StructuralAnchor)op.Target;
 
-        var sdt = FindContentControls(context, anchor.Tag).SingleOrDefault()
-            ?? throw new InvalidOperationException($"Content control '{anchor.Tag}' not found at apply time.");
+        var sdt = FindContentControls(context, anchor.Tag).SingleOrDefault();
+        if (sdt is null)
+        {
+            FillPlaceholders(context, anchor.Tag, op.Value);
+            return;
+        }
 
         if (WordRevisionMarker.IsTracked(op.Mode))
             SetTextTracked(context, sdt, op.Value);
@@ -79,6 +104,45 @@ internal sealed class FillHandler : IOperationHandler
 
         var run = host.AppendChild(new Run(new Text(value) { Space = SpaceProcessingModeValues.Preserve }));
         marker.WrapInserted(run);
+    }
+
+    private static IReadOnlyList<Paragraph> FindPlaceholders(ApplyContext context, string tag)
+    {
+        var paragraphs = new List<Paragraph>();
+        foreach (var (root, _) in WordModel.TextHosts(context.Package))
+            foreach (var paragraph in root.Descendants<Paragraph>())
+                if (Placeholder.Matches(WordModel.Text.GetLogicalText(paragraph)).Cast<Match>()
+                        .Any(m => string.Equals(m.Groups["name"].Value, tag, StringComparison.Ordinal)))
+                    paragraphs.Add(paragraph);
+        return paragraphs;
+    }
+
+    private static int CountPlaceholders(ApplyContext context, string tag) =>
+        FindPlaceholders(context, tag).Sum(paragraph =>
+            Placeholder.Matches(WordModel.Text.GetLogicalText(paragraph)).Cast<Match>()
+                .Count(m => string.Equals(m.Groups["name"].Value, tag, StringComparison.Ordinal)));
+
+    private static void FillPlaceholders(ApplyContext context, string tag, string value)
+    {
+        var filled = 0;
+        foreach (var paragraph in FindPlaceholders(context, tag))
+        {
+            var matches = Placeholder.Matches(WordModel.Text.GetLogicalText(paragraph)).Cast<Match>()
+                .Where(m => string.Equals(m.Groups["name"].Value, tag, StringComparison.Ordinal))
+                .OrderByDescending(m => m.Index).ToArray();
+            foreach (var match in matches)
+            {
+                // Same span isolation as RepeatTableRowHandler: handles a
+                // placeholder split across runs, keeps first run formatting.
+                var covered = WordModel.Text.IsolateSpan(paragraph, match.Index, match.Length);
+                if (covered.Count == 0) continue;
+                WordModel.Dialect.SetRunText(covered[0], value);
+                for (var i = 1; i < covered.Count; i++) covered[i].Remove();
+                filled++;
+            }
+        }
+        if (filled == 0)
+            throw new InvalidOperationException($"Placeholder '{{{{{tag}}}}}' not found at apply time.");
     }
 
     private static IReadOnlyList<SdtElement> FindContentControls(ApplyContext context, string tag)
